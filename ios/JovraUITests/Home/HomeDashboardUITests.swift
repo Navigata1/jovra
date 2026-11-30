@@ -26,6 +26,11 @@ final class HomeDashboardUITests: XCTestCase {
     func testDemoInSystemAppearancePassesTheAudit() throws {
         let app = launch(appearance: .system, demo: true)
         try assertDemoNumbers(app)
+        let statusBars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
+        XCTAssertEqual(statusBars.count, 1)
+        let viewport = app.scrollViews.firstMatch.frame.intersection(app.frame)
+        XCTAssertGreaterThanOrEqual(viewport.minY, statusBars.firstMatch.frame.maxY,
+                                    "the actual scrolling viewport must stop below the status bar")
         attachScreenshot(app, name: "s03-system-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-system-demo-lower")
