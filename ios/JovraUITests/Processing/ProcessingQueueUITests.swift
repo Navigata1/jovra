@@ -50,8 +50,8 @@ final class ProcessingQueueUITests: XCTestCase {
         XCTAssertTrue(value(of: analyze).hasPrefix("In progress"))
         for _ in 0..<6 where !view.isHittable { app.swipeUp() }
         view.tap()
-        XCTAssertTrue(app.buttons["replay.play"].waitForExistence(timeout: 15), "View session opens the video mid-analysis")
-        XCTAssertTrue(app.staticTexts["replay.frame"].waitForExistence(timeout: 20), "and its frames decode")
+        assertReplayCanStep(app, opened: "View session opens the video mid-analysis",
+                            screenshot: "s07-replay-during-analysis")
     }
 
     @MainActor
@@ -78,12 +78,12 @@ final class ProcessingQueueUITests: XCTestCase {
         XCTAssertTrue(waitFor(analyze, toStartWith: "In progress", timeout: 10), "Retry starts analysis again")
         XCTAssertTrue(waitFor(analyze, toStartWith: "Done", timeout: 40), "the retried analysis finishes: \(value(of: analyze))")
 
-        // The video plays: View session opens the original in Replay and its frames decode.
+        // View session opens the saved original and its frame control remains usable after the retry.
         let view = app.buttons["processing.viewSession"]
         for _ in 0..<6 where !view.isHittable { app.swipeUp() }
         view.tap()
-        XCTAssertTrue(app.buttons["replay.play"].waitForExistence(timeout: 15), "View session opens the video")
-        XCTAssertTrue(app.staticTexts["replay.frame"].waitForExistence(timeout: 20), "and the original decodes and plays")
+        assertReplayCanStep(app, opened: "View session opens the video",
+                            screenshot: "s07-replay-after-analysis-retry")
     }
 
     @MainActor
@@ -177,6 +177,23 @@ final class ProcessingQueueUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Frame-state readback is independent of the analysis stage, not a decoded-pixel assertion.
+    @MainActor private func assertReplayCanStep(_ app: XCUIApplication, opened message: String, screenshot name: String) {
+        let toggle = app.buttons["transport.playPause"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), message)
+        XCTAssertEqual(toggle.label, "Play", "Opening the original stays paused")
+        assertReplayFrame(0, in: app, timeout: 20)
+        let next = app.buttons["transport.nextFrame"]
+        revealReplayControl(next, in: app)
+        next.tap()
+        assertReplayFrame(1, in: app)
+        XCTAssertFalse(app.staticTexts["replay.error"].exists)
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 
     /// Records a short fixture-camera singles session, stops it and opens its processing route.
     @MainActor private func recordAndOpenProcessing(_ app: XCUIApplication, title: String) {
