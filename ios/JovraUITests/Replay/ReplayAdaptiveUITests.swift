@@ -240,8 +240,11 @@ final class ReplayAdaptiveUITests: XCTestCase {
             }
             let offset = frame.midY - viewport.midY
             let distance = min(abs(offset) + 20, viewport.height * 0.45)
+            // The T28 center contains the interactive jog/readout. Pan the same padded
+            // gutter as ReplayJourneyControls, rather than asking a video control to scroll.
+            let x = app.frame.width > app.frame.height ? viewport.maxX - 8 : viewport.minX + 8
             let start = scroll.coordinate(withNormalizedOffset: .zero).withOffset(
-                CGVector(dx: viewport.midX - scroll.frame.minX, dy: viewport.midY - scroll.frame.minY))
+                CGVector(dx: x - scroll.frame.minX, dy: viewport.midY - scroll.frame.minY))
             let end = start.withOffset(CGVector(dx: 0, dy: offset >= 0 ? -distance : distance))
             XCTContext.runActivity(named: "Reveal \(element.identifier): \(frame) inside \(viewport)") { _ in
                 start.press(forDuration: 0.05, thenDragTo: end,
