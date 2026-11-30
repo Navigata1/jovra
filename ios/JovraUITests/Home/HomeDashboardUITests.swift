@@ -124,6 +124,30 @@ final class HomeDashboardUITests: XCTestCase {
                       "trend value: \(String(describing: value.value))")
     }
 
+    @MainActor
+    func testWeeklyTrendAccessiblePointsReportTheActualPercentages() throws {
+        let app = launch(appearance: .light, demo: true)
+        try assertDemoNumbers(app)
+        let charts = app.descendants(matching: .any).matching(identifier: "home.trend.chart")
+        XCTAssertEqual(charts.count, 1)
+        let chart = charts.firstMatch
+        XCTAssertTrue(scrollTo(chart, in: app), "read the actual whole chart clear of both bars")
+        let viewport = try XCTUnwrap(visibleHomeViewport(app))
+        XCTAssertTrue(viewport.contains(chart.frame))
+        let snapshot = XCTAttachment(string: app.debugDescription)
+        snapshot.name = "home-trend-accessible-point-values"
+        snapshot.lifetime = .keepAlways
+        add(snapshot)
+        attachScreenshot(app, name: "home-trend-accessible-percentages")
+        for (week, expected) in [("Wk 1", "48%"), ("Wk 2", "55%"), ("Wk 3", "63%"), ("Wk 4", "67%")] {
+            let points = chart.descendants(matching: .any).matching(NSPredicate(format: "label == %@", week))
+            XCTAssertEqual(points.count, 1, "one accessible data point for \(week)")
+            let point = points.firstMatch
+            print("Home chart AX point: \(point.label), value \(String(describing: point.value)), frame \(point.frame)")
+            XCTAssertEqual(point.value as? String, expected, "the actual percentage, not the sum of decorative marks")
+        }
+    }
+
     // MARK: Sample-scope rule
 
     @MainActor

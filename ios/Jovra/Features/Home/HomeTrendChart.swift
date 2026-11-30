@@ -120,12 +120,16 @@ struct HomeTrendChart: View {
         let lastIndex = points.last?.index
         Chart {
             ForEach(points) { point in
+                // The line is the sole accessible data contribution for each week.
                 AreaMark(x: .value("Week", HomeCopy.shortWeekLabel(point.index)), y: .value("Percent", point.percent))
                     .foregroundStyle(LinearGradient(colors: [Color.jovra(.chartArea), Color.jovra(.chartArea).opacity(0)],
                                                     startPoint: .top, endPoint: .bottom))
+                    .accessibilityHidden(true)
                 LineMark(x: .value("Week", HomeCopy.shortWeekLabel(point.index)), y: .value("Percent", point.percent))
                     .foregroundStyle(Color.jovra(.chartLine))
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .accessibilityLabel(Text(verbatim: HomeCopy.shortWeekLabel(point.index)))
+                    .accessibilityValue(Text(verbatim: JovraFormat.percent(point.percent)))
                 PointMark(x: .value("Week", HomeCopy.shortWeekLabel(point.index)), y: .value("Percent", point.percent))
                     .symbol {
                         let isLast = point.index == lastIndex
@@ -134,6 +138,7 @@ struct HomeTrendChart: View {
                             .overlay(Circle().strokeBorder(Color.jovra(.chartLine), lineWidth: isLast ? 2 : 0))
                             .frame(width: isLast ? 14 : 9, height: isLast ? 14 : 9)
                     }
+                    .accessibilityHidden(true)
             }
         }
         .chartXScale(domain: trend.weeks.map { HomeCopy.shortWeekLabel($0.index) })
