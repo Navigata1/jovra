@@ -59,6 +59,7 @@ final class HomeDashboardUITests: XCTestCase {
         let app = launch(appearance: .light, demo: true)
         let tile = app.buttons["home.tile.firstServes"]
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        XCTAssertTrue(scrollTo(tile, in: app), "clear the tab bar before opening the fraction")
         tile.tap()
         let value = element(app, "fraction.value")
         XCTAssertTrue(value.waitForExistence(timeout: 5))
