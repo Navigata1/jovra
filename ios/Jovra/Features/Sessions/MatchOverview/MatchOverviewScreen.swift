@@ -24,6 +24,7 @@ struct MatchOverviewScreen: View {
                 StateCard(symbol: "exclamationmark.triangle",
                           title: String(localized: "Match could not be loaded", table: "Sessions.MatchOverview"),
                           message: String(localized: "Your session has not been changed. Return to your sessions and try again.", table: "Sessions.MatchOverview"))
+                .accessibilityIdentifier("matchOverview.unavailable")
             } else {
                 ProgressView(String(localized: "Loading saved match…", table: "Sessions.MatchOverview"))
             }
@@ -68,17 +69,17 @@ struct MatchOverviewScreen: View {
             }
             Text(String(localized: "Statistics for \(data.sideNames[data.focus] ?? "")", table: "Sessions.MatchOverview"))
                 .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
-            MatchOverviewMetric(label: localized("Points"), stat: data.points,
+            MatchOverviewMetric(identifier: "points", label: localized("Points"), stat: data.points,
                                 definition: localized("Scoring points with a known winner, excluding points after the match ended."))
-            MatchOverviewMetric(label: localized("Points won"), stat: data.stat("totalPointsWon", side: data.focus),
+            MatchOverviewMetric(identifier: "pointsWon", label: localized("Points won"), stat: data.stat("totalPointsWon", side: data.focus),
                                 definition: localized("Points won by this side out of all scoring points with a known winner."))
-            MatchOverviewMetric(label: localized("First serves"), stat: data.stat("firstServeIn", side: data.focus),
+            MatchOverviewMetric(identifier: "firstServes", label: localized("First serves"), stat: data.stat("firstServeIn", side: data.focus),
                                 definition: localized("First serves in out of service points with known serve results."))
-            MatchOverviewMetric(label: localized("Shots"), stat: data.stat("shots.total"),
+            MatchOverviewMetric(identifier: "shots", label: localized("Shots"), stat: data.stat("shots.total"),
                                 definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
-            MatchOverviewMetric(label: localized("First-serve points won"), stat: data.stat("firstServePointsWon", side: data.focus),
+            MatchOverviewMetric(identifier: "firstServePointsWon", label: localized("First-serve points won"), stat: data.stat("firstServePointsWon", side: data.focus),
                                 definition: localized("Points won by this side when its first serve was in, out of all such service points."))
-            MatchOverviewMetric(label: localized("Review completion"), stat: data.stat("review.completion"),
+            MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
                                 definition: localized("Reviewed points out of all played points before the match ended."))
         }
     }
@@ -105,6 +106,7 @@ struct MatchOverviewScreen: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("matchOverview.side.\(side.rawValue)")
             }
             if let score = data.match.scoreline.value { Text(verbatim: score).font(.jovraScore) }
             Text(String(localized: "Match duration: \(duration(data.matchDurationMs))", table: "Sessions.MatchOverview"))

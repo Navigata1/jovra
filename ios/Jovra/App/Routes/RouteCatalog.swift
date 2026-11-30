@@ -133,7 +133,7 @@ private extension SessionsRoute {
                  "Features/Sessions/Import/ImportScreen.swift", placeholder: false)
         case .matchOverview:
             push("sessions.matchOverview", "T22", String(localized: "Match overview", table: "App", comment: "Screen name"),
-                 "Features/Sessions/MatchOverview/MatchOverviewScreen.swift")
+                 "Features/Sessions/MatchOverview/MatchOverviewScreen.swift", placeholder: false)
         case .practiceOverview:
             push("sessions.practiceOverview", "T22", String(localized: "Practice overview", table: "App", comment: "Screen name"),
                  "Features/Sessions/MatchOverview/PracticeOverviewScreen.swift")
