@@ -55,7 +55,7 @@ enum AccessibilityAudit {
     }
 
     // A caller that starts below the top captures this bound before moving the page.
-    static func pageTop(onTabScreen: Bool, lockupTop: CGFloat, explicit: CGFloat?) -> CGFloat {
+    static func pageTop(onTabScreen: Bool, lockupTop: CGFloat, explicit: CGFloat?, accessoryTop: CGFloat? = nil) -> CGFloat {
         explicit ?? (onTabScreen ? lockupTop - 8 : 0)
     }
 
@@ -320,9 +320,11 @@ extension XCTestCase {
                 return true
             }
             var scrollFrame = CGRect.null
+            var appFrame = CGRect.null
             var belongsToScroll = false
             if isRendered, scrollView.exists {
                 scrollFrame = scrollView.frame
+                appFrame = app.frame
                 let matches = scrollView.descendants(matching: element.elementType).matching(
                     NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
                 ).allElementsBoundByIndex
@@ -331,11 +333,11 @@ extension XCTestCase {
             let isTabBarItem = element.identifier.hasPrefix("tab.")
             let isInBottomBar = bottomBar.exists && bottomBar.frame.contains(frame)
             let deferred = AccessibilityAudit.shouldDeferRenderingIssue(
-                type: issue.auditType, frame: frame, scrollFrame: scrollFrame, appFrame: app.frame,
+                type: issue.auditType, frame: frame, scrollFrame: scrollFrame, appFrame: appFrame,
                 top: visibleTop, bottom: visibleBottom, isScrollDescendant: belongsToScroll,
                 allowsBarDeferral: !isTabBarItem && !isInBottomBar)
             if deferred {
-                let viewport = AccessibilityAudit.scrollViewport(scrollFrame, in: app.frame, top: visibleTop)
+                let viewport = AccessibilityAudit.scrollViewport(scrollFrame, in: appFrame, top: visibleTop)
                 print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), viewport \(viewport), visible \(visibleTop)–\(visibleBottom): ignored (confirmed crop or existing bottom edge band)")
             } else {
                 print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), visible \(visibleTop)–\(visibleBottom): FAILS (\(issue.compactDescription))")

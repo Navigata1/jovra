@@ -317,25 +317,28 @@ final class HomeDashboardUITests: XCTestCase {
         let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
         let scroll = app.scrollViews.firstMatch
         let tabs = app.otherElements["tabBar"]
-        guard lockups.count == 1, bars.count == 1, scroll.exists, tabs.exists else {
+        let profiles = app.buttons.matching(identifier: "home.profile")
+        guard lockups.count == 1, bars.count == 1, profiles.count == 1, scroll.exists, tabs.exists else {
             XCTFail("Expected the actual initial Home content edge and system bars")
             throw AuditGeometryError.unavailable
         }
         let lockup = lockups.firstMatch.frame
+        let profile = profiles.firstMatch.frame
         let status = bars.firstMatch.frame
         let frame = scroll.frame.intersection(app.frame)
-        // JovraScreen puts its first row Space.x1 (8pt) below its content edge.
-        // This observes the initial content edge; it does not assert the ScrollView's AX origin.
-        let top = lockup.minY - 8
+        // The first HStack centres a 40pt logo beside a 52pt profile control. Its row starts
+        // at the upper child edge, then JovraScreen adds Space.x1 (8pt) from the content edge.
+        let top = AccessibilityAudit.pageTop(onTabScreen: true, lockupTop: lockup.minY,
+                                             explicit: nil, accessoryTop: profile.minY)
         let bottom = min(frame.maxY, tabs.frame.minY)
-        guard !lockup.isEmpty, app.frame.contains(lockup), !status.isEmpty,
+        guard !lockup.isEmpty, app.frame.contains(lockup), !profile.isEmpty, app.frame.contains(profile), !status.isEmpty,
               !frame.isNull, !frame.isEmpty, status.intersects(app.frame),
               top.isFinite, bottom.isFinite, status.maxY.isFinite,
               top >= max(frame.minY, status.maxY), bottom > top else {
             XCTFail("The measured initial Home content edge is not clear of the real system bars")
             throw AuditGeometryError.unavailable
         }
-        print("Home audit initial geometry: scroll \(frame), lockup \(lockup), status \(status), content edge \(top)")
+        print("Home audit initial geometry: scroll \(frame), lockup \(lockup), profile \(profile), status \(status), content edge \(top)")
         return top
     }
 

@@ -36,6 +36,10 @@ final class ScrollViewportAuditTests: XCTestCase {
         XCTAssertEqual(AccessibilityAudit.pageTop(onTabScreen: false, lockupTop: 0, explicit: 138), 138)
     }
 
+    func testTallerCentredAccessoryDoesNotShiftTheCapturedContentEdge() {
+        XCTAssertEqual(AccessibilityAudit.pageTop(onTabScreen: true, lockupTop: 78, explicit: nil, accessoryTop: 72), 64)
+    }
+
     func testCapturedSampleCropAndFullyVisibleFindingKeepDifferentOutcomes() {
         let app = CGRect(x: 0, y: 0, width: 402, height: 874)
         let measured = AccessibilityAudit.scrollViewport(app, in: app, top: 64)
