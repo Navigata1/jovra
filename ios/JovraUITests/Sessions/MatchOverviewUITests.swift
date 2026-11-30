@@ -105,6 +105,7 @@ final class MatchOverviewUITests: XCTestCase {
             XCTAssertTrue(card.label.contains(fraction), card.label)
             XCTAssertTrue(card.label.contains("Sample"), card.label)
             if key == "secondServePointsWon" {
+                XCTAssertTrue(card.label.contains("Points won after a 1st-serve fault"), card.label)
                 card.tap()
                 let details = app.scrollViews["matchOverview.metricDetails"]
                 XCTAssertTrue(details.waitForExistence(timeout: 5))

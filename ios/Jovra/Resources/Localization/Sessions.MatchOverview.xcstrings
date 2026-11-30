@@ -411,12 +411,12 @@
         }
       }
     },
-    "Second-serve points won": {
+    "Points won after a 1st-serve fault": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Second-serve points won"
+            "value": "Points won after a 1st-serve fault"
           }
         }
       }

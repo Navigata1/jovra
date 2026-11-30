@@ -97,7 +97,7 @@ struct MatchOverviewScreen: View {
     @ViewBuilder
     private func breakdown(_ data: MatchOverviewSnapshot) -> some View {
         sideMetric(data, "servicePointsWon", "Service points won", "Points won while serving out of all service points played.")
-        sideMetric(data, "secondServePointsWon", "Second-serve points won", "Points won after a first-serve fault. The denominator includes double faults.")
+        sideMetric(data, "secondServePointsWon", "Points won after a 1st-serve fault", "Points won after a first-serve fault. The denominator includes double faults.")
         sideMetric(data, "returnPointsWon", "Return points won", "Points won while returning out of all return points played.")
         sideMetric(data, "breakPointsSaved", "Break points saved", "Break points won while serving out of all break points faced.")
         sideMetric(data, "breakPointsConverted", "Break points converted", "Break points won while returning out of all break point opportunities.")
