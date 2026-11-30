@@ -58,12 +58,12 @@ enum AccessibilityAudit {
     /// Membership must be established from the scroll subtree; geometry alone must not exempt a
     /// fixed header control. Text clipping and all semantic/interaction findings always fail.
     static func isOccludedScrollIssue(type: XCUIAccessibilityAuditType, frame: CGRect,
-                                      viewport: CGRect, isScrollDescendant: Bool) -> Bool {
+                                      viewport: CGRect, isScrollDescendant: @autoclosure () -> Bool) -> Bool {
         guard type == .contrast || type == .elementDetection,
-              isScrollDescendant, !viewport.isNull, !viewport.isEmpty,
+              !viewport.isNull, !viewport.isEmpty,
               !frame.isNull, !frame.isEmpty,
               [frame.minY, frame.maxY, viewport.minY, viewport.maxY].allSatisfy({ $0.isFinite }) else { return false }
-        return frame.minY < viewport.minY || frame.maxY > viewport.maxY
+        return (frame.minY < viewport.minY || frame.maxY > viewport.maxY) && isScrollDescendant()
     }
 
     /// A contrast or element-detection finding the audit could not attach to any element (its text recognition read
@@ -293,12 +293,17 @@ extension XCTestCase {
             }
             if isRendered, scrollView.exists {
                 let viewport = scrollView.frame.intersection(app.frame)
-                let matches = scrollView.descendants(matching: element.elementType).matching(
-                    NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
-                ).allElementsBoundByIndex
-                let belongsToScroll = matches.contains { $0.frame == frame }
+                // Resolving each matching XCTest element can cross the process boundary.
+                // Check membership only when the finding crosses the viewport edge.
+                @MainActor
+                func belongsToScroll() -> Bool {
+                    let matches = scrollView.descendants(matching: element.elementType).matching(
+                        NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
+                    ).allElementsBoundByIndex
+                    return matches.contains { $0.frame == frame }
+                }
                 if AccessibilityAudit.isOccludedScrollIssue(type: issue.auditType, frame: frame,
-                                                           viewport: viewport, isScrollDescendant: belongsToScroll) {
+                                                           viewport: viewport, isScrollDescendant: belongsToScroll()) {
                     print("audit: \(AccessibilityAudit.name(of: issue.auditType)) on scrolling “\(element.label)” at \(frame) cropped by actual viewport \(viewport); assessed when visible")
                     return true
                 }

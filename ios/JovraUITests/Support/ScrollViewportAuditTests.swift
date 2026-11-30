@@ -20,6 +20,25 @@ final class ScrollViewportAuditTests: XCTestCase {
         }
     }
 
+    func testSubtreeMembershipIsReadOnlyWhenItCanChangeTheResult() {
+        var reads = 0
+        func membership(_ answer: Bool) -> Bool {
+            reads += 1
+            return answer
+        }
+        let visible = CGRect(x: 10, y: 200, width: 80, height: 20)
+        XCTAssertFalse(AccessibilityAudit.isOccludedScrollIssue(type: .contrast, frame: visible,
+                                                               viewport: viewport, isScrollDescendant: membership(true)))
+        XCTAssertFalse(AccessibilityAudit.isOccludedScrollIssue(type: .textClipped, frame: occludedLabel,
+                                                               viewport: viewport, isScrollDescendant: membership(true)))
+        XCTAssertEqual(reads, 0)
+        XCTAssertFalse(AccessibilityAudit.isOccludedScrollIssue(type: .contrast, frame: occludedLabel,
+                                                               viewport: viewport, isScrollDescendant: membership(false)))
+        XCTAssertTrue(AccessibilityAudit.isOccludedScrollIssue(type: .contrast, frame: occludedLabel,
+                                                              viewport: viewport, isScrollDescendant: membership(true)))
+        XCTAssertEqual(reads, 2)
+    }
+
     func testTextClippingAndEveryNonRenderingIssueStillFailEvenWhenOccluded() {
         for type in [XCUIAccessibilityAuditType.textClipped, .dynamicType, .hitRegion, .sufficientElementDescription, .trait] {
             XCTAssertFalse(AccessibilityAudit.isOccludedScrollIssue(type: type, frame: occludedLabel, viewport: viewport, isScrollDescendant: true))
