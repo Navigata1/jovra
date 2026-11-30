@@ -318,6 +318,7 @@ final class ReplayCorrectionTests: XCTestCase {
         let steps: [(UIAccessibilityCustomRotor.Direction, Int)] = [(.next, 2), (.previous, 1)]
             + (2...124).map { (UIAccessibilityCustomRotor.Direction.next, $0) }
         var visited: Set<String> = []
+        var identities: [Int: ObjectIdentifier] = [:]
         for (direction, number) in steps {
             rotorStage("search-\(number)-begin")
             let predicate = UIAccessibilityCustomRotorSearchPredicate()
@@ -331,6 +332,17 @@ final class ReplayCorrectionTests: XCTestCase {
                 XCTFail("rotor entry \(number) did not select/announce that point on the actual timeline"); return
             }
             rotorStage("readback-\(number)")
+            let target = try XCTUnwrap(focusedTarget)
+            let identifier = (target as? UIAccessibilityIdentification)?.accessibilityIdentifier ?? ""
+            XCTAssertTrue(identifier.hasPrefix("replay.rotor.point."), "a real marker has its own target, not the shared timeline")
+            XCTAssertEqual(target.accessibilityLabel, value)
+            XCTAssertFalse(target.accessibilityFrame.isEmpty)
+            XCTAssertTrue(window.convert(window.bounds, to: nil).contains(target.accessibilityFrame))
+            if let previous = identities[number] { XCTAssertEqual(ObjectIdentifier(target), previous) }
+            identities[number] = ObjectIdentifier(target)
+            guard await waitForPointTitle(number, in: view) else {
+                XCTFail("the actual visible PointCard did not follow rotor entry \(number)"); return
+            }
             visited.insert(value) // Point 2 is intentionally revisited after proving the reverse move to Point 1.
             if number == 42 {
                 XCTAssertEqual(value, "Point 42, 4–3, 30–15, Alex serving, 8 shots, Alex won, needs review")
@@ -338,10 +350,25 @@ final class ReplayCorrectionTests: XCTestCase {
             current = result
         }
         XCTAssertEqual(visited.count, 124)
+        XCTAssertEqual(Set(identities.values).count, 124, "124 genuine point targets, not 124 labels for one node")
+        window.isHidden = true
+        XCTAssertFalse(try XCTUnwrap(focusedTarget).accessibilityActivate(), "a closed presentation refuses stale target activation")
+        let staleQuery = UIAccessibilityCustomRotorSearchPredicate()
+        staleQuery.currentItem = current; staleQuery.searchDirection = .previous
+        XCTAssertNil(rotor.itemSearchBlock(staleQuery), "a hidden/closed timeline refuses stale navigation")
         let after = try await library.load(id)
         XCTAssertEqual(after.match?.log, document.match?.log)
         XCTAssertEqual(after.shots, document.shots)
         rotorStage("complete")
+    }
+
+    private func waitForPointTitle(_ number: Int, in view: NSObject) async -> Bool {
+        for _ in 0..<300 {
+            let title = find("replay.point.title", in: view)?.accessibilityLabel ?? ""
+            if title == "Point \(number)" || title.hasPrefix("Point \(number) ·") { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return false
     }
 
     private func rotorStage(_ value: String) {
