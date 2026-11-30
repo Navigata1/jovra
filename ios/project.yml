@@ -150,7 +150,7 @@ targets:
       - package: JovraCore
       - package: JovraVision
       - package: JovraStudioCore
-    postBuildScripts:
+    postBuildScripts: &captionTestMedia
       - name: Bundle synthetic caption test videos
         script: '"$SRCROOT/../scripts/ios/bundle-caption-test-media.sh"'
         inputFiles:
@@ -167,6 +167,7 @@ targets:
   JovraUITests:
     type: bundle.ui-testing
     platform: iOS
+    postBuildScripts: *captionTestMedia
     sources:
       - path: JovraUITests
       # The launch-argument contract, shared with the app so tests and app cannot drift apart.
