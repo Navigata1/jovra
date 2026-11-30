@@ -22,6 +22,7 @@ struct ReplayScreen: View {
     @State private var zoom = VideoZoom()
     @State private var showsPointCaptions = false
     @State private var showsCaptionTrack = false
+    @State private var wideWindow = false
     @State private var isFullScreen = false
     @State private var toasts = ToastCenter()
     @Namespace private var rotorNamespace
@@ -31,14 +32,22 @@ struct ReplayScreen: View {
         _filter = State(initialValue: ReplayPointFilter(request.filter))
     }
 
+    // An unfolded phone or an iPad can have a wide window while retaining regular vertical size.
+    private var usesLandscapeLayout: Bool { verticalSizeClass == .compact || wideWindow }
+
     var body: some View {
         Group {
-            if verticalSizeClass == .compact {
+            if usesLandscapeLayout {
                 landscape
             } else {
                 portrait
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: Bool.self) { geometry in
+            geometry.size.width > geometry.size.height
+                && geometry.size.width >= 2 * (Self.landscapePanelWidth + Space.screenMargin)
+        } action: { wideWindow = $0 }
         .font(.jovraBody)
         .foregroundStyle(.jovra(.textPrimary))
         .background(Color.jovra(.background).ignoresSafeArea())
@@ -115,7 +124,7 @@ struct ReplayScreen: View {
             CloseControl(label: String(localized: "Close replay", table: "Replay"), identifier: "replay.close") {
                 playback.close(); router.dismissFullScreen()
             }
-            if verticalSizeClass != .compact { JovraLockup(height: 28).accessibilityHidden(true) }
+            if !usesLandscapeLayout { JovraLockup(height: 28).accessibilityHidden(true) }
             Spacer(minLength: Space.x1)
             moreMenu
         }
@@ -125,7 +134,7 @@ struct ReplayScreen: View {
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: Space.half) {
             Group {
-                if verticalSizeClass == .compact {
+                if usesLandscapeLayout {
                     Text("Match replay", tableName: "Replay").font(.jovraHeadline)
                 } else {
                     Text("Match replay", tableName: "Replay").jovraDisplayTitle()
@@ -134,7 +143,7 @@ struct ReplayScreen: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("screen.title")
-            if verticalSizeClass != .compact {
+            if !usesLandscapeLayout {
                 Text("Review. Learn. Play better.", tableName: "Replay")
                     .font(.jovraSubtitle)
                     .foregroundStyle(.jovra(.textSecondary))
@@ -235,7 +244,7 @@ struct ReplayScreen: View {
                     .accessibilityLabel(Text("Playhead \(ReplayTimeReadout.text(playheadMs: playheadMs, durationMs: durationMs))", tableName: "Replay"))
                     .accessibilityIdentifier("replay.videoTime")
                 Spacer(minLength: 0)
-                if verticalSizeClass == .compact {
+                if usesLandscapeLayout {
                     Button { isFullScreen.toggle() } label: {
                         Image(systemName: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                             .font(.body.weight(.semibold))
@@ -280,7 +289,7 @@ struct ReplayScreen: View {
             if let controller = playback.controller {
                 Spacer().frame(height: VideoMetrics.timelineToJogGap)
                 jog(controller)
-                Spacer().frame(height: verticalSizeClass == .compact ? Space.x2 : Space.x3)
+                Spacer().frame(height: usesLandscapeLayout ? Space.x2 : Space.x3)
                 TransportBar(isPlaying: controller.isPlaying, rate: controller.rate, canPlaySlow: controller.canPlaySlowForward,
                              timeText: ReadoutFormat.time(seconds: controller.frameRate.seconds(atFrame: controller.currentFrame)),
                              onRate: { controller.setRate($0) },

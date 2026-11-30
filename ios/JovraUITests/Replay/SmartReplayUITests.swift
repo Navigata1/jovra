@@ -224,7 +224,7 @@ final class SmartReplayUITests: XCTestCase {
             window.frame.width > window.frame.height && self.timeline(app).exists && self.timeline(app).frame.minX > video.frame.maxX
         }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: laidOut, object: nil)], timeout: 10), .completed,
-                       "video leading, panel trailing")
+                       "Video must lead the controls: window \(window.frame), video \(video.frame), timeline \(self.timeline(app).frame)")
     }
 
     /// The screenshot API returns the portrait-oriented buffer in landscape; redraw it upright (as PlaybackCoreUITests).
