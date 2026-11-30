@@ -317,6 +317,13 @@ xxxLarge cap; a second line would add a whole line), and that the Sessions filte
 breaking words. Long translations may wrap a tab title onto up to three lines; `PseudoLocaleUITests`
 covers those. It attaches `ax5-*` screenshots and audits every tab.
 
+Dark appearance uses five independent launches in `testHomeInDarkAppearance`,
+`testSessionsInDarkAppearance`, `testRecordInDarkAppearance`, `testInsightsInDarkAppearance`
+and `testProfileInDarkAppearance` (#561). Each keeps the tab's heading, selected state, VoiceOver
+label, 44 pt targets, brand check and `dark-1-home` through `dark-5-profile` screenshot names.
+Each audits the complete tab with all audit types. A timeout fails that case immediately, without
+the per-type timeout fallback. The light and AX5 tours keep their existing behavior.
+
 Each audit runs on the screen as first shown, then again one, two, and more slow swipes further
 down, until the end of the screen. Content first seen cut off at the bottom is therefore audited
 fully visible at a later step.
