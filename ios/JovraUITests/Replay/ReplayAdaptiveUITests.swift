@@ -8,15 +8,16 @@ final class ReplayAdaptiveUITests: XCTestCase {
     func testTransportControlsRemainReachableAtAX5AndCompactHeight() throws {
         let app = try openRecording(contentSize: .accessibility5)
         defer { XCUIDevice.shared.orientation = .portrait; app.terminate() }
-        try verifyTransport(app)
+        try verifyTransport(app, orientation: "portrait")
         reveal(app.buttons["replay.frame.next"], in: app); app.buttons["replay.frame.next"].tap()
         assertFrame(1, in: app)
         reveal(app.buttons["replay.frame.previous"], in: app); app.buttons["replay.frame.previous"].tap()
         assertFrame(0, in: app)
         if UIDevice.current.userInterfaceIdiom == .phone {
             XCUIDevice.shared.orientation = .landscapeLeft
-            XCTAssertTrue(app.buttons["replay.play"].waitForExistence(timeout: 10))
-            try verifyTransport(app)
+            let landscape = NSPredicate { _, _ in app.frame.width > app.frame.height }
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 10), .completed)
+            try verifyTransport(app, orientation: "landscape")
         }
     }
 
@@ -54,7 +55,7 @@ final class ReplayAdaptiveUITests: XCTestCase {
         attachScreenshot(app, name: "replay-after-completed-export-dismissal")
     }
 
-    @MainActor private func verifyTransport(_ app: XCUIApplication) throws {
+    @MainActor private func verifyTransport(_ app: XCUIApplication, orientation: String) throws {
         let ids = ["replay.frame.previous", "replay.play", "replay.pause", "replay.frame.next"]
         let scroll = app.scrollViews["replay.scroll"]
         for id in ids {
@@ -66,7 +67,7 @@ final class ReplayAdaptiveUITests: XCTestCase {
             XCTAssertTrue(viewport.insetBy(dx: -1, dy: -1).contains(button.frame), "\(id): \(button.frame) inside \(viewport)")
             XCTAssertTrue(button.isHittable, id)
         }
-        attachScreenshot(app, name: "replay-ax5-transport")
+        attachScreenshot(app, name: "replay-ax5-transport-" + orientation)
     }
 
     @MainActor private func openRecording(contentSize: ContentSize? = nil) throws -> XCUIApplication {
@@ -99,8 +100,13 @@ final class ReplayAdaptiveUITests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + text + "\n")
     }
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 { if element.isHittable { return }; app.swipeUp() }
-        for _ in 0..<8 { if element.isHittable { return }; app.swipeDown() }
-        XCTAssertTrue(element.isHittable)
+        let export = app.scrollViews["export.scroll"]
+        let scroll = export.exists ? export : app.scrollViews["replay.scroll"]
+        func fullyVisible() -> Bool {
+            element.isHittable && scroll.frame.intersection(app.frame).insetBy(dx: -1, dy: -1).contains(element.frame)
+        }
+        for _ in 0..<8 { if fullyVisible() { return }; scroll.swipeUp() }
+        for _ in 0..<8 { if fullyVisible() { return }; scroll.swipeDown() }
+        XCTAssertTrue(fullyVisible(), "The whole control must be reachable inside its scroll viewport")
     }
 }
