@@ -2,12 +2,29 @@ import XCTest
 
 /// Runtime controls for the iPad transport and its presenting-sheet state.
 final class ReplayAdaptiveUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() async throws {
+        continueAfterFailure = false
+        await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+    }
+
+    override func tearDown() async throws {
+        let restored = await MainActor.run {
+            let app = XCUIApplication()
+            XCUIDevice.shared.orientation = .portrait
+            if app.state != .runningForeground { app.activate() }
+            let portrait = NSPredicate { _, _ in app.frame.width < app.frame.height }
+            let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)], timeout: 10)
+            let frame = app.frame
+            app.terminate()
+            return (result == .completed, frame.width, frame.height)
+        }
+        XCTAssertTrue(restored.0, "The phone must render portrait before handing it back")
+        XCTAssertLessThan(restored.1, restored.2)
+    }
 
     @MainActor
     func testTransportControlsRemainReachableAtAX5AndCompactHeight() throws {
         let app = try openRecording(contentSize: .accessibility5)
-        defer { XCUIDevice.shared.orientation = .portrait; app.terminate() }
         try verifyTransport(app, orientation: "portrait")
         reveal(app.buttons["replay.frame.next"], in: app); app.buttons["replay.frame.next"].tap()
         assertFrame(1, in: app)
@@ -24,7 +41,6 @@ final class ReplayAdaptiveUITests: XCTestCase {
     @MainActor
     func testCompletedExportDismissalPreservesLiveReplayState() throws {
         let app = try openRecording()
-        defer { app.terminate() }
         app.buttons["replay.frame.next"].tap()
         assertFrame(1, in: app)
         replace(app.textFields["review.startMs"], with: "500", in: app)
@@ -73,6 +89,8 @@ final class ReplayAdaptiveUITests: XCTestCase {
     @MainActor private func openRecording(contentSize: ContentSize? = nil) throws -> XCUIApplication {
         let title = "Adaptive Replay " + UUID().uuidString.prefix(8)
         let app = XCUIApplication.launchJovra(contentSize: contentSize) { $0.demo = .off }
+        let portrait = NSPredicate { _, _ in app.frame.width < app.frame.height }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)], timeout: 10), .completed)
         app.startSinglesCapture(sessionName: title)
         XCTAssertTrue(app.buttons["capture.start"].waitForExistence(timeout: 10)); app.buttons["capture.start"].tap()
         let saved = app.staticTexts["capture.confirmedTime"]
