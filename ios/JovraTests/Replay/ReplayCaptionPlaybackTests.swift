@@ -144,9 +144,20 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         let item = try XCTUnwrap(player.currentItem)
         let group = try await item.asset.loadMediaSelectionGroup(for: .legible)
         let captions = try XCTUnwrap(group)
+        let option = try XCTUnwrap(captions.options.first)
+        // AVPlayerItem.select returns before a newly created VFR player necessarily publishes
+        // its selection. Observe the actual item, including the exact option and subsequent Off.
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            item.currentMediaSelection.selectedMediaOption(in: captions) == option
+        }, object: nil)
         await model.setCaptionsEnabled(true).value
-        XCTAssertNotNil(item.currentMediaSelection.selectedMediaOption(in: captions))
+        await fulfillment(of: [enabled], timeout: 5)
+        XCTAssertEqual(item.currentMediaSelection.selectedMediaOption(in: captions), option)
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            item.currentMediaSelection.selectedMediaOption(in: captions) == nil
+        }, object: nil)
         await model.setCaptionsEnabled(false).value
+        await fulfillment(of: [disabled], timeout: 5)
         XCTAssertNil(item.currentMediaSelection.selectedMediaOption(in: captions))
 
         let plainID = try await library.importFile(video, playerName: "Synthetic player")
