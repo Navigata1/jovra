@@ -36,21 +36,23 @@ final class SearchInputPresentationTests: XCTestCase {
     }
 
     func testTypingClearingAndResizingKeepTheSameFocusedNativeInput() async throws {
+        let title = "Search players, courts, notes"
         let fixture = InputState(width: 297.33333333333337)
-        let host = try mount(fixture)
+        let host = try mount(fixture, title: title, compact: "Search")
         defer { host.close() }
         let input = try await field(in: host.window)
+        XCTAssertEqual(input.placeholder, title, "Normal text keeps the whole search scope when it fits")
         XCTAssertTrue(input.becomeFirstResponder())
         input.insertText("Alex")
         try await waitUntil { fixture.text == "Alex" && input.attributedPlaceholder == nil }
-        fixture.width = 240
+        fixture.width = 160
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertTrue(input.isFirstResponder)
         XCTAssertEqual(input.text, "Alex")
-        XCTAssertEqual(input.accessibilityLabel, full)
+        XCTAssertEqual(input.accessibilityLabel, title)
 
         fixture.text = ""
-        try await waitForPlaceholder(short, in: input)
+        try await waitForPlaceholder("Search", in: input)
         XCTAssertTrue(input.isFirstResponder, "Clearing or choosing a fitting prompt must not rebuild/resign the field")
         XCTAssertEqual(input.text, "")
         assertPromptFits(input)
@@ -85,14 +87,14 @@ final class SearchInputPresentationTests: XCTestCase {
         return try XCTUnwrap(find(view))
     }
 
-    private func mount(_ state: InputState) throws -> InputHost {
+    private func mount(_ state: InputState, title: String? = nil, compact: String? = nil) throws -> InputHost {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .filter { $0.activationState == .foregroundActive }
         XCTAssertEqual(scenes.count, 1)
         let scene = try XCTUnwrap(scenes.count == 1 ? scenes.first : nil)
         let previous = scene.windows.first(where: \.isKeyWindow)
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: InputFixture(state: state, full: full, short: short))
+        window.rootViewController = UIHostingController(rootView: InputFixture(state: state, full: title ?? full, short: compact ?? short))
         window.makeKeyAndVisible()
         return InputHost(window: window, previous: previous)
     }
