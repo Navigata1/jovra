@@ -31,7 +31,8 @@
     "tests.json": "33e89cce1a05319c96c23bda3c893c9b28abbf6ec9356fdbe56d8f14e434a61d",
     "disk.log": "23f2c727b572e588124c71329bfaa62115d9217057fbe3a2443749101ebcb87e",
     "commands.json": "76deeaf7d5e83544537c3fda4922ae28cad543ab9318ffdc818a8e9e4a9de54c",
-    "result.json": "3dc45c8ca076e9d1e18c065cd16424d581df1c3b05a93002d20473355a5d6387"
+    "result.json": "3dc45c8ca076e9d1e18c065cd16424d581df1c3b05a93002d20473355a5d6387",
+    "cleanup.json": "3fc30cbae711fd350150b5f4fa5916410ed7266e4e5ebc4336038494893a63cc"
   },
   "testSelectors": [
     "JovraUITests/JovraSmokeUITests/testHomeInDarkAppearance",
@@ -39,5 +40,10 @@
     "JovraUITests/JovraSmokeUITests/testRecordInDarkAppearance",
     "JovraUITests/JovraSmokeUITests/testInsightsInDarkAppearance",
     "JovraUITests/JovraSmokeUITests/testProfileInDarkAppearance"
-  ]
+  ],
+  "cleanup": {
+    "ownedSimulatorDeleted": true,
+    "allOtherDeviceIdentitiesPreserved": true,
+    "pairInventoryPreserved": true
+  }
 }

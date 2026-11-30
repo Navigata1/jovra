@@ -19,7 +19,9 @@ names or seeded the library. The five original screenshot names are retained her
 
 The run monitored internal free space every three seconds with a 9.5 GiB stop floor;
 minimum free space was 18.47 GiB. The owned simulator was verified and shut down
-after the raw result and screenshots were retained. Existing devices were preserved.
+after the raw result and screenshots were retained. Its exact new identity and shutdown
+state were then checked again before deletion. All other device identities and the
+complete simulator pair inventory were preserved.
 
 All twelve copied sample and camera clips matched their committed decoded hashes.
 Swift syntax and diff checks passed. The localization script passed 32 localization
