@@ -292,6 +292,7 @@ extension XCTestCase {
                 let viewport = scrollView.frame.intersection(app.frame)
                 // Resolving each matching XCTest element can cross the process boundary.
                 // Check membership only when the finding crosses the viewport edge.
+                @MainActor
                 func belongsToScroll() -> Bool {
                     let matches = scrollView.descendants(matching: element.elementType).matching(
                         NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
