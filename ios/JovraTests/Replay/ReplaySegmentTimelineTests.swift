@@ -78,6 +78,16 @@ final class ReplaySegmentTimelineTests: XCTestCase {
         let fixture = try await PausedReplayFixture.record()
         defer { fixture.remove() }
         let before = try await fixture.originalBytes()
+        if let artifacts = ProcessInfo.processInfo.environment["JOVRA_TEST_ARTIFACTS"] {
+            let destination = URL(fileURLWithPath: artifacts).appendingPathComponent("actual-recording")
+            for (segment, bytes) in zip(fixture.recording.segments, before) {
+                let file = destination.appendingPathComponent(segment.file.path)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try bytes.write(to: file)
+            }
+            let saved = try await fixture.library.load(fixture.id)
+            try CanonicalJSON.encode(saved).write(to: destination.appendingPathComponent("session.json"))
+        }
         let model = ReplayPlaybackModel(sampleMedia: nil)
         defer { model.close() }
         await model.open(library: fixture.library, session: fixture.id)
