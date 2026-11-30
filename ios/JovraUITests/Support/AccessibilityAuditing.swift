@@ -54,6 +54,20 @@ enum AccessibilityAudit {
         type == .contrast && !hasElement && detail == unplacedSwiftUINodeContrast && !textUnderTabBar.isEmpty
     }
 
+    // Extracted current calculations so captured geometry can exercise the handler's real seams.
+    static func pageTop(onTabScreen: Bool, lockupTop: CGFloat, explicit: CGFloat?) -> CGFloat {
+        onTabScreen ? lockupTop - 8 : (explicit ?? 0)
+    }
+
+    static func scrollViewport(_ scrollFrame: CGRect, in appFrame: CGRect, top: CGFloat) -> CGRect {
+        scrollFrame.intersection(appFrame)
+    }
+
+    static func isTopOccluded(type: XCUIAccessibilityAuditType, frame: CGRect,
+                              top: CGFloat, bottom: CGFloat, isScrollDescendant: Bool) -> Bool {
+        (type == .contrast || type == .elementDetection) && frame.minY < top
+    }
+
     /// A renderer cannot assess a scrolling node whose pixels are cropped by its own viewport.
     /// Membership must be established from the scroll subtree; geometry alone must not exempt a
     /// fixed header control. Text clipping and all semantic/interaction findings always fail.
@@ -127,7 +141,8 @@ extension XCTestCase {
         // On a tab screen the lockup is the first row, Space.x1 (8 pt) below the status-bar backdrop.
         let lockup = app.descendants(matching: .any).matching(identifier: "brand.lockup").firstMatch
         let onTabScreen = scrollIdentifier == nil && app.otherElements["tabBar"].exists && lockup.exists
-        let visibleTop = onTabScreen ? lockup.frame.minY - 8 : (pageTop ?? 0)
+        let visibleTop = AccessibilityAudit.pageTop(onTabScreen: onTabScreen,
+                                                     lockupTop: onTabScreen ? lockup.frame.minY : 0, explicit: pageTop)
         let scrollView = scrollIdentifier.map { app.scrollViews[$0] } ?? app.scrollViews.firstMatch
         if let scrollIdentifier, !scrollView.exists {
             XCTFail("Requested foreground scroll view is missing: " + scrollIdentifier); return
@@ -288,12 +303,13 @@ extension XCTestCase {
                 setAside.append(element.label)
                 return true
             }
+            var belongsToScroll = false
             if isRendered, scrollView.exists {
-                let viewport = scrollView.frame.intersection(app.frame)
+                let viewport = AccessibilityAudit.scrollViewport(scrollView.frame, in: app.frame, top: visibleTop)
                 let matches = scrollView.descendants(matching: element.elementType).matching(
                     NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
                 ).allElementsBoundByIndex
-                let belongsToScroll = matches.contains { $0.frame == frame }
+                belongsToScroll = matches.contains { $0.frame == frame }
                 if AccessibilityAudit.isOccludedScrollIssue(type: issue.auditType, frame: frame,
                                                            viewport: viewport, isScrollDescendant: belongsToScroll) {
                     print("audit: \(AccessibilityAudit.name(of: issue.auditType)) on scrolling “\(element.label)” at \(frame) cropped by actual viewport \(viewport); assessed when visible")
@@ -303,7 +319,8 @@ extension XCTestCase {
             let isTabBarItem = element.identifier.hasPrefix("tab.")
             let isInBottomBar = bottomBar.exists && bottomBar.frame.contains(frame)
             let isClipped = !isTabBarItem && !isInBottomBar
-                && (frame.maxY > visibleBottom - AccessibilityAudit.edgeBand || frame.minY < visibleTop)
+                && (frame.maxY > visibleBottom - AccessibilityAudit.edgeBand || AccessibilityAudit.isTopOccluded(
+                    type: issue.auditType, frame: frame, top: visibleTop, bottom: visibleBottom, isScrollDescendant: belongsToScroll))
             guard isRendered, isClipped else {
                 print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), visible \(visibleTop)–\(visibleBottom): FAILS (\(issue.compactDescription))")
                 return false
