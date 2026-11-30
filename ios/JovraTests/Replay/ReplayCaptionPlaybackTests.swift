@@ -49,6 +49,70 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         XCTAssertFalse(model.hasCaptionTrack, "do not offer a CC toggle that cannot select anything")
     }
 
+    @MainActor
+    func testLatestPreferenceWinsAndClosedPlayersCannotApplyLateCaptionReplies() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let video = try await Self.video(at: folder.appendingPathComponent("video.mov"), variableRate: true)
+        let captioned = try await Self.mux(video: video, at: folder.appendingPathComponent("captioned.mov"))
+        let library = try LocalCaptureLibrary(root: folder.appendingPathComponent("library"))
+        let captionedID = try await library.importFile(captioned, playerName: "Synthetic player")
+        let plainID = try await library.importFile(video, playerName: "Synthetic player")
+        let gate = CaptionGroupGate()
+        let model = ReplayPlaybackModel(sampleMedia: nil, captionGroupLoader: gate.load)
+        defer { gate.release(); model.close() }
+        await model.open(library: library, session: captionedID)
+        let item = try XCTUnwrap(model.fallbackPlayer?.currentItem)
+        let loaded = try await item.asset.loadMediaSelectionGroup(for: .legible)
+        let group = try XCTUnwrap(loaded)
+        XCTAssertNil(item.currentMediaSelection.selectedMediaOption(in: group))
+
+        gate.arm()
+        let staleOn = model.setCaptionsEnabled(true)
+        try await waitForHeldReply(gate)
+        await model.setCaptionsEnabled(false).value
+        gate.release()
+        await staleOn.value
+        XCTAssertEqual(gate.releasedReplies, 1, "the older backend response really completed")
+        XCTAssertNil(item.currentMediaSelection.selectedMediaOption(in: group), "late On must not overwrite Off")
+
+        await model.setCaptionsEnabled(true).value
+        XCTAssertNotNil(item.currentMediaSelection.selectedMediaOption(in: group))
+        await model.open(library: library, session: plainID)
+        XCTAssertFalse(model.hasCaptionTrack)
+        await model.open(library: library, session: captionedID)
+        let nextItem = try XCTUnwrap(model.fallbackPlayer?.currentItem)
+        let nextLoaded = try await nextItem.asset.loadMediaSelectionGroup(for: .legible)
+        let nextGroup = try XCTUnwrap(nextLoaded)
+        XCTAssertNotNil(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup), "On preference survives an uncaptioned video")
+
+        gate.arm()
+        let staleOff = model.setCaptionsEnabled(false)
+        try await waitForHeldReply(gate)
+        await model.open(library: library, session: plainID)
+        let current = try XCTUnwrap(model.fallbackPlayer)
+        gate.release()
+        await staleOff.value
+        XCTAssertEqual(gate.releasedReplies, 2)
+        XCTAssertTrue(model.fallbackPlayer === current)
+        XCTAssertFalse(model.hasCaptionTrack, "a closed captioned player must not revive CC on the plain video")
+        XCTAssertNotNil(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup), "a closed item must not receive the late selection")
+        await model.open(library: library, session: captionedID)
+        let offItem = try XCTUnwrap(model.fallbackPlayer?.currentItem)
+        let offLoaded = try await offItem.asset.loadMediaSelectionGroup(for: .legible)
+        XCTAssertNil(offItem.currentMediaSelection.selectedMediaOption(in: try XCTUnwrap(offLoaded)), "latest Off preference survives the player change")
+    }
+
+    @MainActor private func waitForHeldReply(_ gate: CaptionGroupGate) async throws {
+        for _ in 0..<500 {
+            if gate.isHolding { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("actual caption-group response never reached its controlled boundary")
+        throw CocoaError(.fileReadUnknown)
+    }
+
     @MainActor private func checkCaptionedImport(variableRate: Bool) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -148,5 +212,24 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         #else
         throw XCTSkip("Synthetic selectable subtitles require the host FFmpeg fixture toolchain; no native caption claim")
         #endif
+    }
+}
+
+/// A real system group load delayed after completion; cancellation deliberately cannot retract that reply.
+@MainActor private final class CaptionGroupGate {
+    private var holdNext = false
+    private var held: CheckedContinuation<Void, Never>?
+    private(set) var releasedReplies = 0
+    var isHolding: Bool { held != nil }
+    func arm() { precondition(held == nil); holdNext = true }
+    func release() { let continuation = held; held = nil; continuation?.resume() }
+    func load(_ item: AVPlayerItem) async -> AVMediaSelectionGroup? {
+        let group = try? await item.asset.loadMediaSelectionGroup(for: .legible)
+        if holdNext {
+            holdNext = false
+            await withCheckedContinuation { held = $0 }
+            releasedReplies += 1
+        }
+        return group
     }
 }
