@@ -30,11 +30,9 @@ final class SmartReplayUITests: XCTestCase {
         XCTAssertTrue(element("replay.sample", in: app).exists, "the sample video is badged")
         XCTAssertTrue(app.buttons["replay.outcome.A"].exists && app.buttons["replay.outcome.B"].exists)
         attachScreenshot(app, name: "s10-light-replay-point-42")
-        try auditScreen(app, scrollIdentifier: "replay.scroll", allowUnattributedCropContrast: true)
-        rotateToLandscape(app)
-        XCTAssertEqual(timeline(app).value as? String, Self.point42Label, "landscape keeps the point")
-        attachLandscapeScreenshot(name: "s10-light-landscape-replay")
-        try auditScreen(app, scrollIdentifier: "replay.scroll", allowUnattributedCropContrast: true)
+        revealReplayControl(app.staticTexts["replay.point.title"], in: app)
+        attachScreenshot(app, name: "s10-light-point-card-detail")
+        try auditScreen(app, scrollIdentifier: "replay.scroll")
     }
 
     @MainActor
@@ -78,26 +76,52 @@ final class SmartReplayUITests: XCTestCase {
     }
 
     @MainActor
-    func testDarkPassesTheAuditInPortraitAndLandscape() throws {
+    func testDarkPortraitReplayAccessibility() throws {
         let app = openDemoReplay(appearance: .dark)
         goToPoint(42, in: app)
         attachScreenshot(app, name: "s10-dark-replay-point-42")
-        try auditScreen(app, scrollIdentifier: "replay.scroll", allowUnattributedCropContrast: true)
-        rotateToLandscape(app)
-        attachLandscapeScreenshot(name: "s10-dark-landscape-replay")
-        try auditScreen(app, scrollIdentifier: "replay.scroll", allowUnattributedCropContrast: true)
+        try auditScreen(app, scrollIdentifier: "replay.scroll")
     }
 
     @MainActor
-    func testAX5PassesTheAuditInPortraitAndLandscape() throws {
+    func testAX5PortraitReplayAccessibility() throws {
         let app = openDemoReplay(appearance: .light, contentSize: .accessibility5)
         goToPoint(42, in: app)
-        reveal(app.staticTexts["replay.point.title"], in: app)
+        revealReplayControl(app.staticTexts["replay.point.title"], in: app)
         attachScreenshot(app, name: "s10-ax5-replay-point-card")
-        try auditScreen(app, scrollIdentifier: "replay.scroll", allowUnattributedCropContrast: true)
+        try auditScreen(app, scrollIdentifier: "replay.scroll")
+    }
+
+    @MainActor func testLightLandscapeReplayAccessibility() throws {
+        try auditLandscape(appearance: .light, name: "s10-light-landscape-replay")
+    }
+
+    @MainActor func testDarkLandscapeReplayAccessibility() throws {
+        try auditLandscape(appearance: .dark, name: "s10-dark-landscape-replay")
+    }
+
+    @MainActor func testAX5LandscapeReplayAccessibility() throws {
+        try auditLandscape(appearance: .light, contentSize: .accessibility5, name: "s10-ax5-landscape-replay")
+    }
+
+    @MainActor
+    private func auditLandscape(appearance: LaunchConfiguration.Appearance, contentSize: ContentSize? = nil, name: String) throws {
+        let app = openDemoReplay(appearance: appearance, contentSize: contentSize)
+        goToPoint(42, in: app)
+        addTeardownBlock {
+            await MainActor.run {
+                XCUIDevice.shared.orientation = .portrait
+                let activeApp = XCUIApplication()
+                if activeApp.state != .runningForeground { activeApp.activate() }
+                let portrait = NSPredicate { _, _ in activeApp.frame.height > activeApp.frame.width }
+                XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)],
+                                              timeout: 10), .completed, "Restore the actual portrait layout")
+            }
+        }
         rotateToLandscape(app)
-        attachLandscapeScreenshot(name: "s10-ax5-landscape-replay")
-        try auditScreen(app, scrollIdentifier: "replay.scroll", allowUnattributedCropContrast: true)
+        XCTAssertEqual(timeline(app).value as? String, Self.point42Label, "Landscape preserves the selected point")
+        attachLandscapeScreenshot(name: name)
+        try auditScreen(app, scrollIdentifier: "replay.scroll")
     }
 
     /// A paused video in a scroll view previously terminated Replay during frame analysis.
@@ -228,8 +252,4 @@ final class SmartReplayUITests: XCTestCase {
         return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)], timeout: 5) == .completed
     }
 
-    @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 { if element.isHittable { return }; app.swipeUp() }
-    }
 }
