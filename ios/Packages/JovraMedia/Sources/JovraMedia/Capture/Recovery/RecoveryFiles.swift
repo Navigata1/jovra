@@ -102,8 +102,7 @@ struct RecoveryFiles {
               before.st_size >= 0, before.st_size <= Int64(Int.max) else { throw RecoveryError.unsafePath }
         if let limit, before.st_size > Int64(limit) { throw RecoveryError.invalidJournal }
         var hash = SHA256(), total = 0, retained = Data()
-        while let chunk = try handle.read(upToCount: 1_048_576), !chunk.isEmpty {
-            if checkingCancellation { try Task.checkCancellation() }
+        try handle.forEachMediaChunk(checkingCancellation: checkingCancellation) { chunk in
             let next = total.addingReportingOverflow(chunk.count)
             guard !next.overflow else { throw RecoveryError.changedFile }; total = next.partialValue
             if let limit {
