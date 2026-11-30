@@ -19,6 +19,8 @@ struct LaunchConfigurationTests {
         #expect(configuration.processingAnalyzer == nil)
         #expect(configuration.processingDevice == nil)
         #expect(configuration.library == nil)
+        #expect(configuration.profile == nil)
+        #expect(configuration.appleSignIn == nil)
         #expect(configuration.importSelection.isEmpty)
         #expect(configuration.importStall == false)
         #expect(configuration.problems.isEmpty)
@@ -42,6 +44,8 @@ struct LaunchConfigurationTests {
             "-processingAnalyzer", "failsOnce",
             "-processingDevice", "lowPowerOnBattery",
             "-library", "fresh",
+            "-profile", "persistentNew",
+            "-appleSignIn", "cancelled",
         ])
         #expect(configuration.appearance == .dark)
         #expect(configuration.demo == .sample)
@@ -54,7 +58,22 @@ struct LaunchConfigurationTests {
         #expect(configuration.processingAnalyzer == .failsOnce)
         #expect(configuration.processingDevice == .lowPowerOnBattery)
         #expect(configuration.library == .fresh)
+        #expect(configuration.profile == .persistentNew)
+        #expect(configuration.appleSignIn == .cancelled)
         #expect(configuration.problems.isEmpty)
+    }
+
+    @Test("each isolated library mode survives parsing and serialization", arguments: [
+        ("fresh", LaunchConfiguration.Library.fresh),
+        ("relaunchable", .relaunchable),
+        ("relaunch", .relaunch),
+        ("facets", .facets),
+    ])
+    func isolatedLibraryModes(raw: String, expected: LaunchConfiguration.Library) {
+        let configuration = LaunchConfiguration(arguments: ["Jovra", "-library", raw])
+        #expect(configuration.library == expected)
+        #expect(configuration.problems.isEmpty)
+        #expect(LaunchConfiguration(arguments: ["Jovra"] + configuration.arguments) == configuration)
     }
 
     @Test("bad values are reported, never silently ignored", arguments: [
@@ -65,8 +84,10 @@ struct LaunchConfigurationTests {
         (["-reduceMotion", "sometimes"], "-reduceMotion: unknown value “sometimes” (expected YES or NO)"),
         (["-archiveState"], "-archiveState: missing value"),
         (["-processingAnalyzer", "real"], "-processingAnalyzer: unknown value “real” (expected steady, failsOnce, visionFixture)"),
-        (["-library", "shared"], "-library: unknown value “shared” (expected fresh, relaunchable, relaunch)"),
+        (["-library", "shared"], "-library: unknown value “shared” (expected fresh, relaunchable, relaunch, facets)"),
         (["-processingDevice", "hot"], "-processingDevice: unknown value “hot” (expected lowPowerOnBattery, tooWarm)"),
+        (["-profile", "shared"], "-profile: unknown value “shared” (expected fresh, onboarded, persistentNew, persistent)"),
+        (["-appleSignIn", "maybe"], "-appleSignIn: unknown value “maybe” (expected succeeded, cancelled, failed)"),
     ])
     func reportsProblems(arguments: [String], problem: String) {
         let configuration = LaunchConfiguration(arguments: ["Jovra"] + arguments)
@@ -87,6 +108,8 @@ struct LaunchConfigurationTests {
         configuration.processingAnalyzer = .steady
         configuration.processingDevice = .tooWarm
         configuration.library = .fresh
+        configuration.profile = .onboarded
+        configuration.appleSignIn = .failed
         configuration.importSelection = ["/tmp/a.mov", "cloud:/tmp/b clip.mp4"]
         configuration.importStall = true
 
