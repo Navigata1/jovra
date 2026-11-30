@@ -67,7 +67,7 @@ public enum SessionSuggestions {
         }
         var logged: [String: SessionPointEvent] = [:]
         for case .point(let point) in input.log { logged[point.id] = point }
-        let ids = Set(input.log.map(\.id))
+        var ids = Set(input.log.map(\.id))
         // The points the score uses now, in match order, with their times.
         let placed = try ScoringEngine.fold(input).points.filter { $0.kind == .point }
         var seq = input.log.map(\.seq).max() ?? 0
@@ -103,6 +103,7 @@ public enum SessionSuggestions {
             events.append(.point(SessionPointEvent(id: id, seq: seq, supersedes: supersedes, insertBefore: insertBefore,
                                                    tStartMs: candidate.startMs, tEndMs: candidate.endMs,
                                                    detected: detected, reviewState: .needsReview)))
+            ids.insert(id)
         }
         return SuggestionBatch(events: events, keptReviewed: kept, alreadySuggested: already)
     }

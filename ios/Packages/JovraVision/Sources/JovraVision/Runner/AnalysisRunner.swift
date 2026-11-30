@@ -27,7 +27,7 @@ public struct AnalysisRunReport: Sendable {
 ///
 /// After every window the runner writes the window's result and a checkpoint, then reports progress, so:
 /// - an app kill or a cancellation loses at most the window in flight, and the next run resumes there;
-/// - a finished stage is never run again for the same media and method version;
+/// - a finished stage is reused for the same media, method version and declared input outputs;
 /// - the outputs are byte-identical whether or not the run was interrupted (stages are deterministic).
 ///
 /// Before each window it asks the device budget, and holds while the budget says pause.
