@@ -4,6 +4,8 @@ import Foundation
 import JovraCore
 
 public enum RecordingWindowReaderError: Error, Equatable, Sendable {
+    /// The requested segment is absent from the saved recording.
+    case invalidSegment(segment: Int)
     /// The segment's file has no video track.
     case noVideoTrack(segment: Int)
     /// AVFoundation could not read the segment.
@@ -89,6 +91,9 @@ public actor RecordingWindowReader: AnalysisWindowReader {
 
     private func nextFrame(in window: AnalysisWindow, stream token: Int) throws -> AnalysisFrame? {
         try Task.checkCancellation()
+        guard sources.indices.contains(window.segment) else {
+            throw RecordingWindowReaderError.invalidSegment(segment: window.segment)
+        }
         let startMicros = Int64(window.startMs) * 1000, endMicros = Int64(window.endMs) * 1000
         if cursor?.stream != token {
             // A new sequence continues the open reader only when it lies ahead of what was handed out.
@@ -149,6 +154,9 @@ public actor RecordingWindowReader: AnalysisWindowReader {
 
     public nonisolated func audio(in window: AnalysisWindow) async throws -> AnalysisAudio? {
         try Task.checkCancellation()
+        guard sources.indices.contains(window.segment) else {
+            throw RecordingWindowReaderError.invalidSegment(segment: window.segment)
+        }
         // Keep AVFoundation's non-Sendable tracks and readers local to this audio request.
         // Only the immutable source and the Sendable decoded samples cross actor isolation.
         let asset = AVURLAsset(url: sources[window.segment].url,

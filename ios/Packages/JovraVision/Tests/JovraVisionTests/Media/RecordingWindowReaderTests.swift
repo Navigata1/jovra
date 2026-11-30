@@ -59,6 +59,30 @@ import Testing
         #expect(audio.samples.allSatisfy { $0.isFinite && abs($0) <= 1.0001 })
     }
 
+    @Test(arguments: [(true, 0), (false, -1), (false, 1), (false, Int.min), (false, Int.max)])
+    func audioRejectsMissingSegments(empty: Bool, segment: Int) async throws {
+        let sources: [RecordingWindowReader.Source] = empty ? [] : [
+            .init(url: try Fixture.url(), startMs: 0, durationMs: 12000),
+        ]
+        let reader = try await RecordingWindowReader.open(sources)
+        let window = AnalysisWindow(index: 0, segment: segment, startMs: 0, endMs: 100)
+        await #expect(throws: RecordingWindowReaderError.invalidSegment(segment: segment)) {
+            try await reader.audio(in: window)
+        }
+    }
+
+    @Test(arguments: [(true, 0), (false, -1), (false, 1), (false, Int.min), (false, Int.max)])
+    func framesRejectMissingSegments(empty: Bool, segment: Int) async throws {
+        let sources: [RecordingWindowReader.Source] = empty ? [] : [
+            .init(url: try Fixture.url(), startMs: 0, durationMs: 12000),
+        ]
+        let reader = try await RecordingWindowReader.open(sources)
+        let window = AnalysisWindow(index: 0, segment: segment, startMs: 0, endMs: 100)
+        await #expect(throws: RecordingWindowReaderError.invalidSegment(segment: segment)) {
+            for try await _ in reader.frames(in: window) { Issue.record("Missing segment yielded a frame") }
+        }
+    }
+
     @Test func overlappingAudioRequestsStayIndependentOfTheVideoCursor() async throws {
         let reader = try await Fixture.reader(startMs: 4000)
         let firstWindow = AnalysisWindow(index: 0, segment: 0, startMs: 5000, endMs: 5500)
