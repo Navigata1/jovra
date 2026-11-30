@@ -248,7 +248,7 @@ final class ReplayCorrectionTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(shownEstimated).accessibilityLabel, "Estimated value")
         XCTAssertEqual(try XCTUnwrap(shownReview).accessibilityLabel, "Needs review")
         XCTAssertEqual(find("replay.outcome.B", in: view)?.accessibilityValue, "Suggested")
-        XCTAssertFalse(find("replay.outcome.B", in: view)?.accessibilityTraits.contains(.isSelected) ?? true,
+        XCTAssertFalse(find("replay.outcome.B", in: view)?.accessibilityTraits.contains(.selected) ?? true,
                        "an estimated suggestion is not shown as the player's confirmed decision")
         let after = try await library.load(id)
         XCTAssertEqual(after.match?.log, saved.match?.log)
