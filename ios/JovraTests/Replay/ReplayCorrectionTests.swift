@@ -219,9 +219,9 @@ final class ReplayCorrectionTests: XCTestCase {
         XCTAssertTrue(filter.accessibilityTraits.contains(.button))
         XCTAssertTrue(filter.accessibilityActivate(), "activate the actual native Forehands filter")
         let empty = await waitFor("replay.filter.empty", in: view)
-        XCTAssertNotNil(empty)
-        XCTAssertNotNil(findLabel("No tagged forehands yet", in: view))
-        XCTAssertNotNil(findLabel("Tag strokes in Point details. The whole video can still be scrubbed.", in: view))
+        let spokenEmpty = try XCTUnwrap(empty).accessibilityLabel ?? ""
+        XCTAssertTrue(spokenEmpty.contains("No tagged forehands yet"))
+        XCTAssertTrue(spokenEmpty.contains("Tag strokes in Point details. The whole video can still be scrubbed."))
         for (direction, frame) in [(1, 30), (1, 59), (-1, 29), (-1, 0)] {
             let track = try XCTUnwrap(find("replay.timeline", in: view))
             if direction > 0 { track.accessibilityIncrement() } else { track.accessibilityDecrement() }
@@ -321,21 +321,6 @@ final class ReplayCorrectionTests: XCTestCase {
         if let view = root as? UIView { children += view.subviews }
         for case let child as NSObject in children {
             if let found = findRotor(name, in: child, depth: depth + 1) { return found }
-        }
-        return nil
-    }
-
-    private func findLabel(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
-        if root.accessibilityLabel == label { return root }
-        guard depth < 40 else { return nil }
-        var children: [Any] = root.accessibilityElements ?? []
-        if children.isEmpty {
-            let count = root.accessibilityElementCount()
-            if count != NSNotFound, count > 0 { children = (0..<count).compactMap { root.accessibilityElement(at: $0) } }
-        }
-        if let view = root as? UIView { children += view.subviews }
-        for case let child as NSObject in children {
-            if let found = findLabel(label, in: child, depth: depth + 1) { return found }
         }
         return nil
     }
