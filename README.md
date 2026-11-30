@@ -10,15 +10,9 @@ Media3). The two apps share contracts, not code (see `docs/adr/0001`).
 
 ## Status
 
-Early development. Ticket #1 (foundation) provides:
-- the generated Xcode project
-- the `JovraCore` and `JovraMedia` packages
-- the JOVRA design system and the redrawn Court Arc mark and app icon
-- the five-tab shell (Home, Sessions, Record, Insights, Profile), with placeholder screens
-- a full-screen route mechanism for capture, replay and compare
-- a UI smoke test with accessibility audits, and CI
+JOVRA is in development. The iOS app records and saves sessions locally, imports footage through Files, opens saved sessions in the Library, and supports point corrections and clip or data export. Simulator tests have exercised that recording-to-export journey on iPhone, iPhone Duo and iPad. Physical camera interruption and recovery, the signed iPhone workflow and analysis accuracy are separate release checks.
 
-Recording and analysis are not built yet. Placeholder screens say so.
+The active implementation checkpoint lists merged work, test results by device, open regressions and the next tickets. Automatic analysis and the subsequent Android, watch and Studio work follow the iPhone acceptance criteria. [Implementation checkpoint](https://github.com/Navigata1/jovra/issues/3#issuecomment-7285074395) · [iPhone and analysis gates](docs/adr/0031-automatic-analysis-in-v1-and-iphone-first.md)
 
 ## Run it
 

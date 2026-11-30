@@ -171,7 +171,10 @@ extension XCTestCase {
             let remaining = scrollView.frame.minY - foregroundTitle.frame.minY
             if remaining <= 1 { return }
             let distance = min(remaining + 16, scrollView.frame.height * 0.45)
-            let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            // Replay has a full-width jog control and timeline in the middle of its pane.
+            // Use its padded trailing gutter so a vertical pan cannot scrub the recording.
+            let panX: CGFloat = scrollView.identifier == "replay.scroll" ? 0.97 : 0.5
+            let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: panX, dy: 0.2))
             start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
                         withVelocity: .slow, thenHoldForDuration: 0.1)
             waitForScrollingToSettle(foregroundTitle)

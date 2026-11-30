@@ -3,10 +3,14 @@ import JovraCore
 import Observation
 
 /// Decisions are append-only. Display rows, pre-point calls and observed stats all use one fresh fold.
+/// Replay reads its point rows, filters and scoreboard from `index`, rebuilt from that same fold after every edit.
 @MainActor @Observable
 final class ReviewedPointModel {
     private(set) var document: SessionDocument?
     private(set) var timeline: MatchTimeline?
+    private(set) var index: ReplayPointIndex?
+    /// What the last correction recalculated, from `ScoringEngine.diff` ("Score updated for points 42–124").
+    private(set) var recalculation: String?
     private(set) var selectedID: String?
     private(set) var pointsWonA: DerivedStat?
     private(set) var firstServeInA: DerivedStat?
@@ -40,7 +44,7 @@ final class ReviewedPointModel {
     func open(library: LocalCaptureLibrary, session: SessionID) async {
         generation = UUID(); let token = generation
         self.library = library; self.session = session
-        document = nil; timeline = nil; selectedID = nil
+        document = nil; timeline = nil; index = nil; selectedID = nil; recalculation = nil
         pointsWonA = nil; firstServeInA = nil; shots = nil
         error = nil; isWorking = true
         defer { if generation == token { isWorking = false } }
@@ -56,9 +60,41 @@ final class ReviewedPointModel {
 
     func correct(winner: Side) async {
         guard let point = selected else { return }
+        await correct(pointID: point.id, winner: winner)
+    }
+
+    /// One-tap winner correction (user stories 162, 169, 184): appends a reviewed Supersede, refolds, and states what
+    /// `ScoringEngine.diff` says changed.
+    func correct(pointID: String, winner: Side) async {
+        let previous = timeline
         await save { library, session in
-            try await library.correctReviewedWinner(pointID: point.id, winner: winner, for: session)
+            try await library.correctReviewedWinner(pointID: pointID, winner: winner, for: session)
         }
+        guard error == nil, let previous, let current = timeline, let index else { return }
+        recalculation = Self.recalculationText(ScoringEngine.diff(before: previous, after: current), index: index)
+    }
+
+    /// Adds a point that ends at the playhead and starts where the previous point ended (or at the video's start).
+    func appendPoint(endingAt endMs: Int, winner: Side) async {
+        let start = (index?.points.compactMap(\.endMs).filter { $0 < endMs }.max()).map { $0 + 1 } ?? 0
+        await append(winner: winner, startMs: start, endMs: endMs)
+    }
+
+    func clearRecalculation() { recalculation = nil }
+
+    static func recalculationText(_ changes: [ChangedValue], index: ReplayPointIndex) -> String {
+        let numbers = changes.compactMap { change -> Int? in
+            guard case .point(let id) = change else { return nil }
+            return index.points.first { $0.id == id }?.number
+        }
+        guard let first = numbers.min(), let last = numbers.max() else {
+            return String(localized: "Score and stats updated", table: "Replay")
+        }
+        if first == last {
+            return String(localized: "Score updated for point \(JovraFormat.count(first))", table: "Replay")
+        }
+        return String(localized: "Score updated for points \(JovraFormat.count(first))–\(JovraFormat.count(last))", table: "Replay",
+                      comment: "Recalculated toast after a correction, e.g. “Score updated for points 42–124”")
     }
 
     private func save(_ action: (LocalCaptureLibrary, SessionID) async throws -> SessionPointEvent) async {
@@ -84,7 +120,7 @@ final class ReviewedPointModel {
         let serves = try StatsEngine.stat(.firstServeIn(.a), in: folded, sample: loaded.sample != nil)
         let shots = try StatsEngine.stat(.shots, in: folded, sample: loaded.sample != nil)
         guard generation == token else { return }
-        document = loaded; timeline = folded
+        document = loaded; timeline = folded; index = ReplayPointIndex(document: loaded, timeline: folded)
         pointsWonA = won; firstServeInA = serves; self.shots = shots
         selectedID = folded.points.first { $0.kind == .point && $0.id == selected }?.id
             ?? folded.points.first { $0.kind == .point }?.id
