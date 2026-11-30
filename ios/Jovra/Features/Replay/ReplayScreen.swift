@@ -186,7 +186,7 @@ struct ReplayScreen: View {
                               message: String(localized: "Choose a time or segment to reopen the video.", table: "Replay"))
                 }
             }
-            .accessibilityIdentifier("replay.recordingGap")
+            .accessibilityIdentifier(playback.state == .gap ? "replay.recordingGap" : "replay.openCancelled")
         }
     }
 
