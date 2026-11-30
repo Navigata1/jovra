@@ -15,10 +15,11 @@ final class HomeDashboardUITests: XCTestCase {
     func testDemoInLightShowsTheSampleNumbersWithBadges() throws {
         let app = launch(appearance: .light, demo: true)
         try assertDemoNumbers(app)
+        let pageTop = try capturedHomeAuditTop(app)
         attachScreenshot(app, name: "s03-light-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-light-demo-lower")
-        try auditScreen(app)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     /// Run under both actual simulator system appearances; no forced app color scheme.
@@ -26,31 +27,29 @@ final class HomeDashboardUITests: XCTestCase {
     func testDemoInSystemAppearancePassesTheAudit() throws {
         let app = launch(appearance: .system, demo: true)
         try assertDemoNumbers(app)
-        let statusBars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
-        XCTAssertEqual(statusBars.count, 1)
-        let viewport = app.scrollViews.firstMatch.frame.intersection(app.frame)
-        XCTAssertGreaterThanOrEqual(viewport.minY, statusBars.firstMatch.frame.maxY,
-                                    "the actual scrolling viewport must stop below the status bar")
+        let pageTop = try capturedHomeAuditTop(app)
         attachScreenshot(app, name: "s03-system-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-system-demo-lower")
-        try auditScreen(app)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     @MainActor
     func testDemoInDarkPassesTheAudit() throws {
         let app = launch(appearance: .dark, demo: true)
         try assertDemoNumbers(app)
+        let pageTop = try capturedHomeAuditTop(app)
         attachScreenshot(app, name: "s03-dark-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-dark-demo-lower")
-        try auditScreen(app)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     @MainActor
     func testDemoAtAX5PassesTheAudit() throws {
         let app = launch(appearance: .light, demo: true, contentSize: .accessibility5)
         XCTAssertTrue(element(app, "home.tile.sessions").waitForExistence(timeout: 10))
+        let pageTop = try capturedHomeAuditTop(app)
         attachScreenshot(app, name: "s03-ax5-demo")
         for (part, target) in [("tiles", "home.tile.sessions"), ("latest", "home.latestSession"),
                                ("steps", "home.nextStep.review"), ("trend", "home.trend.chart")] {
@@ -67,7 +66,7 @@ final class HomeDashboardUITests: XCTestCase {
             print("Home evidence station \(part): \(target), frame \(station.frame), viewport \(viewport)")
             attachScreenshot(app, name: "s03-ax5-demo-\(part)")
         }
-        try auditScreen(app)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     @MainActor
@@ -308,6 +307,36 @@ final class HomeDashboardUITests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         return isClear()
+    }
+
+    private enum AuditGeometryError: Error { case unavailable }
+
+    @MainActor
+    private func capturedHomeAuditTop(_ app: XCUIApplication) throws -> CGFloat {
+        let lockups = app.descendants(matching: .any).matching(identifier: "brand.lockup")
+        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
+        let scroll = app.scrollViews.firstMatch
+        let tabs = app.otherElements["tabBar"]
+        guard lockups.count == 1, bars.count == 1, scroll.exists, tabs.exists else {
+            XCTFail("Expected the actual initial Home content edge and system bars")
+            throw AuditGeometryError.unavailable
+        }
+        let lockup = lockups.firstMatch.frame
+        let status = bars.firstMatch.frame
+        let frame = scroll.frame.intersection(app.frame)
+        // JovraScreen puts its first row Space.x1 (8pt) below its content edge.
+        // This observes the initial content edge; it does not assert the ScrollView's AX origin.
+        let top = lockup.minY - 8
+        let bottom = min(frame.maxY, tabs.frame.minY)
+        guard !lockup.isEmpty, app.frame.contains(lockup), !status.isEmpty,
+              !frame.isNull, !frame.isEmpty, status.intersects(app.frame),
+              top.isFinite, bottom.isFinite, status.maxY.isFinite,
+              top >= max(frame.minY, status.maxY), bottom > top else {
+            XCTFail("The measured initial Home content edge is not clear of the real system bars")
+            throw AuditGeometryError.unavailable
+        }
+        print("Home audit initial geometry: scroll \(frame), lockup \(lockup), status \(status), content edge \(top)")
+        return top
     }
 
     @MainActor

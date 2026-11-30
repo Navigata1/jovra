@@ -54,13 +54,20 @@ enum AccessibilityAudit {
         type == .contrast && !hasElement && detail == unplacedSwiftUINodeContrast && !textUnderTabBar.isEmpty
     }
 
-    // Extracted current calculations so captured geometry can exercise the handler's real seams.
+    // A caller that starts below the top captures this bound before moving the page.
     static func pageTop(onTabScreen: Bool, lockupTop: CGFloat, explicit: CGFloat?) -> CGFloat {
-        onTabScreen ? lockupTop - 8 : (explicit ?? 0)
+        explicit ?? (onTabScreen ? lockupTop - 8 : 0)
     }
 
     static func scrollViewport(_ scrollFrame: CGRect, in appFrame: CGRect, top: CGFloat) -> CGRect {
-        scrollFrame.intersection(appFrame)
+        guard !scrollFrame.isNull, !scrollFrame.isEmpty, !appFrame.isNull, !appFrame.isEmpty,
+              [scrollFrame.minX, scrollFrame.maxX, scrollFrame.minY, scrollFrame.maxY,
+               appFrame.minX, appFrame.maxX, appFrame.minY, appFrame.maxY, top].allSatisfy({ $0.isFinite }) else { return .null }
+        let intersection = scrollFrame.intersection(appFrame)
+        let visibleTop = max(intersection.minY, top)
+        guard !intersection.isNull, !intersection.isEmpty, visibleTop < intersection.maxY else { return .null }
+        return CGRect(x: intersection.minX, y: visibleTop, width: intersection.width,
+                      height: intersection.maxY - visibleTop)
     }
 
     static func shouldDeferRenderingIssue(type: XCUIAccessibilityAuditType, frame: CGRect,
@@ -70,7 +77,9 @@ enum AccessibilityAudit {
         let viewport = scrollViewport(scrollFrame, in: appFrame, top: top)
         if isOccludedScrollIssue(type: type, frame: frame, viewport: viewport,
                                  isScrollDescendant: isScrollDescendant) { return true }
-        return allowsBarDeferral && (frame.maxY > bottom - edgeBand || frame.minY < top)
+        // Top findings require the confirmed scroll-membership/viewport path above.
+        // Preserve the pre-existing bottom edge-band policy.
+        return allowsBarDeferral && frame.maxY > bottom - edgeBand
     }
 
     /// A renderer cannot assess a scrolling node whose pixels are cropped by its own viewport.
@@ -138,8 +147,9 @@ enum AccessibilityAudit {
 extension XCTestCase {
     /// Audits every part of the current screen for `types` (all audits by default).
     @MainActor
-    /// `pageTop` is where a full-screen page without a tab bar stops scrolling under its status-bar
-    /// backdrop (the component gallery passes it); content above it is clipped, not shown.
+    /// `pageTop` is a measured, stable top boundary. A caller starting a tab page after scrolling
+    /// captures it at the initial content edge, before moving the lockup out of view. Full-screen
+    /// pages may supply their fixed header boundary. Only confirmed scroll descendants are deferred there.
     func auditScreen(_ app: XCUIApplication, for types: XCUIAccessibilityAuditType = .all, scrollIdentifier: String? = nil,
                      pageTop: CGFloat? = nil, allowUnplacedContrastUnderTabBar: Bool = false,
                      allowUnattributedCropContrast: Bool = false, retryTimedOutAudit: Bool = true) throws {
@@ -308,9 +318,10 @@ extension XCTestCase {
                 setAside.append(element.label)
                 return true
             }
-            let scrollFrame = scrollView.exists ? scrollView.frame : .null
+            var scrollFrame = CGRect.null
             var belongsToScroll = false
             if isRendered, scrollView.exists {
+                scrollFrame = scrollView.frame
                 let matches = scrollView.descendants(matching: element.elementType).matching(
                     NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
                 ).allElementsBoundByIndex
