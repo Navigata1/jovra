@@ -1,0 +1,120 @@
+import XCTest
+
+/// T22's first saved-match journey. The T30 destination is intentionally still a placeholder.
+final class MatchOverviewUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+    private enum SetupError: Error { case unsafeViewport, unreachableTarget }
+    private let demoID = "b75c57d3-04df-5b4d-b969-32ed5cbfd97a"
+
+    @MainActor
+    func testLibraryOverviewFractionsReplayAndExistingReviewRoute() throws {
+        let app = XCUIApplication.jovra { $0.appearance = .light; $0.demo = .sample; $0.startRoute = "sessions" }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 15))
+        // The original default card action is still Replay, not the new overview action.
+        openSavedSession(named: "Jon vs Alex", in: app)
+        XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10),
+                      "Replay must be bound to this exact saved session, regardless of original availability")
+        app.buttons["replay.close"].tap()
+        XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
+        let overview = app.buttons["library.overview.\(demoID)"]
+        try reveal(overview, in: app)
+        XCTAssertEqual(overview.label, "Match overview for Jon vs Alex")
+        overview.tap()
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        let side = app.descendants(matching: .any).matching(identifier: "matchOverview.side.A")
+        XCTAssertTrue(side.firstMatch.waitForExistence(timeout: 10), "The actual saved snapshot must finish loading")
+        XCTAssertEqual(side.count, 1)
+        XCTAssertTrue(side.element.label.contains("Jon"))
+        XCTAssertTrue(side.element.label.contains("Set 1: 6"), side.element.label)
+        XCTAssertTrue(side.element.label.contains("Set 2: 6"), side.element.label)
+        XCTAssertTrue(side.element.label.contains("WIN"))
+        for (key, expected) in [("points", "124"), ("pointsWon", "58%"), ("firstServes", "67%"),
+                                ("shots", "386"), ("firstServePointsWon", "70%"), ("reviewCompletion", "116 of 124")] {
+            let metric = app.buttons["matchOverview.metric.\(key)"]
+            try reveal(metric, in: app)
+            XCTAssertTrue(metric.label.contains(expected), metric.label)
+            XCTAssertTrue(metric.label.contains("Sample"), "Every demo value remains labelled")
+        }
+        let won = app.buttons["matchOverview.metric.pointsWon"]
+        try reveal(won, in: app)
+        XCTAssertTrue(won.label.contains("Manual"), won.label)
+        XCTAssertTrue(won.label.contains("Includes 8 unreviewed points"), won.label)
+        won.tap()
+        let details = app.scrollViews["matchOverview.metricDetails"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        XCTAssertTrue(details.staticTexts["72 of 124"].exists)
+        XCTAssertTrue(details.staticTexts["Points won by this side out of all scoring points with a known winner."].exists)
+        let done = app.buttons["matchOverview.metricDetails.close"]
+        try reveal(done, in: app, scroller: details)
+        done.tap()
+        XCTAssertTrue(details.waitForNonExistence(timeout: 5))
+        attachScreenshot(app, name: "s09-saved-match-fractions")
+
+        let watch = app.buttons["matchOverview.watch"]
+        try reveal(watch, in: app)
+        watch.tap()
+        XCTAssertTrue(app.buttons["replay.close"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10),
+                      "Replay must be bound to this exact saved session, regardless of original availability")
+        app.buttons["replay.close"].tap()
+        XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        let review = app.buttons["matchOverview.review"]
+        try reveal(review, in: app)
+        XCTAssertEqual(review.label, "Review 8 flagged points")
+        review.tap()
+        XCTAssertTrue(app.heading("Point review").waitForExistence(timeout: 10))
+        XCTAssertEqual(app.descendants(matching: .any)["placeholder.ticket"].label, "Built in ticket T30")
+        let payload = app.descendants(matching: .any)["placeholder.payload"].label
+        XCTAssertTrue(payload.contains(demoID), payload)
+        XCTAssertTrue(payload.contains("Filter: Needs review"), payload)
+        app.buttons["pointReview.close"].tap()
+        XCTAssertTrue(app.buttons["pointReview.close"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        let back = app.buttons["matchOverview.back"]
+        try reveal(back, in: app)
+        back.tap()
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
+    }
+
+    /// A bounded measured pan in the blank screen gutter. No partial/covered target or coordinate tap fallback.
+    @MainActor
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroller: XCUIElement? = nil) throws {
+        let scroll = scroller ?? app.scrollViews.firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.intersects(app.frame) && !$0.frame.isEmpty }
+        guard bars.count == 1 else { XCTFail("Expected one actual foreground status bar"); throw SetupError.unsafeViewport }
+        let statusBar = bars[0]
+        for _ in 0..<16 {
+            var viewport = scroll.frame.intersection(app.frame)
+            let tabs = app.otherElements["tabBar"]
+            if scroller == nil, tabs.exists { viewport.size.height = min(viewport.maxY, tabs.frame.minY) - viewport.minY }
+            let status = statusBar.frame
+            guard statusBar.exists, status.maxY.isFinite, status.height > 0,
+                  status.minY <= app.frame.minY + 1, status.maxY < app.frame.maxY else {
+                XCTFail("The actual status bar has no usable frame"); throw SetupError.unsafeViewport
+            }
+            let top = max(viewport.minY, status.maxY)
+            viewport = CGRect(x: viewport.minX, y: top, width: viewport.width, height: max(0, viewport.maxY - top))
+            let clear = viewport.insetBy(dx: 8, dy: 8)
+            guard clear.height.isFinite, clear.width.isFinite, clear.height >= 44, clear.width >= 44 else {
+                XCTFail("No owned visible scroll viewport"); throw SetupError.unsafeViewport
+            }
+            if element.exists, clear.contains(element.frame), element.isHittable { return }
+            let error = element.exists ? element.frame.midY - clear.midY : clear.height / 3
+            guard error.isFinite else { throw SetupError.unreachableTarget }
+            let movement = max(-clear.height / 3, min(clear.height / 3, error))
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+                dx: viewport.minX + 8 - app.frame.minX, dy: clear.midY - app.frame.minY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -movement)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTFail("Expected the entire native target inside the owned viewport: \(element)")
+        throw SetupError.unreachableTarget
+    }
+}

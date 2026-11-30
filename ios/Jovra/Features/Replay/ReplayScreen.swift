@@ -43,6 +43,8 @@ struct ReplayScreen: View {
                 portrait
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("replay.session.\(request.session.rawValue)")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             // The keyboard changes the scroll viewport, but must not replace the layout and its active point editor.
