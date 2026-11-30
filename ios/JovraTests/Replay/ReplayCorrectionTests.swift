@@ -144,6 +144,7 @@ final class ReplayCorrectionTests: XCTestCase {
             _ = try await library.appendReviewedPoint(winner: .a, startMs: offset * 10,
                                                        endMs: offset * 10 + 5, for: id)
         }
+        let savedBeforePresentation = try await library.load(id)
         let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
         defer { window.isHidden = true }
         let view = try XCTUnwrap(window.rootViewController?.view)
@@ -181,7 +182,9 @@ final class ReplayCorrectionTests: XCTestCase {
         add(attachment)
         XCTAssertEqual(try Data(contentsOf: original), originalBytes)
         let persisted = try await library.load(id)
-        XCTAssertEqual(persisted.match?.log.count, 24, "presentation and accessibility must not rewrite the saved log")
+        XCTAssertEqual(persisted.match?.log.count, 24)
+        XCTAssertEqual(persisted.match?.log, savedBeforePresentation.match?.log,
+                       "presentation and accessibility must not rewrite any saved event")
     }
 
     private func mount(_ request: ReplayRequest, library: LocalCaptureLibrary) throws -> UIWindow {
