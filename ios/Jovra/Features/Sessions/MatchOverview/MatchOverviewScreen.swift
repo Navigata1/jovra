@@ -4,6 +4,7 @@ import SwiftUI
 /// The saved match's first read-only overview slice (S09). Format edits and deeper charts are separate.
 struct MatchOverviewScreen: View {
     var session: SessionID
+    @Environment(\.dismiss) private var dismiss
     @Environment(AppRouter.self) private var router
     @Environment(\.localCaptureLibrary) private var library
     @State private var snapshot: MatchOverviewSnapshot?
@@ -12,6 +13,12 @@ struct MatchOverviewScreen: View {
 
     var body: some View {
         JovraScreen(title: String(localized: "Match overview", table: "Sessions.MatchOverview")) {
+            Button { dismiss() } label: {
+                Label(String(localized: "Back to sessions", table: "Sessions.MatchOverview"), systemImage: "chevron.left")
+            }
+            .buttonStyle(.jovraCompact)
+            .accessibilityIdentifier("matchOverview.back")
+        } content: {
             if let snapshot { overview(snapshot) }
             else if failed {
                 StateCard(symbol: "exclamationmark.triangle",
@@ -53,7 +60,7 @@ struct MatchOverviewScreen: View {
             .buttonStyle(JovraButtonStyle(kind: .primary, fullWidth: true))
             .accessibilityIdentifier("matchOverview.watch")
             if data.flaggedCount > 0 {
-                Button(String(localized: "Review \(data.flaggedCount) flagged points", table: "Sessions.MatchOverview")) {
+                Button(String(localized: "Review \(JovraFormat.count(data.flaggedCount)) flagged points", table: "Sessions.MatchOverview")) {
                     router.present(.pointReview(session, .needsReview))
                 }
                 .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
@@ -91,9 +98,9 @@ struct MatchOverviewScreen: View {
                     if data.winner == side { Text(localized("WIN")).font(.jovraLabel) }
                     ForEach(data.sets, id: \.index) { set in
                         let games = side == .a ? set.games.A : set.games.B
-                        Text(String(localized: "Set \(set.index): \(games)", table: "Sessions.MatchOverview"))
+                        Text(String(localized: "\(MatchOverviewLabels.set(index: set.index)): \(JovraFormat.count(games))", table: "Sessions.MatchOverview"))
                         if let tie = set.tiebreak.value {
-                            Text(String(localized: "Tie-break: \(side == .a ? tie.A : tie.B)", table: "Sessions.MatchOverview"))
+                            Text(String(localized: "Tie-break: \(JovraFormat.count(side == .a ? tie.A : tie.B))", table: "Sessions.MatchOverview"))
                         }
                     }
                 }

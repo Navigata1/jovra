@@ -22,7 +22,9 @@ struct MatchOverviewSnapshot: Sendable {
         guard document.match != nil else { throw LoadError.notAMatch }
         let timeline = try ScoringEngine.fold(ScoringInput(session: document))
         title = document.title
-        createdAt = ISO8601DateFormatter().date(from: document.createdAt)
+        let fractionalDate = ISO8601DateFormatter()
+        fractionalDate.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        createdAt = fractionalDate.date(from: document.createdAt) ?? ISO8601DateFormatter().date(from: document.createdAt)
         kind = document.sessionKind
         isSample = document.sample != nil
         func name(_ ids: [String]) -> String {

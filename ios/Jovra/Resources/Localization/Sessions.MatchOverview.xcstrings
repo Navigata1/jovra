@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ of %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of %@"
+          }
+        }
+      }
+    },
     "%@. No winner.": {
       "localizations": {
         "en": {
@@ -11,22 +21,32 @@
         }
       }
     },
-    "%lld of %lld": {
+    "%@: %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld of %lld"
+            "value": "%@: %@"
           }
         }
       }
     },
-    "Based on %lld points": {
+    "Back to sessions": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Based on %lld points"
+            "value": "Back to sessions"
+          }
+        }
+      }
+    },
+    "Based on %@ points": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Based on %@ points"
           }
         }
       }
@@ -91,12 +111,12 @@
         }
       }
     },
-    "Includes %lld unreviewed points": {
+    "Includes %@ unreviewed points": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Includes %lld unreviewed points"
+            "value": "Includes %@ unreviewed points"
           }
         }
       }
@@ -231,12 +251,12 @@
         }
       }
     },
-    "Review %lld flagged points": {
+    "Review %@ flagged points": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review %lld flagged points"
+            "value": "Review %@ flagged points"
           }
         }
       }
@@ -281,12 +301,12 @@
         }
       }
     },
-    "Set %lld: %lld": {
+    "Set %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set %lld: %lld"
+            "value": "Set %@"
           }
         }
       }
@@ -341,12 +361,12 @@
         }
       }
     },
-    "Tie-break: %lld": {
+    "Tie-break: %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tie-break: %lld"
+            "value": "Tie-break: %@"
           }
         }
       }

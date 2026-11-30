@@ -13,10 +13,7 @@ struct MatchOverviewMetric: View {
             VStack(alignment: .leading, spacing: Space.x1) {
                 Text(label).font(.jovraLabel)
                 value.font(.jovraMetricLarge)
-                if case .ratio(let ratio) = stat?.value, ratio.d > 0 {
-                    Text(String(localized: "\(ratio.n) of \(ratio.d)", table: "Sessions.MatchOverview"))
-                        .font(.jovraLabel)
-                }
+                if let fraction = presentation.fraction { Text(verbatim: fraction).font(.jovraLabel) }
                 evidence
             }
             .foregroundStyle(.jovra(.textPrimary))
@@ -32,12 +29,10 @@ struct MatchOverviewMetric: View {
                 VStack(alignment: .leading, spacing: Space.x2) {
                     Text(label).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
                     value.font(.jovraMetricLarge)
-                    if case .ratio(let ratio) = stat?.value, ratio.d > 0 {
-                        Text(String(localized: "\(ratio.n) of \(ratio.d)", table: "Sessions.MatchOverview"))
-                    }
+                    if let fraction = presentation.fraction { Text(verbatim: fraction) }
                     Text(definition).font(.jovraBody)
                     if let stat, stat.value != nil {
-                        Text(String(localized: "Based on \(stat.evidence.contributingPointIDs.count) points", table: "Sessions.MatchOverview"))
+                        Text(String(localized: "Based on \(JovraFormat.count(stat.evidence.contributingPointIDs.count)) points", table: "Sessions.MatchOverview"))
                     }
                     evidence
                 }
@@ -50,12 +45,11 @@ struct MatchOverviewMetric: View {
         }
     }
 
+    private var presentation: MatchOverviewMetricPresentation { .init(stat) }
     @ViewBuilder private var value: some View {
-        switch stat?.value {
-        case .count(let count): Text(count.formatted())
-        case .ratio(let ratio): Text(verbatim: ratio.display)
-        case nil: Text(verbatim: "—").accessibilityLabel(Text("No data", tableName: "Sessions.MatchOverview"))
-        }
+        if presentation.value == "—" {
+            Text(verbatim: "—").accessibilityLabel(Text("No data", tableName: "Sessions.MatchOverview"))
+        } else { Text(verbatim: presentation.value) }
     }
 
     @ViewBuilder private var evidence: some View {
@@ -63,7 +57,7 @@ struct MatchOverviewMetric: View {
             if evidence.sample { SampleBadge(size: .small) }
             if let method = evidence.provenance { ProvenanceBadge(kind: .provenance(method), size: .small) }
             if evidence.unreviewedCount > 0 {
-                Text(String(localized: "Includes \(evidence.unreviewedCount) unreviewed points", table: "Sessions.MatchOverview"))
+                Text(String(localized: "Includes \(JovraFormat.count(evidence.unreviewedCount)) unreviewed points", table: "Sessions.MatchOverview"))
                     .font(.jovraLabel)
             }
         }

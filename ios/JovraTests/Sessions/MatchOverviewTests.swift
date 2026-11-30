@@ -32,6 +32,30 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertEqual(try CanonicalJSON.encode(document), before)
     }
 
+    func testHumanSetNumbersAndMetricLabelsUseKnownLiteralPresentations() throws {
+        let locale = Locale(identifier: "en_US")
+        XCTAssertEqual(MatchOverviewLabels.set(index: 0, locale: locale), "Set 1")
+        XCTAssertEqual(MatchOverviewLabels.set(index: 1, locale: locale), "Set 2")
+        let overview = try MatchOverviewSnapshot(document: demo())
+        let won = MatchOverviewMetricPresentation(overview.stat("totalPointsWon", side: .a), locale: locale)
+        XCTAssertEqual(won.value, "58%")
+        XCTAssertEqual(won.fraction, "72 of 124")
+        XCTAssertEqual(MatchOverviewMetricPresentation(overview.stat("shots.total"), locale: locale).value, "386")
+        let unknown = MatchOverviewMetricPresentation(nil, locale: locale)
+        XCTAssertEqual(unknown.value, "—")
+        XCTAssertNil(unknown.fraction)
+    }
+
+    func testHeaderAcceptsTheContractsWholeAndFractionalCreatedAtForms() throws {
+        for (stamp, fraction) in [("2026-11-30T12:00:00Z", 0.0), ("2026-11-30T12:00:00.1Z", 0.1),
+                                  ("2026-11-30T12:00:00.12Z", 0.12), ("2026-11-30T12:00:00.123Z", 0.123)] {
+            var document = try emptyMatch()
+            document.createdAt = stamp
+            let date = try XCTUnwrap(MatchOverviewSnapshot(document: document).createdAt)
+            XCTAssertEqual(date.timeIntervalSince1970, 1796040000 + fraction, accuracy: 0.000001)
+        }
+    }
+
     @MainActor
     func testReopeningSavedEventsAndCorrectionChangesTotalsWithoutInventingObservations() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -97,7 +121,7 @@ final class MatchOverviewTests: XCTestCase {
     }
 
     private func outcome(_ winner: SessionOutcomeWinner) -> SessionOutcome {
-        .init(winner: winner, endType: winner == .unknown ? .unknown : .winner, provenance: .reviewed, source: "manual")
+        .init(winner: winner, endType: winner == .unknown ? .unknown : .winner, provenance: .reviewed, source: "user")
     }
 
     private func emptyMatch() throws -> SessionDocument {
