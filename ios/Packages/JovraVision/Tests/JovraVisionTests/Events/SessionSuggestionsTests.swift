@@ -91,6 +91,25 @@ import Testing
         #expect(again.keptReviewed == ["e003"])
     }
 
+    @Test func repeatedCandidatesInOneBatchAppendOnlyUniqueFoldableEvents() throws {
+        var input = try reviewedLog()
+        let between = PointCandidate(startMs: 6_000, endMs: 9_000, winner: .a)
+        let after = PointCandidate(startMs: 20_000, endMs: 25_000, winner: .b)
+        let batch = try SessionSuggestions.pointEvents(for: [after, between, after, between],
+                                                       by: capability, in: input)
+        #expect(batch.events.count == 2)
+        #expect(Set(batch.events.map(\.id)).count == 2)
+        #expect(batch.events.map(\.seq) == [4, 5])
+        #expect(batch.alreadySuggested == 2)
+        input.log += batch.events
+        let points = try ScoringEngine.fold(input).points
+        #expect(points.count == 4)
+        #expect(points.map(\.winner.value) == [.b, .a, .a, .b])
+        let again = try SessionSuggestions.pointEvents(for: [between, after], by: capability, in: input)
+        #expect(again.events.isEmpty)
+        #expect(again.alreadySuggested == 2)
+    }
+
     @Test func aNewerMethodVersionReplacesItsOwnEarlierSuggestion() throws {
         var input = try reviewedLog()
         input.log += try SessionSuggestions.pointEvents(for: candidates, by: capability, in: input).events
