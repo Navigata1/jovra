@@ -178,8 +178,13 @@ struct ReplayScreen: View {
         } else {
             VStack(alignment: .leading, spacing: Space.x1) {
                 if playback.isSample { SampleBadge().accessibilityIdentifier("replay.sample") }
-                StateCard(symbol: "pause.rectangle", title: String(localized: "Recording gap", table: "Replay"),
-                          message: String(localized: "No video was recorded here. Choose another time or segment to continue.", table: "Replay"))
+                if playback.state == .gap {
+                    StateCard(symbol: "pause.rectangle", title: String(localized: "Recording gap", table: "Replay"),
+                              message: String(localized: "No recording segment covers this time. Choose another time or segment to continue.", table: "Replay"))
+                } else {
+                    StateCard(symbol: "pause.circle", title: String(localized: "Opening cancelled", table: "Replay"),
+                              message: String(localized: "Choose a time or segment to reopen the video.", table: "Replay"))
+                }
             }
             .accessibilityIdentifier("replay.recordingGap")
         }
@@ -208,7 +213,7 @@ struct ReplayScreen: View {
             if let player = playback.fallbackPlayer { return .player(player, still: nil) }
             guard let controller = playback.controller else { return .loading(poster: nil) }
             return .player(controller.player, still: controller.still?.image)
-        case .gap: return nil
+        case .gap, .cancelled: return nil
         case .missing(let archived):
             return .missing(title: String(localized: "Video missing", table: "Replay"),
                             message: archived

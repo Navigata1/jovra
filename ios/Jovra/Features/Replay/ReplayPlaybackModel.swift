@@ -12,8 +12,9 @@ final class ReplayPlaybackModel {
     enum State: Equatable {
         case loading
         case ready
-        /// The playhead is inside a recorded absence, not a missing original file.
+        /// No finalized segment covers this time; no cause is inferred for an unlisted interval.
         case gap
+        case cancelled
         /// No local original. `archived` when the session says its original lives only in the archive.
         case missing(archived: Bool)
         /// The file is here but cannot be played (no video, variable frame rate, unreadable).
@@ -83,7 +84,7 @@ final class ReplayPlaybackModel {
             }
         } catch {
             guard generation == token else { return }
-            state = .sessionUnavailable
+            state = Task.isCancelled ? .cancelled : .sessionUnavailable
         }
     }
 
@@ -106,10 +107,11 @@ final class ReplayPlaybackModel {
         do {
             let url = try await library.fileURL(session, relativePath: segment.file.path)
             guard generation == token else { return }
+            guard !Task.isCancelled else { state = .cancelled; return }
             await openVideo(url, offsetMs: segment.startMs, token: token)
         } catch {
             guard generation == token else { return }
-            state = .missing(archived: false)
+            state = Task.isCancelled ? .cancelled : .missing(archived: false)
         }
     }
 
@@ -118,7 +120,8 @@ final class ReplayPlaybackModel {
         do {
             let proxies = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             let opened = try await openController(url, proxies)
-            guard generation == token, !Task.isCancelled else { opened.close(); return }
+            guard generation == token else { opened.close(); return }
+            guard !Task.isCancelled else { opened.close(); state = .cancelled; return }
             controller = opened
             sessionOffsetMs = offsetMs
             state = .ready
@@ -127,6 +130,7 @@ final class ReplayPlaybackModel {
             hasCaptionTrack = captions
         } catch {
             guard generation == token else { return }
+            guard !Task.isCancelled, !(error is CancellationError) else { state = .cancelled; return }
             switch error as? PlaybackOpenError {
             case .missingFile: state = .missing(archived: false)
             case .variableFrameRate: openFallback(url, offsetMs: offsetMs)
@@ -192,14 +196,12 @@ final class ReplayPlaybackModel {
         let time = max(0, min(time, max(0, (sessionDurationMs ?? Int.max) - 1)))
         if document?.recording.mediaAvailable == true, !segments.isEmpty {
             guard let target = segments.first(where: { time >= $0.startMs && time < $0.startMs + $0.durationMs }) else {
-                if document?.recording.gaps.contains(where: { time >= $0.startMs && time < $0.endMs }) == true {
-                    generation = UUID()
-                    controller?.close(); controller = nil
-                    closeFallback()
-                    selectedSegmentID = nil
-                    gapTimeMs = time
-                    state = .gap
-                }
+                generation = UUID()
+                controller?.close(); controller = nil
+                closeFallback()
+                selectedSegmentID = nil
+                gapTimeMs = time
+                state = .gap
                 return
             }
             if selectedSegmentID != target.id || (controller == nil && fallbackPlayer == nil) {
