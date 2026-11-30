@@ -12,8 +12,7 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let video = try await Self.video(at: folder.appendingPathComponent("vfr.mov"))
-        let text = try await ReplaySubtitleFixture.write(to: folder.appendingPathComponent("text.mov"))
-        let captioned = try await Self.mux(video: video, text: text, at: folder.appendingPathComponent("captioned.mov"))
+        let captioned = try await Self.mux(video: video, at: folder.appendingPathComponent("captioned.mov"))
         let hasTrack = await ReplayCaptions.hasCaptionTrack(captioned)
         XCTAssertTrue(hasTrack, "the input must really contain a legible track")
         let available = try await AVURLAsset(url: captioned).loadMediaSelectionGroup(for: .legible)
@@ -75,68 +74,31 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         return url
     }
 
-    @MainActor private static func mux(video: URL, text: URL, at url: URL) async throws -> URL {
-        let composition = AVMutableComposition()
-        for (source, type) in [(video, AVMediaType.video), (text, .subtitle)] {
-            let asset = AVURLAsset(url: source)
-            let tracks = try await asset.loadTracks(withMediaType: type)
-            let track = try XCTUnwrap(tracks.first)
-            let range = try await track.load(.timeRange)
-            let destination = try XCTUnwrap(composition.addMutableTrack(withMediaType: type,
-                preferredTrackID: kCMPersistentTrackID_Invalid))
-            try destination.insertTimeRange(range, of: track, at: .zero)
-        }
-        let exporter = try XCTUnwrap(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
-        try await exporter.export(to: url, as: .mov)
+    @MainActor private static func mux(video: URL, at url: URL) async throws -> URL {
+        #if os(macOS)
+        // The existing repository media-fixture toolchain provides FFmpeg. AVAssetWriter's legacy
+        // text fixture is not selectable CC; mux an actual mov_text subtitle track instead.
+        let subtitle = url.deletingPathExtension().appendingPathExtension("srt")
+        try "1\n00:00:00,000 --> 00:00:02,000\nSynthetic caption\n".write(to: subtitle, atomically: true, encoding: .utf8)
+        let log = url.deletingPathExtension().appendingPathExtension("ffmpeg.log")
+        FileManager.default.createFile(atPath: log.path, contents: nil)
+        let output = try FileHandle(forWritingTo: log)
+        defer { try? output.close() }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["ffmpeg", "-v", "error", "-i", video.path, "-i", subtitle.path,
+                             "-map", "0:v:0", "-map", "1:s:0", "-c:v", "copy", "-c:s", "mov_text",
+                             "-metadata:s:s:0", "language=eng", "-movflags", "+faststart", url.path]
+        process.standardError = output
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        let deadline = Date.now.addingTimeInterval(15)
+        while process.isRunning, Date.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        guard !process.isRunning else { process.terminate(); throw CocoaError(.fileWriteUnknown) }
+        XCTAssertEqual(process.terminationStatus, 0)
         return url
-    }
-}
-
-// tx3g subtitle (not a legacy nonselectable QuickTime text track).
-private enum ReplaySubtitleFixture {
-    static func write(to url: URL) async throws -> URL {
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
-        var format: CMFormatDescription?
-        let colour: [CFString: Int] = [kCMTextFormatDescriptionColor_Red: 255, kCMTextFormatDescriptionColor_Green: 255,
-                                       kCMTextFormatDescriptionColor_Blue: 255, kCMTextFormatDescriptionColor_Alpha: 255]
-        let extensions: [CFString: Any] = [
-            kCMTextFormatDescriptionExtension_DisplayFlags: 0,
-            kCMTextFormatDescriptionExtension_BackgroundColor: colour,
-            kCMTextFormatDescriptionExtension_DefaultTextBox: [kCMTextFormatDescriptionRect_Top: 0, kCMTextFormatDescriptionRect_Left: 0,
-                                                               kCMTextFormatDescriptionRect_Bottom: 60, kCMTextFormatDescriptionRect_Right: 320],
-            kCMTextFormatDescriptionExtension_DefaultStyle: [kCMTextFormatDescriptionStyle_StartChar: 0, kCMTextFormatDescriptionStyle_EndChar: 0,
-                                                             kCMTextFormatDescriptionStyle_Font: 1, kCMTextFormatDescriptionStyle_FontFace: 0,
-                                                             kCMTextFormatDescriptionStyle_FontSize: 18,
-                                                             kCMTextFormatDescriptionStyle_ForegroundColor: colour] as [CFString: Any],
-            kCMTextFormatDescriptionExtension_HorizontalJustification: 1,
-            kCMTextFormatDescriptionExtension_VerticalJustification: -1,
-            kCMTextFormatDescriptionExtension_FontTable: ["1": "Helvetica"],
-        ]
-        let status = CMFormatDescriptionCreate(allocator: nil, mediaType: kCMMediaType_Subtitle, mediaSubType: kCMSubtitleFormatType_3GText,
-                                               extensions: extensions as CFDictionary, formatDescriptionOut: &format)
-        guard status == noErr, let format else { throw CocoaError(.fileWriteUnknown) }
-        let input = AVAssetWriterInput(mediaType: .subtitle, outputSettings: nil, sourceFormatHint: format)
-        input.expectsMediaDataInRealTime = false
-        writer.add(input)
-        guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
-        writer.startSession(atSourceTime: .zero)
-        let text = Array("Sample caption".utf8)
-        var bytes: [UInt8] = [UInt8(text.count >> 8), UInt8(text.count & 0xff)] + text
-        var block: CMBlockBuffer?
-        CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes.count, blockAllocator: nil,
-                                           customBlockSource: nil, offsetToData: 0, dataLength: bytes.count, flags: 0, blockBufferOut: &block)
-        guard let block else { throw CocoaError(.fileWriteUnknown) }
-        CMBlockBufferReplaceDataBytes(with: &bytes, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes.count)
-        var timing = CMSampleTimingInfo(duration: CMTime(value: 2, timescale: 1), presentationTimeStamp: .zero, decodeTimeStamp: .invalid)
-        var size = bytes.count
-        var sample: CMSampleBuffer?
-        CMSampleBufferCreate(allocator: nil, dataBuffer: block, dataReady: true, makeDataReadyCallback: nil, refcon: nil,
-                             formatDescription: format, sampleCount: 1, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
-                             sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
-        guard let sample, input.append(sample) else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
-        input.markAsFinished()
-        await writer.finishWriting()
-        guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
-        return url
+        #else
+        throw XCTSkip("Synthetic selectable subtitles require the host FFmpeg fixture toolchain; no native caption claim")
+        #endif
     }
 }
