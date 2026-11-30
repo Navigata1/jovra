@@ -90,7 +90,7 @@ import XCTest
         defer { try? FileManager.default.removeItem(at: root) }
         var document = try await store.load(id.rawValue)
         document.id = UUID().uuidString
-        if case .point(var point) = document.match?.log[1] {
+        if case .point(var point)? = document.match?.log[1] {
             point.tStartMs = nil; point.tEndMs = nil
             document.match?.log[1] = .point(point)
         } else { return XCTFail("second real saved event is a point") }
@@ -105,7 +105,7 @@ import XCTest
         }
         XCTAssertEqual(value.scoreboard(atSessionMs: 6_001, selectedPointID: untimed)?.rows.map(\.points), ["15", "0"])
         document.id = UUID().uuidString
-        if case .point(var point) = document.match?.log[2] {
+        if case .point(var point)? = document.match?.log[2] {
             point.tStartMs = nil; point.tEndMs = nil
             document.match?.log[2] = .point(point)
         } else { return XCTFail("last real saved event is a point") }
