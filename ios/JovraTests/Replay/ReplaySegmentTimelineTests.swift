@@ -49,6 +49,55 @@ final class ReplaySegmentTimelineTests: XCTestCase {
         let after = try await fixture.originalBytes()
         XCTAssertEqual(after, before)
     }
+
+    @MainActor
+    func testSeekingTheRecordedPauseShowsNoUnrecordedFrameAndCanReturnToEitherSegment() async throws {
+        let fixture = try await PausedReplayFixture.record()
+        defer { fixture.remove() }
+        let model = ReplayPlaybackModel(sampleMedia: nil)
+        defer { model.close() }
+        await model.open(library: fixture.library, session: fixture.id)
+        await model.seek(toSessionMs: 3_500)
+        XCTAssertNil(model.controller, "The earlier file must not stand in for an unrecorded interval")
+        XCTAssertNil(model.fallbackPlayer)
+        XCTAssertNil(model.selectedSegmentID)
+        XCTAssertEqual(model.currentSessionMs, 3_500)
+        XCTAssertNotEqual(model.state, .missing(archived: false), "A known pause is not a missing original")
+        await model.seek(toSessionMs: 6_000)
+        XCTAssertEqual(model.controller?.currentFrame, 30)
+        await model.seek(toSessionMs: 1_000)
+        XCTAssertEqual(model.controller?.currentFrame, 30)
+        XCTAssertEqual(model.sessionOffsetMs, 0)
+        await model.seek(toSessionMs: 7_000)
+        XCTAssertEqual(model.selectedSegmentID, fixture.recording.segments[1].id)
+        XCTAssertEqual(model.controller?.currentFrame, 59, "The timeline endpoint shows the last recorded frame")
+    }
+
+    @MainActor
+    func testMissingFirstFileDoesNotHideAHealthyLaterSegmentButArchiveOnlyNeverOpensIt() async throws {
+        let fixture = try await PausedReplayFixture.record()
+        defer { fixture.remove() }
+        let first = try await fixture.library.fileURL(fixture.id, relativePath: fixture.recording.segments[0].file.path)
+        try FileManager.default.removeItem(at: first)
+        let model = ReplayPlaybackModel(sampleMedia: nil)
+        defer { model.close() }
+        await model.open(library: fixture.library, session: fixture.id)
+        XCTAssertEqual(model.state, .missing(archived: false))
+        await model.seek(toSessionMs: 6_000)
+        XCTAssertEqual(model.state, .ready)
+        XCTAssertEqual(model.controller?.currentFrame, 30)
+
+        let store = try SessionStore(root: fixture.root)
+        var recording = fixture.recording
+        recording.mediaAvailable = false
+        try await store.updateRecording(recording, for: fixture.id.rawValue)
+        try await store.update(fixture.id.rawValue, facet: .original(.init(state: .archiveOnly)))
+        await model.open(library: fixture.library, session: fixture.id)
+        XCTAssertEqual(model.state, .missing(archived: true))
+        await model.selectSegment(recording.segments[1].id)
+        XCTAssertEqual(model.state, .missing(archived: true))
+        XCTAssertNil(model.controller, "An archive-only declaration does not admit a leftover local file")
+    }
 }
 
 /// Gates the external media-open boundary after a real player is ready; it does not replace the
