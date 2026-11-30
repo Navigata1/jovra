@@ -245,10 +245,24 @@ final class HomeDashboardUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         guard element.waitForExistence(timeout: 10) else { return false }
         guard let viewport = visibleHomeViewport(app) else { return false }
-        func isClear() -> Bool { element.isHittable && viewport.contains(element.frame) }
+        // Reject geometric clipping before asking AX for hittability of an offscreen element.
+        func isClear() -> Bool { viewport.contains(element.frame) && element.isHittable }
         for _ in 0..<6 where !isClear() {
-            if element.frame.minY < viewport.minY { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
-            else { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+            let frame = element.frame
+            guard frame.width > 0, frame.width <= viewport.width,
+                  frame.height > 0, frame.height <= viewport.height else { return false }
+            let shift = max(-viewport.height / 3, min(viewport.height / 3, viewport.midY - frame.midY))
+            guard shift.isFinite, abs(shift) >= 1 else { return false }
+            // Home's cards have a 20pt horizontal inset. Pan in their blank left margin, with both
+            // endpoints inside the unobscured viewport. Holding at the end avoids an inertial fling
+            // that would jump this 351pt AX5 row between the status bar and the tabs.
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: viewport.minX - app.frame.minX + 10,
+                                                   dy: viewport.midY - app.frame.minY))
+            let end = origin.withOffset(CGVector(dx: viewport.minX - app.frame.minX + 10,
+                                                 dy: viewport.midY - app.frame.minY + shift))
+            print("Home bounded pan: target \(element.identifier), frame \(frame), viewport \(viewport), shift \(shift)")
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         return isClear()
     }
@@ -263,7 +277,8 @@ final class HomeDashboardUITests: XCTestCase {
         let scroll = app.scrollViews.firstMatch.frame.intersection(app.frame)
         let top = max(scroll.minY, status.maxY + 8)
         let bottom = min(scroll.maxY, app.otherElements["tabBar"].frame.minY - 8)
-        guard !status.isEmpty, !scroll.isNull, !scroll.isEmpty,
+        guard !status.isEmpty, !scroll.isNull, !scroll.isEmpty, scroll.minX.isFinite,
+              scroll.width.isFinite, scroll.width > 20,
               status.intersects(app.frame), top.isFinite, bottom.isFinite, bottom > top else { return nil }
         return CGRect(x: scroll.minX, y: top, width: scroll.width, height: bottom - top)
     }
