@@ -296,26 +296,33 @@ final class ReplayCorrectionTests: XCTestCase {
         rotorStage("missing-state-observed")
         let cycle = UIView()
         cycle.accessibilityElements = [cycle, cycle]
-        XCTAssertNil(findRotor("Not a registered rotor", in: cycle), "repeated/cyclic nodes terminate")
+        let cycleResult = try findRotor("Not a registered rotor", in: cycle)
+        XCTAssertNil(cycleResult, "repeated/cyclic nodes terminate")
         cycle.accessibilityElements = nil
         rotorStage("cycle-control-passed")
         var exposed: UIAccessibilityCustomRotor?
         for _ in 0..<300 {
             rotorStage("query-rotor")
-            exposed = findRotor("Points", in: view)
+            exposed = try findRotor("Points", in: view)
             if exposed != nil { break }
             try await Task.sleep(for: .milliseconds(10))
         }
         let rotor = try XCTUnwrap(exposed, "the actual mounted SwiftUI Points rotor must be exposed")
         rotorStage("rotor-found")
-        var current: UIAccessibilityCustomRotorItemResult?
-        var focusedTarget: NSObject?
+        let timeline = try XCTUnwrap(find("replay.timeline", in: view))
+        XCTAssertEqual(timeline.accessibilityValue, "Point 1, 0–0, 0–0, Jon serving, 2 shots, Jon won")
+        UIAccessibility.post(notification: .layoutChanged, argument: timeline)
+        // UIKit's currentItem names the actual current target. Do not invent an unmounted first entry.
+        var current = UIAccessibilityCustomRotorItemResult(targetElement: timeline, targetRange: nil)
+        var focusedTarget: NSObject? = timeline
+        let steps: [(UIAccessibilityCustomRotorDirection, Int)] = [(.next, 2), (.previous, 1)]
+            + (2...124).map { (UIAccessibilityCustomRotorDirection.next, $0) }
         var visited: Set<String> = []
-        for number in 1...124 {
+        for (direction, number) in steps {
             rotorStage("search-\(number)-begin")
             let predicate = UIAccessibilityCustomRotorSearchPredicate()
-            if let current { predicate.currentItem = current }
-            predicate.searchDirection = .next
+            predicate.currentItem = current
+            predicate.searchDirection = direction
             let found = withExtendedLifetime(focusedTarget) { rotor.itemSearchBlock(predicate) }
             rotorStage("search-\(number)-returned")
             let result = try XCTUnwrap(found, "the rotor must deliver entry \(number)")
@@ -324,7 +331,7 @@ final class ReplayCorrectionTests: XCTestCase {
                 XCTFail("rotor entry \(number) did not select/announce that point on the actual timeline"); return
             }
             rotorStage("readback-\(number)")
-            XCTAssertTrue(visited.insert(value).inserted, "a repeated target cannot stand in for the next point")
+            visited.insert(value) // Point 2 is intentionally revisited after proving the reverse move to Point 1.
             if number == 42 {
                 XCTAssertEqual(value, "Point 42, 4–3, 30–15, Alex serving, 8 shots, Alex won, needs review")
             }
@@ -341,30 +348,42 @@ final class ReplayCorrectionTests: XCTestCase {
         FileHandle.standardError.write(Data(("REPLAY_ROTOR_STAGE: " + value + "\n").utf8))
     }
 
-    private func findRotor(_ name: String, in root: NSObject) -> UIAccessibilityCustomRotor? {
+    private enum RotorTraversalError: Error { case budget(String) }
+
+    private func findRotor(_ name: String, in root: NSObject) throws -> UIAccessibilityCustomRotor? {
         var pending: [NSObject] = [root]
+        var queued: Set<ObjectIdentifier> = [ObjectIdentifier(root)]
         var visited: Set<ObjectIdentifier> = []
         var cursor = 0
         while cursor < pending.count {
             let node = pending[cursor]; cursor += 1
             guard visited.insert(ObjectIdentifier(node)).inserted else { continue }
-            guard visited.count <= 4_096 else { XCTFail("owned AX hierarchy exceeded the bounded search"); return nil }
+            guard visited.count <= 4_096 else { throw RotorTraversalError.budget("AX nodes") }
             rotorStage("node-\(visited.count)-\(NSStringFromClass(type(of: node)))-get-rotors")
-            // Query the supported property. Never manually invoke a framework-owned provider block.
-            let rotors = node.accessibilityCustomRotors ?? []
+            let rotors = node.accessibilityCustomRotors ?? [] // Never invoke a framework-owned provider block directly.
+            guard rotors.count <= 4_096 else { throw RotorTraversalError.budget("rotor provider array") }
             rotorStage("node-\(visited.count)-rotors-returned-\(rotors.count)")
             if let rotor = rotors.first(where: { $0.name == name }) { return rotor }
             var children: [Any] = node.accessibilityElements ?? []
+            guard children.count <= 4_096 else { throw RotorTraversalError.budget("AX provider array") }
             if children.isEmpty {
                 let count = node.accessibilityElementCount()
-                guard count == NSNotFound || count <= 4_096 else { XCTFail("unbounded AX child count"); return nil }
+                guard count == NSNotFound || (0...4_096).contains(count) else { throw RotorTraversalError.budget("AX child count") }
                 if count != NSNotFound, count > 0 { children = (0..<count).compactMap { node.accessibilityElement(at: $0) } }
             }
-            if let view = node as? UIView { children += view.subviews }
-            for case let child as NSObject in children where !visited.contains(ObjectIdentifier(child)) {
-                pending.append(child)
+            if let view = node as? UIView {
+                let subviews = view.subviews
+                guard subviews.count <= 4_096, children.count + subviews.count <= 4_096 else {
+                    throw RotorTraversalError.budget("AX plus view children")
+                }
+                children += subviews
             }
-            guard pending.count <= 8_192 else { XCTFail("owned AX search queue exceeded its bound"); return nil }
+            for case let child as NSObject in children {
+                let identity = ObjectIdentifier(child)
+                guard !queued.contains(identity) else { continue }
+                guard pending.count < 8_192 else { throw RotorTraversalError.budget("AX pending queue") }
+                queued.insert(identity); pending.append(child)
+            }
         }
         return nil
     }
