@@ -56,6 +56,34 @@ final class SessionLibraryUITests: XCTestCase {
         attachScreenshot(app, name: "walking-skeleton-replay")
     }
 
+    @MainActor
+    func testSavedRecordingCardOpensReplayWithTheLibraryInLandscape() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication.launchJovra {
+            $0.library = .fresh; $0.recordFixtureSessionSeconds = 3; $0.startRoute = "sessions"
+        }
+        addTeardownBlock {
+            await MainActor.run {
+                let activeApp = XCUIApplication()
+                XCUIDevice.shared.orientation = .portrait
+                if activeApp.state != .runningForeground { activeApp.activate() }
+                let restored = NSPredicate { _, _ in activeApp.frame.height > activeApp.frame.width }
+                let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: restored, object: nil)], timeout: 10)
+                activeApp.terminate()
+                XCTAssertEqual(result, .completed, "Restore the actual portrait window before returning this simulator")
+            }
+        }
+        let portrait = NSPredicate { _, _ in app.frame.height > app.frame.width }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)], timeout: 10), .completed)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = NSPredicate { _, _ in app.frame.width > app.frame.height }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 10), .completed)
+        XCTAssertTrue(card(app, containing: "Fixture recording").waitForExistence(timeout: 60))
+        openSavedSession(named: "Fixture recording", in: app)
+        XCTAssertTrue(app.buttons["replay.play"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["replay.frame"].exists)
+    }
+
     /// A session with video on this iPhone shows its poster frame (the fixture camera records 16:9). At AX5 the
     /// thumbnail spans the card, and the poster must be cropped to 16:10 rather than widen the whole page.
     @MainActor

@@ -11,17 +11,32 @@ enum LocalCaptureAvailability: Sendable {
 /// folder, so a UI test does not depend on the sessions earlier tests left in the app container and never
 /// writes into the library saved on the device: `-library fresh` (empty), `-library facets` (the facet
 /// fixtures) and `-demo sample` (the shipped Sample library, installed through SampleContent).
+/// `-library relaunchable` starts an empty fixed temporary library; `-library relaunch` reopens it
+/// unchanged for process-interruption tests.
 /// `-importStall` (a T26 UI-test seam) only pauses an import just before it publishes; on its own it keeps
 /// the library saved on the device.
 struct LocalCaptureLibraryKey: ServiceKey {
     static let defaultValue: LocalCaptureAvailability = resolve(.current)
+    /// The fixed test library inside this app's temporary directory (V00).
+    static let relaunchableFolder = "JOVRA-relaunchable"
     static func usesFake(_ configuration: LaunchConfiguration) -> Bool {
         usesTemporaryLibrary(configuration) || configuration.importStall
     }
     static func fake(for configuration: LaunchConfiguration) -> LocalCaptureAvailability {
         let stall: (@Sendable (SessionWriteCheckpoint) throws -> Void)? = configuration.importStall ? stallBeforePublishing : nil
         guard usesTemporaryLibrary(configuration) else { return live(writeFault: stall) }
-        return open(root: FileManager.default.temporaryDirectory
+        let temporary = FileManager.default.temporaryDirectory
+        switch configuration.library {
+        case .relaunchable:
+            let root = temporary.appendingPathComponent(relaunchableFolder, isDirectory: true)
+            try? FileManager.default.removeItem(at: root)
+            return open(root: root, writeFault: stall)
+        case .relaunch:
+            return open(root: temporary.appendingPathComponent(relaunchableFolder, isDirectory: true), writeFault: stall)
+        case nil, .fresh, .facets:
+            break
+        }
+        return open(root: temporary
             .appendingPathComponent("JOVRA-fresh-\(UUID().uuidString)", isDirectory: true),
                     seed: LibraryLaunchSeed.forLaunch(configuration), writeFault: stall)
     }
