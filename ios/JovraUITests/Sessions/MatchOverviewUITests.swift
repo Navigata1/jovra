@@ -81,6 +81,42 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
     }
 
+    @MainActor
+    func testServiceReturnAndBreakPointFractionsInSavedMatch() throws {
+        let app = XCUIApplication.jovra { $0.appearance = .light; $0.demo = .sample; $0.startRoute = "sessions" }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        let overview = app.buttons["library.overview.\(demoID)"]
+        try reveal(overview, in: app)
+        overview.tap()
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        let breakdown = app.buttons["matchOverview.breakdown"]
+        XCTAssertTrue(breakdown.waitForExistence(timeout: 8))
+        try reveal(breakdown, in: app)
+        breakdown.tap()
+        // Expected fractions come from the independent sample stats.csv.
+        let metrics = [("servicePointsWon", "40 of 60"), ("secondServePointsWon", "12 of 20"),
+                       ("returnPointsWon", "32 of 64"), ("breakPointsSaved", "3 of 5"),
+                       ("breakPointsConverted", "4 of 8")]
+        for (key, fraction) in metrics {
+            let card = app.buttons["matchOverview.metric.\(key)"]
+            try reveal(card, in: app)
+            XCTAssertTrue(card.label.contains(fraction), card.label)
+            XCTAssertTrue(card.label.contains("Sample"), card.label)
+            if key == "secondServePointsWon" {
+                card.tap()
+                let details = app.scrollViews["matchOverview.metricDetails"]
+                XCTAssertTrue(details.waitForExistence(timeout: 5))
+                XCTAssertTrue(details.staticTexts["Points won after a first-serve fault. The denominator includes double faults."].exists)
+                let done = app.buttons["matchOverview.metricDetails.close"]
+                try reveal(done, in: app, scroller: details)
+                done.tap()
+                XCTAssertTrue(details.waitForNonExistence(timeout: 5))
+            }
+        }
+    }
+
     /// A bounded measured pan in the blank screen gutter. No partial/covered target or coordinate tap fallback.
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroller: XCUIElement? = nil) throws {

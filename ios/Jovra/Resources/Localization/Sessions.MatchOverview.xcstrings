@@ -51,6 +51,46 @@
         }
       }
     },
+    "Break points converted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break points converted"
+          }
+        }
+      }
+    },
+    "Break points saved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break points saved"
+          }
+        }
+      }
+    },
+    "Break points won while returning out of all break point opportunities.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break points won while returning out of all break point opportunities."
+          }
+        }
+      }
+    },
+    "Break points won while serving out of all break points faced.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break points won while serving out of all break points faced."
+          }
+        }
+      }
+    },
     "Completed match": {
       "localizations": {
         "en": {
@@ -117,6 +157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "First-serve points won"
+          }
+        }
+      }
+    },
+    "Hide serve and return statistics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide serve and return statistics"
           }
         }
       }
@@ -231,6 +281,16 @@
         }
       }
     },
+    "Points won after a first-serve fault. The denominator includes double faults.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points won after a first-serve fault. The denominator includes double faults."
+          }
+        }
+      }
+    },
     "Points won by this side out of all scoring points with a known winner.": {
       "localizations": {
         "en": {
@@ -251,6 +311,26 @@
         }
       }
     },
+    "Points won while returning out of all return points played.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points won while returning out of all return points played."
+          }
+        }
+      }
+    },
+    "Points won while serving out of all service points played.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points won while serving out of all service points played."
+          }
+        }
+      }
+    },
     "Racket contacts in live play. Only points with a recorded stroke count contribute.": {
       "localizations": {
         "en": {
@@ -267,6 +347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Retirement"
+          }
+        }
+      }
+    },
+    "Return points won": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return points won"
           }
         }
       }
@@ -321,6 +411,26 @@
         }
       }
     },
+    "Second-serve points won": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second-serve points won"
+          }
+        }
+      }
+    },
+    "Service points won": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service points won"
+          }
+        }
+      }
+    },
     "Set %@": {
       "localizations": {
         "en": {
@@ -337,6 +447,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shots"
+          }
+        }
+      }
+    },
+    "Show serve and return statistics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show serve and return statistics"
           }
         }
       }
