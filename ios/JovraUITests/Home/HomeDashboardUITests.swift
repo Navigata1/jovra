@@ -21,6 +21,17 @@ final class HomeDashboardUITests: XCTestCase {
         try auditScreen(app)
     }
 
+    /// Run under both actual simulator system appearances; no forced app color scheme.
+    @MainActor
+    func testDemoInSystemAppearancePassesTheAudit() throws {
+        let app = launch(appearance: .system, demo: true)
+        try assertDemoNumbers(app)
+        attachScreenshot(app, name: "s03-system-demo")
+        app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        attachScreenshot(app, name: "s03-system-demo-lower")
+        try auditScreen(app)
+    }
+
     @MainActor
     func testDemoInDarkPassesTheAudit() throws {
         let app = launch(appearance: .dark, demo: true)
