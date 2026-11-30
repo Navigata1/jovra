@@ -181,6 +181,16 @@
         }
       }
     },
+    "Match overview for %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match overview for %@"
+          }
+        }
+      }
+    },
     "No data": {
       "localizations": {
         "en": {

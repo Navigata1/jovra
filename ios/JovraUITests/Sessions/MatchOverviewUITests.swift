@@ -22,9 +22,11 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
         let overview = app.buttons["library.overview.\(demoID)"]
         try reveal(overview, in: app)
+        XCTAssertEqual(overview.label, "Match overview for Jon vs Alex")
         overview.tap()
         XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
         let side = app.descendants(matching: .any).matching(identifier: "matchOverview.side.A")
+        XCTAssertTrue(side.firstMatch.waitForExistence(timeout: 10), "The actual saved snapshot must finish loading")
         XCTAssertEqual(side.count, 1)
         XCTAssertTrue(side.element.label.contains("Jon"))
         XCTAssertTrue(side.element.label.contains("Set 1: 6"), side.element.label)
@@ -66,7 +68,7 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertEqual(review.label, "Review 8 flagged points")
         review.tap()
         XCTAssertTrue(app.heading("Point review").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any)["placeholder.ticket"].label.contains("T30"))
+        XCTAssertEqual(app.descendants(matching: .any)["placeholder.ticket"].label, "Built in ticket T30")
         let payload = app.descendants(matching: .any)["placeholder.payload"].label
         XCTAssertTrue(payload.contains(demoID), payload)
         XCTAssertTrue(payload.contains("Filter: Needs review"), payload)

@@ -117,6 +117,7 @@ struct SessionsView: View {
                     }
                     .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true, size: .compact))
                     .accessibilityIdentifier("library.overview.\(entry.id)")
+                    .accessibilityLabel(Text("Match overview for \(entry.title)", tableName: "Sessions.MatchOverview"))
                 }
             }
         }
