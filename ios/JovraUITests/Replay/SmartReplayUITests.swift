@@ -108,14 +108,18 @@ final class SmartReplayUITests: XCTestCase {
     private func auditLandscape(appearance: LaunchConfiguration.Appearance, contentSize: ContentSize? = nil, name: String) throws {
         let app = openDemoReplay(appearance: appearance, contentSize: contentSize)
         goToPoint(42, in: app)
+        let enteredWide = app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height
         addTeardownBlock {
             await MainActor.run {
                 XCUIDevice.shared.orientation = .portrait
                 let activeApp = XCUIApplication()
                 if activeApp.state != .runningForeground { activeApp.activate() }
-                let portrait = NSPredicate { _, _ in activeApp.frame.height > activeApp.frame.width }
-                XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)],
-                                              timeout: 10), .completed, "Restore the actual portrait layout")
+                let originalShape = NSPredicate { _, _ in
+                    let frame = activeApp.windows.firstMatch.frame
+                    return (frame.width > frame.height) == enteredWide
+                }
+                XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: originalShape, object: nil)],
+                                              timeout: 10), .completed, "Restore the original rendered window shape")
             }
         }
         rotateToLandscape(app)
