@@ -19,6 +19,7 @@ struct ReplayScreen: View {
     @State private var review = ReviewedPointModel()
     @State private var filter: ReplayPointFilter
     @State private var manualPlayheadMs = 0
+    @State private var sessionSeek: Task<Void, Never>?
     @State private var zoom = VideoZoom()
     @State private var showsPointCaptions = false
     @State private var showsCaptionTrack = false
@@ -60,7 +61,7 @@ struct ReplayScreen: View {
             guard let player = playback.controller?.player else { return }
             Task { await ReplayCaptions.show(isOn, on: player) }
         }
-        .onDisappear { playback.close() }
+        .onDisappear { sessionSeek?.cancel(); playback.close() }
     }
 
     // MARK: Layouts
@@ -161,18 +162,27 @@ struct ReplayScreen: View {
 
     // MARK: Video
 
-    private var surface: some View {
-        VideoSurface(content: surfaceContent, zoom: $zoom) {
-            if let board = scoreboard { ScoreboardOverlay(state: board) }
-        } topTrailing: {
-            if playback.isSample {
-                SampleBadge.video.accessibilityIdentifier("replay.sample")
+    @ViewBuilder private var surface: some View {
+        if let content = surfaceContent {
+            VideoSurface(content: content, zoom: $zoom) {
+                if let board = scoreboard { ScoreboardOverlay(state: board) }
+            } topTrailing: {
+                if playback.isSample {
+                    SampleBadge.video.accessibilityIdentifier("replay.sample")
+                }
+            } bottomBar: {
+                videoBar
             }
-        } bottomBar: {
-            videoBar
+            .overlay { ReplayVideoOverlay(context: context) }
+            .overlay { if playback.isSample && playback.state == .ready { burnedInSampleLabel } }
+        } else {
+            VStack(alignment: .leading, spacing: Space.x1) {
+                if playback.isSample { SampleBadge().accessibilityIdentifier("replay.sample") }
+                StateCard(symbol: "pause.rectangle", title: String(localized: "Recording gap", table: "Replay"),
+                          message: String(localized: "No video was recorded here. Choose another time or segment to continue.", table: "Replay"))
+            }
+            .accessibilityIdentifier("replay.recordingGap")
         }
-        .overlay { ReplayVideoOverlay(context: context) }
-        .overlay { if playback.isSample && playback.state == .ready { burnedInSampleLabel } }
     }
 
     /// The synthetic sample video carries "Sample video (synthetic)" in its own pixels, top left (T11's label region:
@@ -191,13 +201,14 @@ struct ReplayScreen: View {
         .allowsHitTesting(false)
     }
 
-    private var surfaceContent: VideoSurfaceContent {
+    private var surfaceContent: VideoSurfaceContent? {
         switch playback.state {
         case .loading: return .loading(poster: nil)
         case .ready:
             if let player = playback.fallbackPlayer { return .player(player, still: nil) }
             guard let controller = playback.controller else { return .loading(poster: nil) }
             return .player(controller.player, still: controller.still?.image)
+        case .gap: return nil
         case .missing(let archived):
             return .missing(title: String(localized: "Video missing", table: "Replay"),
                             message: archived
@@ -461,11 +472,12 @@ struct ReplayScreen: View {
     private var index: ReplayPointIndex? { review.index }
 
     private var playheadMs: Int {
-        if playback.controller != nil || playback.fallbackPlayer != nil { return playback.currentSessionMs }
+        if playback.controller != nil || playback.fallbackPlayer != nil || playback.state == .gap { return playback.currentSessionMs }
         return manualPlayheadMs
     }
 
     private var durationMs: Int {
+        if let duration = playback.sessionDurationMs { return duration }
         if let controller = playback.controller {
             return playback.sessionOffsetMs + Int((controller.frameRate.seconds(atFrame: controller.frameCount) * 1_000).rounded())
         }
@@ -502,6 +514,7 @@ struct ReplayScreen: View {
     // MARK: Actions
 
     private func open() async {
+        sessionSeek?.cancel()
         guard case .ready(let library) = library else { return }
         await playback.open(library: library, session: request.session)
         await review.open(library: library, session: request.session)
@@ -514,36 +527,39 @@ struct ReplayScreen: View {
     private func select(_ point: ReplayPoint) {
         review.select(point.id)
         guard let start = point.startMs else { return }
-        if playback.controller != nil || playback.fallbackPlayer != nil {
-            Task { await playback.seek(toSessionMs: start) }
-        } else {
-            manualPlayheadMs = start
-        }
+        seekSession(to: start)
     }
 
     private func scrub(toMs ms: Int) {
-        if let controller = playback.controller, let frame = clampedFrame(ms, controller) {
+        if let controller = playback.controller, let frame = playback.frame(atSessionMs: ms) {
+            sessionSeek?.cancel()
             controller.scrub(toFrame: frame)
-        } else if playback.fallbackPlayer != nil {
+        } else if playback.fallbackPlayer != nil, inSelectedSegment(ms) {
             playback.seekFallback(toSessionMs: ms)
         } else {
-            manualPlayheadMs = ms
+            seekSession(to: ms)
         }
     }
 
     private func finishScrub(atMs ms: Int) {
-        if let controller = playback.controller, let frame = clampedFrame(ms, controller) {
+        if let controller = playback.controller, let frame = playback.frame(atSessionMs: ms) {
+            sessionSeek?.cancel()
             controller.finishScrub(atFrame: frame)
-        } else if playback.fallbackPlayer != nil {
+        } else if playback.fallbackPlayer != nil, inSelectedSegment(ms) {
             playback.seekFallback(toSessionMs: ms)
         } else {
-            manualPlayheadMs = ms
+            seekSession(to: ms)
         }
     }
 
-    private func clampedFrame(_ ms: Int, _ controller: PlaybackController) -> Int? {
-        let local = max(0, ms - playback.sessionOffsetMs)
-        return min(controller.frameCount - 1, controller.frameRate.frame(atSeconds: Double(local) / 1_000))
+    private func inSelectedSegment(_ ms: Int) -> Bool {
+        playback.segments.contains { $0.id == playback.selectedSegmentID && ms >= $0.startMs && ms < $0.startMs + $0.durationMs }
+    }
+
+    private func seekSession(to ms: Int) {
+        manualPlayheadMs = ms
+        sessionSeek?.cancel()
+        sessionSeek = Task { await playback.seek(toSessionMs: ms) }
     }
 
     /// An estimated candidate's winner is confirmed in the point editor (the fuller review, ADR-0003); every

@@ -210,6 +210,17 @@
         }
       }
     },
+    "No video was recorded here. Choose another time or segment to continue.": {
+      "comment": "A known absence on the session recording clock, not a missing original",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No video was recorded here. Choose another time or segment to continue."
+          }
+        }
+      }
+    },
     "Opening the original…": {
       "comment": "Bounded native replay and point review",
       "localizations": {
@@ -327,6 +338,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading frames…"
+          }
+        }
+      }
+    },
+    "Recording gap": {
+      "comment": "A known absence on the session recording clock, not a missing original",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording gap"
           }
         }
       }

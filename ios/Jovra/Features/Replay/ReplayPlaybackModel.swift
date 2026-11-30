@@ -93,6 +93,7 @@ final class ReplayPlaybackModel {
     }
 
     private func openSegment(_ id: String) async {
+        guard !Task.isCancelled else { return }
         guard let library, let session, let segment = segments.first(where: { $0.id == id }) else { return }
         guard document?.recording.mediaAvailable == true else { return }
         generation = UUID()
@@ -185,6 +186,7 @@ final class ReplayPlaybackModel {
     }
 
     func seek(toSessionMs time: Int) async {
+        guard !Task.isCancelled else { return }
         let request = UUID()
         seekGeneration = request
         let time = max(0, min(time, max(0, (sessionDurationMs ?? Int.max) - 1)))
