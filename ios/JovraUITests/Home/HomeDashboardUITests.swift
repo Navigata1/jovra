@@ -38,10 +38,17 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "s03-ax5-demo")
         for (part, target) in [("tiles", "home.tile.sessions"), ("latest", "home.latestSession"),
                                ("steps", "home.nextStep.review"), ("trend", "home.trend.chart")] {
-            let station = element(app, target)
+            let matches = app.descendants(matching: .any).matching(identifier: target)
+            XCTAssertEqual(matches.count, 1, "the evidence target must be unique: \(target)")
+            let station = matches.firstMatch
             XCTAssertTrue(scrollTo(station, in: app), "show the named evidence target: \(target)")
-            XCTAssertGreaterThanOrEqual(station.frame.midY, app.frame.minY,
-                                        "the screenshot includes the target")
+            let viewport = app.scrollViews.firstMatch.frame.intersection(app.frame)
+            XCTAssertFalse(viewport.isNull || viewport.isEmpty)
+            XCTAssertGreaterThan(station.frame.width, 0)
+            XCTAssertGreaterThan(station.frame.height, 0)
+            XCTAssertTrue(viewport.contains(station.frame),
+                          "the screenshot must include the full \(target): \(station.frame), viewport \(viewport)")
+            print("Home evidence station \(part): \(target), frame \(station.frame), viewport \(viewport)")
             attachScreenshot(app, name: "s03-ax5-demo-\(part)")
         }
         try auditScreen(app)
