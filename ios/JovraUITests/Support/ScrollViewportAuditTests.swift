@@ -20,6 +20,25 @@ final class ScrollViewportAuditTests: XCTestCase {
         }
     }
 
+    func testSubtreeMembershipIsReadOnlyWhenItCanChangeTheResult() {
+        var reads = 0
+        func membership(_ answer: Bool) -> Bool {
+            reads += 1
+            return answer
+        }
+        let visible = CGRect(x: 10, y: 200, width: 80, height: 20)
+        XCTAssertFalse(AccessibilityAudit.isOccludedScrollIssue(type: .contrast, frame: visible,
+                                                               viewport: viewport, isScrollDescendant: membership(true)))
+        XCTAssertFalse(AccessibilityAudit.isOccludedScrollIssue(type: .textClipped, frame: occludedLabel,
+                                                               viewport: viewport, isScrollDescendant: membership(true)))
+        XCTAssertEqual(reads, 0)
+        XCTAssertFalse(AccessibilityAudit.isOccludedScrollIssue(type: .contrast, frame: occludedLabel,
+                                                               viewport: viewport, isScrollDescendant: membership(false)))
+        XCTAssertTrue(AccessibilityAudit.isOccludedScrollIssue(type: .contrast, frame: occludedLabel,
+                                                              viewport: viewport, isScrollDescendant: membership(true)))
+        XCTAssertEqual(reads, 2)
+    }
+
     func testTextClippingAndEveryNonRenderingIssueStillFailEvenWhenOccluded() {
         for type in [XCUIAccessibilityAuditType.textClipped, .dynamicType, .hitRegion, .sufficientElementDescription, .trait] {
             XCTAssertFalse(AccessibilityAudit.isOccludedScrollIssue(type: type, frame: occludedLabel, viewport: viewport, isScrollDescendant: true))
@@ -94,6 +113,30 @@ final class ScrollViewportAuditTests: XCTestCase {
         }
     }
 
+
+    func testCompletePolicyKeepsMembershipLazyUntilARealCropNeedsIt() {
+        var reads = 0
+        func membership(_ answer: Bool) -> Bool { reads += 1; return answer }
+        let app = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let cropped = CGRect(x: 45.667, y: 55.293, width: 73.333, height: 14.333)
+        XCTAssertFalse(AccessibilityAudit.shouldDeferRenderingIssue(type: .textClipped, frame: cropped,
+            scrollFrame: app, appFrame: app, top: 64, bottom: 874,
+            isScrollDescendant: membership(true), allowsBarDeferral: false))
+        XCTAssertFalse(AccessibilityAudit.shouldDeferRenderingIssue(type: .contrast,
+            frame: CGRect(x: 20, y: 200, width: 80, height: 20), scrollFrame: app, appFrame: app,
+            top: 64, bottom: 874, isScrollDescendant: membership(true), allowsBarDeferral: false))
+        XCTAssertFalse(AccessibilityAudit.shouldDeferRenderingIssue(type: .contrast, frame: cropped,
+            scrollFrame: .null, appFrame: app, top: 64, bottom: 874,
+            isScrollDescendant: membership(true), allowsBarDeferral: false))
+        XCTAssertEqual(reads, 0)
+        XCTAssertFalse(AccessibilityAudit.shouldDeferRenderingIssue(type: .contrast, frame: cropped,
+            scrollFrame: app, appFrame: app, top: 64, bottom: 874,
+            isScrollDescendant: membership(false), allowsBarDeferral: false))
+        XCTAssertTrue(AccessibilityAudit.shouldDeferRenderingIssue(type: .contrast, frame: cropped,
+            scrollFrame: app, appFrame: app, top: 64, bottom: 874,
+            isScrollDescendant: membership(true), allowsBarDeferral: false))
+        XCTAssertEqual(reads, 2)
+    }
 
     private func deferTop(type: XCUIAccessibilityAuditType, frame: CGRect, top: CGFloat,
                           isScrollDescendant: Bool) -> Bool {

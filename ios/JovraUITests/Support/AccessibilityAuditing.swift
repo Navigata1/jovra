@@ -87,12 +87,12 @@ enum AccessibilityAudit {
     /// Membership must be established from the scroll subtree; geometry alone must not exempt a
     /// fixed header control. Text clipping and all semantic/interaction findings always fail.
     static func isOccludedScrollIssue(type: XCUIAccessibilityAuditType, frame: CGRect,
-                                      viewport: CGRect, isScrollDescendant: Bool) -> Bool {
+                                      viewport: CGRect, isScrollDescendant: @autoclosure () -> Bool) -> Bool {
         guard type == .contrast || type == .elementDetection,
-              isScrollDescendant, !viewport.isNull, !viewport.isEmpty,
+              !viewport.isNull, !viewport.isEmpty,
               !frame.isNull, !frame.isEmpty,
               [frame.minY, frame.maxY, viewport.minY, viewport.maxY].allSatisfy({ $0.isFinite }) else { return false }
-        return frame.minY < viewport.minY || frame.maxY > viewport.maxY
+        return (frame.minY < viewport.minY || frame.maxY > viewport.maxY) && isScrollDescendant()
     }
 
     /// A contrast or element-detection finding the audit could not attach to any element (its text recognition read
