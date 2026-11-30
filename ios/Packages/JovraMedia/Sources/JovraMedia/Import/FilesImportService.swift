@@ -271,11 +271,17 @@ public struct FilesImportService: Sendable {
         defer { try? output.close() }
         try excludeFromBackup(destination)
         var hash = SHA256(), bytes = 0
-        while let chunk = try input.read(upToCount: 1_048_576), !chunk.isEmpty {
-            try Task.checkCancellation()
-            try output.write(contentsOf: chunk)
-            hash.update(data: chunk)
-            bytes += chunk.count
+        while true {
+            // NSFileCoordinator can retain autoreleased FileHandle buffers until this entire copy returns.
+            let count = try autoreleasepool {
+                try Task.checkCancellation()
+                guard let chunk = try input.read(upToCount: 1_048_576), !chunk.isEmpty else { return 0 }
+                try output.write(contentsOf: chunk)
+                hash.update(data: chunk)
+                return chunk.count
+            }
+            if count == 0 { break }
+            bytes += count
         }
         guard fstat(inputFD, &after) == 0, lstat(source.path, &declared) == 0,
               MediaFileIdentity(before) == MediaFileIdentity(after),
