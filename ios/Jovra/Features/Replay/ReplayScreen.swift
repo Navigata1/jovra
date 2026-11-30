@@ -45,10 +45,15 @@ struct ReplayScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onGeometryChange(for: Bool.self) { geometry in
-            geometry.size.width > geometry.size.height
-                && geometry.size.width >= 2 * (Self.landscapePanelWidth + Space.screenMargin)
-        } action: { wideWindow = $0 }
+        .background {
+            // The keyboard changes the scroll viewport, but must not replace the layout and its active point editor.
+            Color.clear
+                .onGeometryChange(for: Bool.self) { geometry in
+                    geometry.size.width > geometry.size.height
+                        && geometry.size.width >= 2 * (Self.landscapePanelWidth + Space.screenMargin)
+                } action: { wideWindow = $0 }
+                .ignoresSafeArea(.keyboard)
+        }
         .font(.jovraBody)
         .foregroundStyle(.jovra(.textPrimary))
         .background(Color.jovra(.background).ignoresSafeArea())

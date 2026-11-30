@@ -39,7 +39,9 @@ final class SmartReplayUITests: XCTestCase {
     func testFlippingPoint42RecalculatesEveryLaterPointWithAToast() throws {
         let app = openDemoReplay(appearance: .light)
         goToPoint(42, in: app)
-        app.buttons["replay.outcome.A"].tap()
+        let outcome = app.buttons["replay.outcome.A"]
+        revealReplayControl(outcome, in: app)
+        outcome.tap()
         let toast = app.staticTexts["Score updated for points 42–124"]
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "the Recalculated toast lists the diff range")
         XCTAssertEqual(app.buttons["replay.outcome.A"].value as? String, "Selected")
