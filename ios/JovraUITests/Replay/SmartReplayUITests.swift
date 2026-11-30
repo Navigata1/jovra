@@ -167,6 +167,7 @@ final class SmartReplayUITests: XCTestCase {
     @MainActor
     private func tapTimeline(beforeMs start: Int, in app: XCUIApplication) {
         let track = timeline(app)
+        revealReplayControl(track, in: app)
         let width = track.frame.width
         let inset: CGFloat = 10
         let target = CGFloat(start - 3_000) / CGFloat(Self.durationMs)

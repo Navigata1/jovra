@@ -12,7 +12,7 @@ struct ScoreboardOverlay: View {
                     HStack(spacing: Space.half) {
                         Text(verbatim: row.name)
                             .lineLimit(1)
-                            .fixedSize()
+                            .truncationMode(.tail)
                         Image(systemName: "tennisball.fill")
                             .font(.caption2)
                             .foregroundStyle(.jovra(.accent))
@@ -21,9 +21,11 @@ struct ScoreboardOverlay: View {
                     }
                     Text(verbatim: JovraFormat.count(row.games))
                         .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: false)
                         .gridColumnAlignment(.trailing)
                     Text(verbatim: row.points)
                         .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(.jovra(.accent))
                         .gridColumnAlignment(.trailing)
                 }
@@ -35,7 +37,7 @@ struct ScoreboardOverlay: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, Space.x1 + Space.half)
         .padding(.vertical, Space.x1)
-        .background(Color.jovra(.videoScrim), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        .background(Color.jovra(.editorial), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(spoken))
         .accessibilityIdentifier("replay.scoreboard")

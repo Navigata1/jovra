@@ -42,6 +42,8 @@ final class ReplayFlowUITests: XCTestCase {
         }
         revealReplayControl(app.buttons["review.point.1"], in: app); app.buttons["review.point.1"].tap()
         revealReplayControl(app.buttons["review.correct.B"], in: app); app.buttons["review.correct.B"].tap()
+        let toast = app.descendants(matching: .any).matching(identifier: "toast").firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 3), "Correction shows its recalculation notice")
         revealReplayControl(app.buttons["review.point.2"], in: app); app.buttons["review.point.2"].tap()
         XCTAssertTrue(app.staticTexts["review.scoreBefore"].label.contains("0–15"))
         XCTAssertTrue(app.staticTexts["review.pointsWon.A"].label.contains("2/4"))
@@ -50,6 +52,7 @@ final class ReplayFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["review.firstServes.A"].label.hasSuffix("—"))
         XCTAssertTrue(app.staticTexts["review.shots"].label.hasSuffix("—"))
         attachScreenshot(app, name: "replay-reviewed-correction")
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 8), "The corrected score remains after the notice leaves")
         try auditScreen(app, scrollIdentifier: "replay.scroll")
         app.buttons["replay.close"].tap(); app.terminate(); app.launch()
         app.buttons["tab.sessions"].tap()
