@@ -63,6 +63,19 @@ struct LaunchConfigurationTests {
         #expect(configuration.problems.isEmpty)
     }
 
+    @Test("each isolated library mode survives parsing and serialization", arguments: [
+        ("fresh", LaunchConfiguration.Library.fresh),
+        ("relaunchable", .relaunchable),
+        ("relaunch", .relaunch),
+        ("facets", .facets),
+    ])
+    func isolatedLibraryModes(raw: String, expected: LaunchConfiguration.Library) {
+        let configuration = LaunchConfiguration(arguments: ["Jovra", "-library", raw])
+        #expect(configuration.library == expected)
+        #expect(configuration.problems.isEmpty)
+        #expect(LaunchConfiguration(arguments: ["Jovra"] + configuration.arguments) == configuration)
+    }
+
     @Test("bad values are reported, never silently ignored", arguments: [
         (["-appearance", "sepia"], "-appearance: unknown value “sepia” (expected system, light, dark)"),
         (["-permissions", "camera=maybe"], "-permissions: unknown state “maybe” for camera (expected notDetermined, denied, restricted, authorized)"),
@@ -70,8 +83,8 @@ struct LaunchConfigurationTests {
         (["-permissions", "camera"], "-permissions: “camera” is not permission=state"),
         (["-reduceMotion", "sometimes"], "-reduceMotion: unknown value “sometimes” (expected YES or NO)"),
         (["-archiveState"], "-archiveState: missing value"),
-        (["-processingAnalyzer", "real"], "-processingAnalyzer: unknown value “real” (expected steady, failsOnce)"),
-        (["-library", "shared"], "-library: unknown value “shared” (expected fresh, facets)"),
+        (["-processingAnalyzer", "real"], "-processingAnalyzer: unknown value “real” (expected steady, failsOnce, visionFixture)"),
+        (["-library", "shared"], "-library: unknown value “shared” (expected fresh, relaunchable, relaunch, facets)"),
         (["-processingDevice", "hot"], "-processingDevice: unknown value “hot” (expected lowPowerOnBattery, tooWarm)"),
         (["-profile", "shared"], "-profile: unknown value “shared” (expected fresh, onboarded, persistentNew, persistent)"),
         (["-appleSignIn", "maybe"], "-appleSignIn: unknown value “maybe” (expected succeeded, cancelled, failed)"),

@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-30",
+  "source": "f4cd235a47a83ff7f859175715520133576705de",
+  "mainBase": "945c0112a09c66307f47ddb6e856598a6276b796",
+  "scope": "V00 public reader/cache/suggestion repairs and current-main launch composition",
+  "localToolchain": "Swift 6.4 / Xcode 27.2 (not hosted Xcode 16.4 proof)",
+  "package": {
+    "command": "swift test --package-path ios/Packages/JovraVision --jobs 2 --no-parallel",
+    "tests": 35,
+    "suites": 6,
+    "result": "passed",
+    "durationSeconds": 2.612
+  },
+  "launchComposition": {
+    "actualFoundationHostControls": 6,
+    "syntaxCheckedPaths": 3,
+    "nativeAppExecution": false
+  },
+  "retainedFailures": [
+    {
+      "log": "15-identity-public-red.log",
+      "finding": "Equal-size different decoded footage reused finished output and partial checkpoint: five identity issues; one separate pre-cancelled-open expectation also failed (six total)."
+    },
+    {
+      "log": "18-dependency-public-red.log",
+      "finding": "Changed upstream input left finished [10,20] or partial [10,30] output and stale resumed state; three issues."
+    },
+    {
+      "log": "20-duplicate-public-red.log",
+      "finding": "Test compiler error before execution; not a behavioral RED."
+    },
+    {
+      "log": "25-duplicate-public-red.log",
+      "finding": "Four duplicate events, seq [4,5,6,7], zero alreadySuggested, and duplicateId fold error."
+    }
+  ],
+  "historicalHosted": {
+    "source": "f6d19cab309fdc1c178136137145c1f706b7c863",
+    "run": "https://github.com/Navigata1/jovra/actions/runs/46444416336",
+    "result": "success",
+    "uiExecuted": false,
+    "qualification": "Proves the earlier concurrency/index repairs only, not this new head."
+  },
+  "logSha256": {
+    "15-identity-public-red.log": "d7065672f33a3c4e1a709d04e28a87a47e96cb82e3071b0b64af253055625a02",
+    "16-identity-public-green.log": "2a6b5bbd64b15496b3041e7a36de8f7191ce1ad11e7ad5391d7cbb2605d87def",
+    "17-identity-full-green.log": "caa65349e772bade05ad940e4ff0c151c14b9ba519a2be02c26a309c76dc9ec1",
+    "18-dependency-public-red.log": "4a140a90b07ab748a76e218f6215625bc455296fd7d6248de00cb96d3d8208a7",
+    "19-dependency-public-green.log": "aa56975835db96b1c9c5679a81d2c2d3a569b602b9eb5a63131e726dceff8c07",
+    "20-duplicate-public-red.log": "d9f4d26d1188cf0d5c77cd2d1544d7670b6f324e00761df9d694451fbf33c93a",
+    "25-duplicate-public-red.log": "7c09f1a94c2932f399d5a1ab0809d75a96b601e403d27ca723d839ed4bd753ac",
+    "26-duplicate-public-green.log": "a407d960da2c1d57ec9a1f6f713a6875b781b7d72bc1806058f8d8868523c39e",
+    "27-three-fixes-full-green.log": "340861538bb3b2272142de31a4e30aa9233409ae373b45c5a50f9a2093846b0f",
+    "30-launch-merge-host.log": "343ad450944296099381b1b5da65e2c37d630acf8e8ce534187cf01e8ffded57",
+    "31-current-main-full.log": "1d5c159252ade6eb1350313ddb9b7a6452ee781ee7c97a70552d6bf5620c0bd5"
+  },
+  "limits": [
+    "Fresh exact-head hosted Xcode 16.4 and app/native integration remain required.",
+    "Media fingerprint binds content streamed at open; no immutable-descriptor or hostile post-open replacement guarantee.",
+    "Workspace file custody and broader resource/performance hardening are outside these repairs.",
+    "No physical-device, production model registration, accuracy, or full V00 completion claim.",
+    "All footage used here is synthetic or the visibly labelled committed Sample fixture."
+  ]
+}
