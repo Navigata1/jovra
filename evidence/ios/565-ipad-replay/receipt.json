@@ -1,0 +1,132 @@
+{
+  "testedSource": "94a8faad1cc14ffe055ccf4d7a90cb5b4824df49",
+  "base": "35e425adc30155e33f68b8d0dd248b0f3f9ea464",
+  "selector": "JovraUITests/CoreFlowUITests/testActualRecordingReviewedCorrectionExportAndReopen",
+  "device": "iPad Pro 11-inch (M5) Simulator",
+  "os": "iOS 27.2 (24B8117)",
+  "result": "Passed",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "expectedFailures": 0,
+  "startedAtUnix": 1796051747.516,
+  "finishedAtUnix": 1796052035.151,
+  "sourceSHA256": {
+    "ios/Jovra/Features/Replay/ReplayScreen.swift": "20f11136c24e0ffee386c8c17bce65e3574265e41d316bdbc7da307c6a1d5c61",
+    "ios/JovraUITests/CoreFlow/CoreFlowUITests.swift": "cc21ed63fe7fbc4856c694e6dd24d47e63c42236677ccc5aa8182d1ffa917a0c",
+    "ios/JovraUITests/Support/AccessibilityAuditing.swift": "3b7b454a5bafa433ccf4fdca2268b2df3f2861fbd386721e75686eb7bdb9c06b"
+  },
+  "artifacts": {
+    "sessionSchemaReferencesCanonical": "PASS current and immutable snapshot",
+    "score": "five events; corrected A2/4 and B2/4",
+    "eventLogVersion": 5,
+    "exports": "two Done records; four real files; exact Python CSV goldens",
+    "clip": "30 decoded frames; 1 second; zero audio tracks; complete FFmpeg decode",
+    "original": "bytes and SHA-256 unchanged from pre-export witness"
+  },
+  "rawResultRetainedPrivately": true,
+  "limits": [
+    "Simulator and synthetic fixture evidence only; no physical-device or broad visual acceptance.",
+    "Whole original CoreFlow remains bound to94a8faa; iPad supplemental results to7ae3625; phone results to15d320d. Later source changes are confined to new test positioning/lifecycle and evidence.",
+    "Frame stepping assertions inspect native readouts and callback behavior, not an independent Replay pixel decoder. Export clip decoding is independently checked.",
+    "The full-display diagnostic samples the simulator display; it does not certify every scroll position or other phone/tablet size.",
+    "Priority inversion warnings, original failures and zero-test setup result are retained."
+  ],
+  "screenshotsSHA256": {
+    "export-finished.png": "4be1ee4e6598141b81dd2162429bd1edc8a93cf9af5ef90ac2fb387411f09d40",
+    "phone-ax5-landscape-full-display.png": "889c73029e481d7cc789f63549871fb39842a7f0f9c5bc5fa8718ba8b0393a41",
+    "phone-ax5-portrait.png": "f4cbbd74e9033a40c60bfe64fa9a132163e62424b9a67cd74b6673b0fc2c0c88",
+    "ipad-ax5-transport.png": "c0475fc440ddfe5c5d1bf129e7326f1a4de21cc87cd85605a1ab39fba52ce6b3",
+    "replay-reviewed-correction.png": "aef9d6f77c5b95330ea7c37ffbe95f2c24e6853ab8d126e4b0d3675a0e08786a",
+    "replay-after-export-dismissal.png": "3c43c97bde93b0d1f0b60f7b2a2cfb25be9425e17d25b15eedb2297acdde599f"
+  },
+  "runtimeResults": [
+    {
+      "scope": "iPadAdaptive",
+      "testedSource": "7ae362560effa36f6c7ab1b87e92056b93f34cae",
+      "device": "iPad Pro 11-inch (M5) Simulator",
+      "os": "iOS 27.2 (24B8117)",
+      "result": "Passed",
+      "passedTests": 2,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "startTime": 1796052342.282,
+      "finishTime": 1796052560.51
+    },
+    {
+      "scope": "phoneAdaptive",
+      "testedSource": "15d320d2823a1b4bdd137d5e079f825d1eae1260",
+      "device": "iPhone 17 Pro Simulator",
+      "os": "iOS 27.2 (24B8117)",
+      "result": "Passed",
+      "passedTests": 1,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "startTime": 1796053842.03,
+      "finishTime": 1796054275.4
+    },
+    {
+      "scope": "phoneFullDisplayDiagnostic",
+      "testedSource": "15d320d2823a1b4bdd137d5e079f825d1eae1260",
+      "device": "iPhone 17 Pro Simulator",
+      "os": "iOS 27.2 (24B8117)",
+      "result": "Passed",
+      "passedTests": 1,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "startTime": 1796054599.839,
+      "finishTime": 1796054809.369
+    }
+  ],
+  "retainedSupplementalOutcomes": [
+    {
+      "source": "a7942784747c40ea6f60fdf5e89003e3d536e532",
+      "outcome": "Zero selected tests; stale generated project; not a passing test. Regenerated with XcodeGen before actual execution."
+    },
+    {
+      "source": "7ae362560effa36f6c7ab1b87e92056b93f34cae",
+      "outcome": "Phone 0 passed/1 failed before rotation: blind full swipes skipped the previously visible Previous frame control. Original failure retained."
+    },
+    {
+      "source": "a7b9ed5841ee9ceddd8e0d94571176f4d1d43986",
+      "outcome": "Phone 0 passed/1 failed after actual landscape: default-speed measured drags oscillated past Next frame. Original failure retained."
+    }
+  ],
+  "phoneHandover": {
+    "portraitFullDisplayScreenshotPixels": [
+      1206,
+      2622
+    ],
+    "bootedSimulatorRetained": true,
+    "leaseReleasedAfterNativeExitAndActualPortraitProof": true
+  },
+  "phoneVisualDiagnostic": {
+    "invocations": 1,
+    "purpose": "Requested full-display observation after a functional pass, not a retry to obtain that pass.",
+    "unchangedSource": "15d320d2823a1b4bdd137d5e079f825d1eae1260",
+    "wideDisplaySnapshots": 4,
+    "wideDisplayPixels": [
+      2622,
+      1206
+    ],
+    "observation": "Full-display capture visibly shows clean Play, Pause and Next frame with no black canvas. The earlier app-scoped screenshot has a black/cropped capture artifact and remains private; no broad visual acceptance inferred."
+  },
+  "identicalAppSourceTree": "727b1cee186b7bfe5222715e7b554242f3897326",
+  "rawReceiptSHA256": {
+    "iPadAdaptive": {
+      "summary.json": "d581df7f281d652c362bce89693161cc9b0cd5c036ac46c2c51922b2e0b7f25b",
+      "xcodebuild.log": "2e7445c604629adcbe251b180c30be709941ee9b0bf0718eace599d46c26949b"
+    },
+    "phoneAdaptive": {
+      "summary.json": "c7b2d761111f73edb016e4ee321b29ede1afed00b92065b50a1d8696e14a22ed",
+      "xcodebuild.log": "5fed500c2be37934ca6b1b730c5e2ef62d3fee5dd06c8a49cdd4af5a4afc728c"
+    },
+    "phoneFullDisplayDiagnostic": {
+      "summary.json": "b0421f792e81bd09a2df6f774178312102e9427a0c1cac8e4a853dacd372325c",
+      "visual.log": "6e7ba053c4eb1f013f35269be398955d9a7f814d422e86173aa3135877cdc487"
+    }
+  }
+}

@@ -7,6 +7,8 @@ struct ReplayScreen: View {
     var request: ReplayRequest
     @Environment(AppRouter.self) private var router
     @Environment(\.localCaptureLibrary) private var library
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var playback = ReplayPlaybackModel()
     @State private var review = ReviewedPointModel()
     @State private var startText = JovraFormat.count(0)
@@ -46,6 +48,15 @@ struct ReplayScreen: View {
                 .ignoresSafeArea(.container, edges: .bottom)
         }
         .background(Color.jovra(.background).ignoresSafeArea()).preferredColorScheme(.dark)
+        .overlay {
+            // A centered iPad sheet obscures its presenter's accessibility tree. Cover the
+            // underlying text as well, while keeping playback and review state mounted.
+            if horizontalSizeClass == .regular,
+               case .clipExport(let session, _)? = router.sheet, session == request.session {
+                Color.jovra(.background).ignoresSafeArea()
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
         .task(id: request) {
             guard case .ready(let library) = library else { return }
             await playback.open(library: library, session: request.session)
@@ -81,9 +92,16 @@ struct ReplayScreen: View {
                 Text("f \(JovraFormat.count(frame.index)) · \(JovraFormat.clock(seconds: frame.time.seconds))", tableName: "Replay")
                     .monospacedDigit().accessibilityIdentifier("replay.frame")
             }
-            ViewThatFits(in: .horizontal) {
-                HStack { transport }
-                VStack { transport }
+            Group {
+                if horizontalSizeClass == .regular {
+                    let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+                    layout { transport }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack { transport }
+                        VStack { transport }
+                    }
+                }
             }
             .disabled(playback.isWorking)
         } else if playback.isWorking {
