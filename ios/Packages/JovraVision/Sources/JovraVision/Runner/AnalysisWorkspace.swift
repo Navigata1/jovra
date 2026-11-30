@@ -56,6 +56,7 @@ struct AnalysisCheckpoint<State: Codable & Equatable & Sendable>: Codable, Equat
     var stage: AnalysisStageID
     var version: String
     var media: AnalysisMediaIdentity
+    var inputFingerprints: [String: String]?
     var windowMs: Int
     var windows: Int
     /// The first window not yet written.

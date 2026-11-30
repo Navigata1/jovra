@@ -69,14 +69,17 @@ public struct AnalysisStageOutput<Observation: Codable & Equatable & Sendable>: 
     public var version: String
     public var source: String
     public var media: AnalysisMediaIdentity
+    /// Digests of the declared inputs' complete outputs. Absent in older local cache documents.
+    public var inputFingerprints: [String: String]?
     public var coverage: AnalysisCoverage
     public var observations: [Observation]
 
     public init(stage: AnalysisStageID, version: String, source: String, media: AnalysisMediaIdentity,
-                coverage: AnalysisCoverage, observations: [Observation]) {
+                coverage: AnalysisCoverage, observations: [Observation], inputFingerprints: [String: String] = [:]) {
         schemaVersion = "1.0.0"; kind = Self.kind
         self.stage = stage; self.version = version; self.source = source
         self.media = media; self.coverage = coverage; self.observations = observations
+        self.inputFingerprints = inputFingerprints
     }
 }
 

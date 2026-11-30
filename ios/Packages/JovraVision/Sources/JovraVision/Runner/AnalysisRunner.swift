@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum AnalysisRunnerError: Error, Equatable, Sendable {
@@ -98,10 +99,17 @@ public struct AnalysisRunner: Sendable {
                                        progress: @Sendable (Double) async throws -> Void) async throws -> Data {
         let files = context.files
         let media = AnalysisMediaIdentity(context.info)
+        var inputFingerprints: [String: String] = [:]
+        for input in stage.inputs {
+            guard let data = context.outputs[input] else { throw AnalysisRunnerError.inputUnavailable(input) }
+            let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            inputFingerprints[input.rawValue] = "sha256:" + digest
+        }
         let outputURL = files.outputURL(stage.id)
         if let data = try? Data(contentsOf: outputURL),
            let output = try? JSONDecoder().decode(AnalysisStageOutput<S.Observation>.self, from: data),
-           output.version == stage.version, output.media == media {
+           output.version == stage.version, output.media == media,
+           (output.inputFingerprints ?? [:]) == inputFingerprints {
             context.done += plan.count
             return data
         }
@@ -111,6 +119,7 @@ public struct AnalysisRunner: Sendable {
         var next = 0
         if let checkpoint = files.read(AnalysisCheckpoint<S.State>.self, at: files.checkpointURL(stage.id)),
            checkpoint.version == stage.version, checkpoint.media == media, checkpoint.windowMs == stage.windowMs,
+           (checkpoint.inputFingerprints ?? [:]) == inputFingerprints,
            checkpoint.windows == plan.count, (0...plan.count).contains(checkpoint.nextWindow) {
             state = checkpoint.state
             next = checkpoint.nextWindow
@@ -133,18 +142,19 @@ public struct AnalysisRunner: Sendable {
             let result = try await stage.analyse(window, media: reader, prior: prior, state: &state)
             try files.write(AnalysisWorkspace.encode(AnalysisWindowPart(window: window, result: result)),
                             to: files.partURL(stage.id, window: window.index))
-            let checkpoint = AnalysisCheckpoint(stage: stage.id, version: stage.version, media: media, windowMs: stage.windowMs,
+            let checkpoint = AnalysisCheckpoint(stage: stage.id, version: stage.version, media: media,
+                                                inputFingerprints: inputFingerprints, windowMs: stage.windowMs,
                                                 windows: plan.count, nextWindow: window.index + 1, state: state)
             try files.write(AnalysisWorkspace.encode(checkpoint), to: files.checkpointURL(stage.id))
             context.done += 1
             try await progress(Double(context.done) / Double(context.total))
         }
-        return try finish(stage, plan: plan, media: media, files: files)
+        return try finish(stage, plan: plan, media: media, inputFingerprints: inputFingerprints, files: files)
     }
 
     /// Assembles the stage output from its window parts, writes it and removes the parts and checkpoint.
     private func finish<S: AnalysisStage>(_ stage: S, plan: [AnalysisWindow], media: AnalysisMediaIdentity,
-                                          files: AnalysisWorkspace) throws -> Data {
+                                          inputFingerprints: [String: String], files: AnalysisWorkspace) throws -> Data {
         var coverage = AnalysisCoverage()
         var observations: [S.Observation] = []
         for window in plan {
@@ -159,7 +169,7 @@ public struct AnalysisRunner: Sendable {
             }
         }
         let output = AnalysisStageOutput(stage: stage.id, version: stage.version, source: stage.source, media: media,
-                                         coverage: coverage, observations: observations)
+                                         coverage: coverage, observations: observations, inputFingerprints: inputFingerprints)
         let data = try AnalysisWorkspace.encode(output)
         try files.write(data, to: files.outputURL(stage.id))
         try files.remove(files.stageFolder(stage.id))
