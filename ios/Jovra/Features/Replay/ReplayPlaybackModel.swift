@@ -1,4 +1,5 @@
-import AVFoundation
+// Xcode 16 imports asynchronous AVFoundation caption groups without concurrency annotations.
+@preconcurrency import AVFoundation
 import Foundation
 import JovraCore
 import JovraMedia
