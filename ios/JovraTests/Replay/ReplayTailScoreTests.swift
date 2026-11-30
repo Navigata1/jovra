@@ -12,15 +12,15 @@ import XCTest
         for time in [999, 1_000, 2_000] {
             XCTAssertEqual(before.scoreboard(atSessionMs: time)?.rows.map(\.points), ["0", "0"])
         }
-        for time in [2_001, 4_000, 5_000] {
+        for time in [2_001, 3_000, 4_000] {
             XCTAssertEqual(before.scoreboard(atSessionMs: time)?.rows.map(\.points), ["15", "0"])
         }
-        XCTAssertEqual(before.scoreboard(atSessionMs: 5_001)?.rows.map(\.points), ["30", "0"])
+        XCTAssertEqual(before.scoreboard(atSessionMs: 4_001)?.rows.map(\.points), ["30", "0"])
         XCTAssertEqual(before.scoreboard(before: before.points[1])?.rows.map(\.points), ["15", "0"])
         _ = try await store.correctReviewedWinner(pointID: events[0].id, winner: .b, for: id.rawValue)
         let after = try await index(store, id)
-        XCTAssertEqual(after.scoreboard(atSessionMs: 4_500)?.rows.map(\.points), ["0", "15"])
-        XCTAssertEqual(after.scoreboard(atSessionMs: 5_001)?.rows.map(\.points), ["15", "15"])
+        XCTAssertEqual(after.scoreboard(atSessionMs: 3_500)?.rows.map(\.points), ["0", "15"])
+        XCTAssertEqual(after.scoreboard(atSessionMs: 4_001)?.rows.map(\.points), ["15", "15"])
         let document = try await store.load(id.rawValue)
         XCTAssertEqual(document.match?.log.count, 3)
         XCTAssertEqual(document.match?.log.first, .point(events[0]))
@@ -83,6 +83,36 @@ import XCTest
         let provisional = try await index(store, SessionID(rawValue: document.id))
         XCTAssertEqual(provisional.scoreboard(atSessionMs: 4_500)?.rows.map(\.points), ["15", "0"])
         XCTAssertNil(provisional.scoreboard(atSessionMs: 5_001))
+    }
+
+    func testMixedTimingKeepsContainingPointsAndExplicitUntimedRowsButAdvancesKnownTail() async throws {
+        let (root, store, id, _) = try await stored([.a, .b, .a])
+        defer { try? FileManager.default.removeItem(at: root) }
+        var document = try await store.load(id.rawValue)
+        document.id = UUID().uuidString
+        if case .point(var point) = document.match?.log[1] {
+            point.tStartMs = nil; point.tEndMs = nil
+            document.match?.log[1] = .point(point)
+        } else { return XCTFail("second real saved event is a point") }
+        try await store.create(document)
+        let value = try await index(store, SessionID(rawValue: document.id))
+        let untimed = value.points[1].id
+        for time in [5_000, 5_500, 6_000] {
+            XCTAssertEqual(value.scoreboard(atSessionMs: time, selectedPointID: untimed)?.rows.map(\.points), ["15", "15"])
+        }
+        for selected in [nil, value.points[2].id] {
+            XCTAssertEqual(value.scoreboard(atSessionMs: 6_001, selectedPointID: selected)?.rows.map(\.points), ["30", "15"])
+        }
+        XCTAssertEqual(value.scoreboard(atSessionMs: 6_001, selectedPointID: untimed)?.rows.map(\.points), ["15", "0"])
+        document.id = UUID().uuidString
+        if case .point(var point) = document.match?.log[2] {
+            point.tStartMs = nil; point.tEndMs = nil
+            document.match?.log[2] = .point(point)
+        } else { return XCTFail("last real saved event is a point") }
+        try await store.create(document)
+        let unknownTail = try await index(store, SessionID(rawValue: document.id))
+        XCTAssertNil(unknownTail.scoreboard(atSessionMs: 6_001))
+        XCTAssertEqual(unknownTail.scoreboard(atSessionMs: 6_001, selectedPointID: unknownTail.points[2].id)?.rows.map(\.points), ["15", "15"])
     }
 
     func testUntimedManualSelectionKeepsItsBeforePointRows() async throws {
