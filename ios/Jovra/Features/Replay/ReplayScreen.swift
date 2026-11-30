@@ -419,7 +419,7 @@ struct ReplayScreen: View {
         Menu {
             ForEach(Array(ReplayToolbarPresenters.available(in: context).enumerated()), id: \.offset) { _, presenter in
                 Button {
-                    playback.controller?.pause()
+                    playback.pause()
                     presenter.present(context, router: router)
                 } label: {
                     Label(presenter.title, systemImage: presenter.symbol)
@@ -549,7 +549,7 @@ struct ReplayScreen: View {
     }
 
     private func present(_ sheet: SheetRoute) {
-        playback.controller?.pause()
+        playback.pause()
         router.present(sheet: sheet)
     }
 }

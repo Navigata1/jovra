@@ -172,6 +172,11 @@ final class ReplayPlaybackModel {
         await controller.seek(toFrame: frame)
     }
 
+    func pause() {
+        controller?.pause()
+        fallbackPlayer?.pause()
+    }
+
     func close() {
         generation = UUID()
         controller?.close()

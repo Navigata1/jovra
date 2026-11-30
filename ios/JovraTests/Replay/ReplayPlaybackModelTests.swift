@@ -91,6 +91,38 @@ final class ReplayPlaybackModelTests: XCTestCase {
         XCTAssertEqual(model.frame(atSessionMs: 1_103_730), 66_223, "1,103.73 s × 60 fps = 66,223.8: frame 66,223 is on screen when Point 42 starts")
     }
 
+    #if targetEnvironment(simulator)
+    /// Uses the rendered import fixture, as the Files import UI suite does. Both Replay sheet paths
+    /// pause through this method while keeping the player and its original available after dismissal.
+    @MainActor
+    func testPresentingReviewPausesTheVariableRatePlayerWithoutClosingIt() async throws {
+        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        struct FixtureLocation: Decodable {
+            struct Media: Decodable { let path: String }
+            let media: Media
+        }
+        let truth = repository.appendingPathComponent("spec/fixtures/media/import/hevc-720p30-vfr.truth.json")
+        let location = try JSONDecoder().decode(FixtureLocation.self, from: Data(contentsOf: truth))
+        let fixture = repository.appendingPathComponent(location.media.path)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let id = try await library.importFile(fixture, playerName: "Sample player")
+        let model = ReplayPlaybackModel(sampleMedia: nil)
+        await model.open(library: library, session: id)
+        defer { model.close() }
+        XCTAssertNil(model.controller)
+        let player = try XCTUnwrap(model.fallbackPlayer)
+        player.playImmediately(atRate: 1)
+        XCTAssertGreaterThan(player.rate, 0)
+        model.pause()
+        XCTAssertEqual(player.rate, 0)
+        XCTAssertTrue(model.fallbackPlayer === player)
+        XCTAssertEqual(model.state, .ready)
+    }
+    #endif
+
     /// An imported original with an embedded caption track offers CC; one without hides it (user story 165).
     @MainActor
     func testCaptionTrackIsDetectedOnlyWhenTheMediaHasOne() async throws {
