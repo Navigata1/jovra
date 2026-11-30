@@ -82,6 +82,7 @@ final class ReplayPlaybackModel {
         controller?.close()
         controller = nil
         closeFallback()
+        hasCaptionTrack = false
         selectedSegmentID = id
         state = .loading
         let token = generation
@@ -104,9 +105,6 @@ final class ReplayPlaybackModel {
             controller = opened
             sessionOffsetMs = offsetMs
             state = .ready
-            let captions = await ReplayCaptions.hasCaptionTrack(url)
-            guard generation == token else { return }
-            hasCaptionTrack = captions
         } catch {
             guard generation == token else { return }
             switch error as? PlaybackOpenError {
@@ -115,6 +113,11 @@ final class ReplayPlaybackModel {
             default: state = .failed
             }
         }
+        // A playable variable-rate original has the same caption controls as a CFR original.
+        guard generation == token, state == .ready, !Task.isCancelled else { return }
+        let captions = await ReplayCaptions.hasCaptionTrack(url)
+        guard generation == token, !Task.isCancelled else { return }
+        hasCaptionTrack = captions
     }
 
     private func openFallback(_ url: URL, offsetMs: Int) {

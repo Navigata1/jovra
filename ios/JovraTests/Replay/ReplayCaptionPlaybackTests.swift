@@ -8,10 +8,19 @@ import XCTest
 final class ReplayCaptionPlaybackTests: XCTestCase {
     @MainActor
     func testVariableRateImportKeepsItsEmbeddedCaptionsAvailableAndSelectable() async throws {
+        try await checkCaptionedImport(variableRate: true)
+    }
+
+    @MainActor
+    func testConstantRateImportRetainsItsEmbeddedCaptionControls() async throws {
+        try await checkCaptionedImport(variableRate: false)
+    }
+
+    @MainActor private func checkCaptionedImport(variableRate: Bool) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let video = try await Self.video(at: folder.appendingPathComponent("vfr.mov"))
+        let video = try await Self.video(at: folder.appendingPathComponent("video.mov"), variableRate: variableRate)
         let captioned = try await Self.mux(video: video, at: folder.appendingPathComponent("captioned.mov"))
         let hasTrack = await ReplayCaptions.hasCaptionTrack(captioned)
         XCTAssertTrue(hasTrack, "the input must really contain a legible track")
@@ -23,8 +32,14 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         await model.open(library: library, session: id)
         defer { model.close() }
         XCTAssertEqual(model.state, .ready)
-        XCTAssertNil(model.controller, "variable PTS must exercise the actual fallback, not CFR playback")
-        let player = try XCTUnwrap(model.fallbackPlayer)
+        if variableRate {
+            XCTAssertNil(model.controller, "variable PTS must exercise the actual fallback, not CFR playback")
+            XCTAssertNotNil(model.fallbackPlayer)
+        } else {
+            XCTAssertNotNil(model.controller, "the constant-rate control must keep T14 playback")
+            XCTAssertNil(model.fallbackPlayer)
+        }
+        let player = try XCTUnwrap(model.controller?.player ?? model.fallbackPlayer)
         XCTAssertTrue(model.hasCaptionTrack, "CC must remain available for the playable VFR original")
         let item = try XCTUnwrap(player.currentItem)
         let group = try await item.asset.loadMediaSelectionGroup(for: .legible)
@@ -37,11 +52,11 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         let plainID = try await library.importFile(video, playerName: "Synthetic player")
         await model.open(library: library, session: plainID)
         XCTAssertEqual(model.state, .ready)
-        XCTAssertNotNil(model.fallbackPlayer)
+        XCTAssertEqual(model.fallbackPlayer != nil, variableRate)
         XCTAssertFalse(model.hasCaptionTrack, "an uncaptioned next video must not inherit CC availability")
     }
 
-    @MainActor private static func video(at url: URL) async throws -> URL {
+    @MainActor private static func video(at url: URL, variableRate: Bool) async throws -> URL {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 360,
@@ -65,7 +80,7 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
             memset(CVPixelBufferGetBaseAddress(pixel), 70, CVPixelBufferGetDataSize(pixel))
             CVPixelBufferUnlockBaseAddress(pixel, [])
             // Thirty frames at 60fps followed by thirty at 20fps: fixed nominal metadata cannot hide VFR.
-            let ticks = frame < 30 ? frame * 10 : 300 + (frame - 30) * 30
+            let ticks = variableRate ? (frame < 30 ? frame * 10 : 300 + (frame - 30) * 30) : frame * 20
             XCTAssertTrue(adaptor.append(pixel, withPresentationTime: CMTime(value: Int64(ticks), timescale: 600)))
         }
         input.markAsFinished()
