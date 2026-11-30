@@ -271,8 +271,7 @@ public struct FilesImportService: Sendable {
         defer { try? output.close() }
         try excludeFromBackup(destination)
         var hash = SHA256(), bytes = 0
-        while let chunk = try input.read(upToCount: 1_048_576), !chunk.isEmpty {
-            try Task.checkCancellation()
+        try input.forEachMediaChunk(checkingCancellation: true) { chunk in
             try output.write(contentsOf: chunk)
             hash.update(data: chunk)
             bytes += chunk.count
