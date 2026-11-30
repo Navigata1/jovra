@@ -3,6 +3,7 @@ import XCTest
 /// T22's first saved-match journey. The T30 destination is intentionally still a placeholder.
 final class MatchOverviewUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
+    private enum SetupError: Error { case unsafeViewport, unreachableTarget }
     private let demoID = "b75c57d3-04df-5b4d-b969-32ed5cbfd97a"
 
     @MainActor
@@ -16,6 +17,7 @@ final class MatchOverviewUITests: XCTestCase {
         openSavedSession(named: "Jon vs Alex", in: app)
         XCTAssertTrue(app.staticTexts["replay.frame"].waitForExistence(timeout: 15))
         app.buttons["replay.close"].tap()
+        XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
         let overview = app.buttons["library.overview.\(demoID)"]
         try reveal(overview, in: app)
@@ -56,6 +58,7 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["replay.frame"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Jon vs Alex"].exists)
         app.buttons["replay.close"].tap()
+        XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
         let review = app.buttons["matchOverview.review"]
         try reveal(review, in: app)
@@ -67,6 +70,7 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(payload.contains(demoID), payload)
         XCTAssertTrue(payload.contains("Filter: Needs review"), payload)
         app.buttons["pointReview.close"].tap()
+        XCTAssertTrue(app.buttons["pointReview.close"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
         let back = app.buttons["matchOverview.back"]
         try reveal(back, in: app)
@@ -84,9 +88,12 @@ final class MatchOverviewUITests: XCTestCase {
             let tabs = app.otherElements["tabBar"]
             if scroller == nil, tabs.exists { viewport.size.height = min(viewport.maxY, tabs.frame.minY) - viewport.minY }
             let clear = viewport.insetBy(dx: 8, dy: 8)
-            guard clear.height >= 44, clear.width >= 44 else { XCTFail("No owned visible scroll viewport"); return }
+            guard clear.height.isFinite, clear.width.isFinite, clear.height >= 44, clear.width >= 44 else {
+                XCTFail("No owned visible scroll viewport"); throw SetupError.unsafeViewport
+            }
             if element.exists, clear.contains(element.frame), element.isHittable { return }
             let error = element.exists ? element.frame.midY - clear.midY : clear.height / 3
+            guard error.isFinite else { throw SetupError.unreachableTarget }
             let movement = max(-clear.height / 3, min(clear.height / 3, error))
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
                 dx: viewport.minX + 8 - app.frame.minX, dy: clear.midY - app.frame.minY))
@@ -94,5 +101,6 @@ final class MatchOverviewUITests: XCTestCase {
                         withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         XCTFail("Expected the entire native target inside the owned viewport: \(element)")
+        throw SetupError.unreachableTarget
     }
 }
