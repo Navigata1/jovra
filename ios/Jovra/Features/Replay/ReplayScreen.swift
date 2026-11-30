@@ -368,12 +368,14 @@ struct ReplayScreen: View {
             Picker(String(localized: "Recording segment", table: "Replay"), selection: Binding(
                 get: { playback.selectedSegmentID ?? "" },
                 set: { id in Task { await playback.selectSegment(id) } })) {
+                Text("No segment selected", tableName: "Replay").tag("").disabled(true)
                 ForEach(Array(playback.segments.enumerated()), id: \.element.id) { offset, segment in
                     Text("Segment \(JovraFormat.count(offset + 1))", tableName: "Replay").tag(segment.id)
                 }
             }
             .pickerStyle(.menu)
             .frame(minHeight: HitTarget.minimum)
+            .accessibilityIdentifier("replay.segmentPicker")
             .disabled(playback.isWorking)
             Text("Segments play separately; recording gaps are preserved.", tableName: "Replay")
                 .font(.jovraCaption)

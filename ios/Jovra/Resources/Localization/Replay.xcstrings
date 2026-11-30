@@ -232,6 +232,17 @@
         }
       }
     },
+    "No segment selected": {
+      "comment": "Segment picker placeholder when the playhead is in a recording gap",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No segment selected"
+          }
+        }
+      }
+    },
     "Opening cancelled": {
       "comment": "Replay gap or cancelled-open state; no file loss or cause inferred",
       "localizations": {
