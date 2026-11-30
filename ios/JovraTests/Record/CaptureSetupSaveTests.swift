@@ -39,7 +39,8 @@ final class CaptureSetupSaveTests: XCTestCase {
         XCTAssertEqual(saved.original?.state, .saved)
         XCTAssertEqual(saved.sample?.synthetic, true)
         let original = try await reopened.fileURL(id, relativePath: XCTUnwrap(saved.recording.segments.first).file.path)
-        XCTAssertEqual(try await MediaProbe.probe(original).video?.isDecodable, true)
+        let info = try await MediaProbe.probe(original)
+        XCTAssertEqual(info.video?.isDecodable, true)
     }
 
     private func fixtureURL() throws -> URL {
