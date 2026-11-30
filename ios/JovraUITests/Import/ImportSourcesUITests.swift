@@ -121,54 +121,67 @@ final class ImportSourcesUITests: XCTestCase {
     }
 
     @MainActor
-    func testImportScreenPassesTheAccessibilityAuditInLightDarkAndAX5() async throws {
-        for (appearance, size, slug) in [("light", nil, "light"), ("dark", nil, "dark"), ("light", ContentSize.accessibility5, "ax5")] as [(String, ContentSize?, String)] {
-            let good = try await syntheticCopy("hevc-hlg-720p30.mov", named: "HDR rally \(slug) \(run).mov", dated: true)
-            let ffv1 = scratch.appendingPathComponent("Old camera \(slug) \(run).mov")
-            try FileManager.default.copyItem(at: try fixture("ffv1-unsupported.mov"), to: ffv1)
-            let again = scratch.appendingPathComponent("HDR rally copy \(slug) \(run).mov")
-            try FileManager.default.copyItem(at: good, to: again)
-            let app = launch(selection: [good.path, ffv1.path, again.path], appearance: appearance, contentSize: size)
-            openImport(app, source: "photos")
-            // The tiles at the top of the page (full-width rows at AX5), not the Choose button openImport scrolled to.
-            scrollIntoViewport(app.buttons["import.source.photos"], in: app, at: 0.25)
-            attachScreenshot(app, name: "s07-\(slug)-import-sources")
+    func testImportAccessibilityInLight() async throws {
+        try await auditImport(appearance: "light", contentSize: nil, slug: "light")
+    }
+
+    @MainActor
+    func testImportAccessibilityInDark() async throws {
+        try await auditImport(appearance: "dark", contentSize: nil, slug: "dark")
+    }
+
+    @MainActor
+    func testImportAccessibilityInLargestText() async throws {
+        try await auditImport(appearance: "light", contentSize: .accessibility5, slug: "ax5")
+    }
+
+    @MainActor
+    private func auditImport(appearance: String, contentSize: ContentSize?, slug: String) async throws {
+        let good = try await syntheticCopy("hevc-hlg-720p30.mov", named: "HDR rally \(slug) \(run).mov", dated: true)
+        let ffv1 = scratch.appendingPathComponent("Old camera \(slug) \(run).mov")
+        try FileManager.default.copyItem(at: try fixture("ffv1-unsupported.mov"), to: ffv1)
+        let again = scratch.appendingPathComponent("HDR rally copy \(slug) \(run).mov")
+        try FileManager.default.copyItem(at: good, to: again)
+        let app = launch(selection: [good.path, ffv1.path, again.path], appearance: appearance, contentSize: contentSize)
+        openImport(app, source: "photos")
+        // The tiles at the top of the page (full-width rows at AX5), not the Choose button openImport scrolled to.
+        scrollIntoViewport(app.buttons["import.source.photos"], in: app, at: 0.25)
+        attachScreenshot(app, name: "s07-\(slug)-import-sources")
+        try auditScreen(app)
+        if slug == "light" {
+            let drive = app.buttons["import.source.drive"]
+            reveal(drive, in: app)
+            drive.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["import.drive.archiveSlot"].waitForExistence(timeout: 5))
+            attachScreenshot(app, name: "s07-light-import-drive")
             try auditScreen(app)
-            if slug == "light" {
-                let drive = app.buttons["import.source.drive"]
-                reveal(drive, in: app)
-                drive.tap()
-                XCTAssertTrue(app.descendants(matching: .any)["import.drive.archiveSlot"].waitForExistence(timeout: 5))
-                attachScreenshot(app, name: "s07-light-import-drive")
-                try auditScreen(app)
-                let photos = app.buttons["import.source.photos"]
-                reveal(photos, in: app)
-                photos.tap()
-                reveal(app.buttons["import.choose"], in: app)
-            }
-            app.buttons["import.choose"].tap()
-            XCTAssertTrue(waitForLabel(rowSummary(app, containing: "HDR rally copy \(slug) \(run).mov"), containing: "Already in your library", timeout: 90))
-            // Audit the finished state: while a batch runs, the sources and footage controls are disabled.
-            let cancel = app.buttons["import.cancel"]
-            XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cancel)],
-                                           timeout: 20) == .completed)
-            // The results, not the sources: "Your imports" near the top of the viewport, then (at standard sizes,
-            // where the three rows fit) the held duplicate's actions must be in view too.
-            scrollIntoViewport(app.staticTexts["Your imports"], in: app, at: 0.05)
-            if size == nil {
-                XCTAssertTrue(isInViewport(app.buttons["import.row.importAnyway"], in: app), "the duplicate row is in the screenshot")
-                XCTAssertTrue(isInViewport(rowSummary(app, containing: "Old camera \(slug) \(run).mov"), in: app),
-                              "the unsupported row is in the screenshot")
-            } else {
-                XCTAssertTrue(isInViewport(rowSummary(app, containing: "HDR rally \(slug) \(run).mov"), in: app),
-                              "the first result row is in the screenshot")
-            }
-            attachScreenshot(app, name: "s07-\(slug)-import-results")
-            // Every audit type, contrast included. At AX5 only, the helper's one logged exception applies: a contrast
-            // finding on a SwiftUI node it cannot place, while tile text runs under the tab bar (see the helper).
-            try auditScreen(app, allowUnplacedContrastUnderTabBar: size == .accessibility5)
-            app.terminate()
+            let photos = app.buttons["import.source.photos"]
+            reveal(photos, in: app)
+            photos.tap()
+            reveal(app.buttons["import.choose"], in: app)
         }
+        app.buttons["import.choose"].tap()
+        XCTAssertTrue(waitForLabel(rowSummary(app, containing: "HDR rally copy \(slug) \(run).mov"), containing: "Already in your library", timeout: 90))
+        // Audit the finished state: while a batch runs, the sources and footage controls are disabled.
+        let cancel = app.buttons["import.cancel"]
+        XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cancel)],
+                                       timeout: 20) == .completed)
+        // The results, not the sources: "Your imports" near the top of the viewport, then (at standard sizes,
+        // where the three rows fit) the held duplicate's actions must be in view too.
+        scrollIntoViewport(app.staticTexts["Your imports"], in: app, at: 0.05)
+        if contentSize == nil {
+            XCTAssertTrue(isInViewport(app.buttons["import.row.importAnyway"], in: app), "the duplicate row is in the screenshot")
+            XCTAssertTrue(isInViewport(rowSummary(app, containing: "Old camera \(slug) \(run).mov"), in: app),
+                          "the unsupported row is in the screenshot")
+        } else {
+            XCTAssertTrue(isInViewport(rowSummary(app, containing: "HDR rally \(slug) \(run).mov"), in: app),
+                          "the first result row is in the screenshot")
+        }
+        attachScreenshot(app, name: "s07-\(slug)-import-results")
+        // Every audit type, contrast included. At AX5 only, the helper's one logged exception applies: a contrast
+        // finding on a SwiftUI node it cannot place, while tile text runs under the tab bar (see the helper).
+        try auditScreen(app, allowUnplacedContrastUnderTabBar: contentSize == .accessibility5)
+        app.terminate()
     }
 
     // MARK: Helpers
