@@ -58,7 +58,7 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let video = try await Self.video(at: folder.appendingPathComponent("video.mov"), variableRate: true)
-        let captioned = try await Self.mux(video: video, at: folder.appendingPathComponent("captioned.mov"))
+        let captioned = try await Self.mux(video: video, variableRate: true, at: folder.appendingPathComponent("captioned.mov"))
         let library = try LocalCaptureLibrary(root: folder.appendingPathComponent("library"))
         let captionedID = try await library.importFile(captioned, playerName: "Synthetic player")
         let plainID = try await library.importFile(video, playerName: "Synthetic player")
@@ -121,7 +121,7 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let video = try await Self.video(at: folder.appendingPathComponent("video.mov"), variableRate: variableRate)
-        let captioned = try await Self.mux(video: video, at: folder.appendingPathComponent("captioned.mov"))
+        let captioned = try await Self.mux(video: video, variableRate: variableRate, at: folder.appendingPathComponent("captioned.mov"))
         let hasTrack = await ReplayCaptions.hasCaptionTrack(captioned)
         XCTAssertTrue(hasTrack, "the input must really contain a legible track")
         let available = try await AVURLAsset(url: captioned).loadMediaSelectionGroup(for: .legible)
@@ -189,7 +189,7 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         return url
     }
 
-    @MainActor private static func mux(video: URL, at url: URL) async throws -> URL {
+    @MainActor private static func mux(video: URL, variableRate: Bool, at url: URL) async throws -> URL {
         #if os(macOS)
         // The existing repository media-fixture toolchain provides FFmpeg. AVAssetWriter's legacy
         // text fixture is not selectable CC; mux an actual mov_text subtitle track instead.
@@ -213,7 +213,8 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0)
         return url
         #else
-        throw XCTSkip("Synthetic selectable subtitles require the host FFmpeg fixture toolchain; no native caption claim")
+        let name = variableRate ? "replay-caption-vfr" : "replay-caption-cfr"
+        return try XCTUnwrap(Bundle(for: ReplayCaptionPlaybackTests.self).url(forResource: name, withExtension: "mp4"))
         #endif
     }
 }

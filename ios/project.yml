@@ -145,6 +145,14 @@ targets:
       - target: Jovra
       - package: JovraCore
       - package: JovraStudioCore
+    postBuildScripts:
+      - name: Bundle synthetic caption test videos
+        script: '"$SRCROOT/../scripts/ios/bundle-caption-test-media.sh"'
+        inputFiles:
+          - $(SRCROOT)/../scripts/ios/bundle-caption-test-media.sh
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/replay-caption-cfr.mp4
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/replay-caption-vfr.mp4
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.islanddevcrew.jovra.tests
