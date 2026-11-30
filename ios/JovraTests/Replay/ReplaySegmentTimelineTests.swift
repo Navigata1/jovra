@@ -13,6 +13,10 @@ final class ReplaySegmentTimelineTests: XCTestCase {
         legacy.gaps = [] // The schema permits segments without a complete gap ledger.
         let store = try SessionStore(root: fixture.root)
         try await store.updateRecording(legacy, for: fixture.id.rawValue)
+        if let artifacts = ProcessInfo.processInfo.environment["JOVRA_TEST_ARTIFACTS"] {
+            let saved = try await store.load(fixture.id.rawValue)
+            try CanonicalJSON.encode(saved).write(to: URL(fileURLWithPath: artifacts).appendingPathComponent("unlisted-session.json"))
+        }
         let model = ReplayPlaybackModel(sampleMedia: nil)
         defer { model.close() }
         await model.open(library: fixture.library, session: fixture.id)
