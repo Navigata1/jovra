@@ -282,6 +282,16 @@ struct ReplayScreen: View {
             if playback.segments.count > 1 { segmentPicker.padding(.top, Space.x2) }
             filterChips.padding(.top, Space.x3)
             pointSection.padding(.top, Space.x2)
+            if review.document != nil {
+                TimedPointReview(review: review, onSelect: { id in
+                    if let point = index?.points.first(where: { $0.id == id }) { select(point) }
+                }, onCorrect: { side in
+                    if let point = index?.points.first(where: { $0.id == review.selectedID }) {
+                        decide(point, winner: side)
+                    }
+                }, onExport: { present(.clipExport(request.session, nil)) })
+                .padding(.top, Space.x2)
+            }
         }
     }
 
