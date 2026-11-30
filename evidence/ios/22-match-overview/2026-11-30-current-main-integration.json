@@ -1,0 +1,185 @@
+{
+  "ticket": 24,
+  "pullRequest": 585,
+  "scope": "First read-only saved-match overview; actual-main integration of the separate overview action with Smart Replay and native-fitting Library search. Full T22 remains open.",
+  "testedSource": "8a9229e05c3026eefcd2b06e7147de831696eab9",
+  "mainAtRebind": "bb6e35f8933aebb7c650190df9671888b0f6ff30",
+  "sourceReview": "Both independent source axes accepted the exact tested source before execution.",
+  "integration": {
+    "manualConflict": "ReplayScreen only: keep the entire adaptive main implementation and add the two existing root session-identity modifiers.",
+    "replayRootBlob": "7af7a96b93257e17a35e1ec47752adb75dec38d0",
+    "library": "Keep main search fitting, stable entry IDs and the unchanged primary Replay/delete closures; add only the separate match overview action.",
+    "unchanged": "Overview projection, presentation, formatter and existing overview tests remain byte-identical to native-tested 9490."
+  },
+  "native": {
+    "kind": "iOS Simulator",
+    "model": "iPhone 17 Pro",
+    "os": "27.2",
+    "osBuild": "24B8117",
+    "architecture": "arm64",
+    "result": "Passed",
+    "passedTests": 11,
+    "failedTests": 0,
+    "skippedTests": 0,
+    "expectedFailures": 0,
+    "appHosted": 9,
+    "ui": 2,
+    "singleInvocation": true,
+    "cases": [
+      {
+        "nodeIdentifier": "MatchOverviewTests/testHeaderAcceptsTheContractsWholeAndFractionalCreatedAtForms()",
+        "durationInSeconds": 1.6209769248962402,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "MatchOverviewTests/testHumanSetNumbersAndMetricLabelsUseKnownLiteralPresentations()",
+        "durationInSeconds": 0.20301592350006104,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "MatchOverviewTests/testReopeningSavedEventsAndCorrectionChangesTotalsWithoutInventingObservations()",
+        "durationInSeconds": 0.20119702816009521,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "MatchOverviewTests/testShippedSavedMatchExposesEngineFractionsAndTheirActualEvidence()",
+        "durationInSeconds": 0.24931907653808594,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "MatchOverviewTests/testUnknownWinnerEmptyObservationsSideBAndExplicitTerminalResults()",
+        "durationInSeconds": 0.3565640449523926,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "ReplayCorrectionTests/testArchiveOnlySessionShowsMissingVideoWhileTheTimelineAndPointCardWork()",
+        "durationInSeconds": 0.66880202293396,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "ReplayCorrectionTests/testNativePointsRotorTraversesAll124CoherentFixtureEntries()",
+        "durationInSeconds": 4.023301005363464,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "SearchInputPresentationTests/testSearchPromptFitsTheNativeWidthWithoutLosingItsScopeOrShrinkingText()",
+        "durationInSeconds": 0.13205397129058838,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "SearchInputPresentationTests/testTypingClearingAndResizingKeepTheSameFocusedNativeInput()",
+        "durationInSeconds": 1.3478939533233643,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "MatchOverviewUITests/testLibraryOverviewFractionsReplayAndExistingReviewRoute()",
+        "durationInSeconds": 79.29936099052429,
+        "result": "Passed"
+      },
+      {
+        "nodeIdentifier": "SessionLibraryUITests/testSearchFiltersAndNoResultsOffersClearSearch()",
+        "durationInSeconds": 15.543424010276794,
+        "result": "Passed"
+      }
+    ],
+    "rawSummarySHA256": "330c5d414c2d2f14a7ca0ddc91c5c514b469101c722f03fb49745a318979fa9c",
+    "rawTestsSHA256": "555238570ae4a9215637942fb4e1d9d836c2ff27fa086dcea8f3b548e74df00b",
+    "sealedResultSHA256": "23b7cf0415e188a9ab23b93499d1e498dcd4cb51a52cfdb349be44e62078640c",
+    "summaryRuntimeWarnings": [],
+    "rawLogQualification": "Simulator keyboard interaction also logged missing system haptic-pattern resources; no test assertion failed."
+  },
+  "verified": {
+    "soleExpectedDestination": true,
+    "exactSelectedCaseSet": true,
+    "strictSignaturesBeforeAndAfter": true,
+    "allThreeProductTreesUnchanged": true,
+    "syntheticSampleAssets": 11,
+    "selectedManifestSHA256": "f763886761983b88ce4c773c36ddc8ecb81c6b409095d463dcf95fd33b53faef",
+    "productTreeSHA256": {
+      "app": "2ac2b7fb16742a031ddca33762b6c8ae659d3c2b1c69f45e45976d694a38a75d",
+      "runner": "a3f5a10843f335c0f18501babf442b51764637fe72bab93c7189f3944acdf6d6",
+      "tests": "fe9b1ee827e97ba26b49edcff9d39f6b1cba03eba3f070920a707f018c93b063"
+    },
+    "ownedPhoneReturnedShutdownAndUnpaired": true,
+    "minimumFreeGiB": [
+      15.208812713623047,
+      22.487804412841797,
+      842.3231201171875
+    ],
+    "liveFloorsGiB": {
+      "internal": 9.5,
+      "buildAndActualBacking": 8
+    }
+  },
+  "priorEvidence": {
+    "initialNative": {
+      "source": "9490f34c6b449d6622f00366d0afdbb238c5f5d6",
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Five app-hosted overview methods and one normal Library/overview/Watch/Review journey."
+    },
+    "disposableComposition": {
+      "source": "9c50661a1359460193021622c69bf233b85c2f3c",
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Two app-hosted rotor/archive methods and four UI methods: overview, AX5 portrait/landscape transport, Point 42 and paused scroll.",
+      "qualification": "One QoS priority-inversion runtime warning retained. This run did not contain the later merged search change.",
+      "rawSummarySHA256": "a5b85863f20bcece47895c2967843fa07316b78c841bea80cd877f9898bb225c"
+    },
+    "hosted": {
+      "head": "426b2c64ec23abe332acc989c8657128f86153d7",
+      "checksPassed": 9,
+      "iosRun": "https://github.com/Navigata1/jovra/actions/runs/46509814845",
+      "actualToolchain": "Xcode 16.4 selected xcodebuild executable",
+      "packages": {
+        "coreXCTest": 30,
+        "coreSwiftTesting": 190,
+        "mediaSwiftTesting": 227,
+        "visionSwiftTesting": 35
+      },
+      "app": {
+        "xctestPassed": 70,
+        "swiftTestingPassed": 209,
+        "overviewMethodsIndividuallyPassed": 5,
+        "ui": "Compiled only, not executed by the hosted -only-testing:JovraTests command."
+      },
+      "rawLogSHA256": "1c777310cf7cb8c3f389c8c9eb8ed5e6623993beb907726a879b766fc88a73ef",
+      "qualification": "A historical published head, not a transfer of hosted acceptance to this actual-main rebind."
+    }
+  },
+  "retainedFailures": [
+    "Historical missing-projection RED at test-first source 10040, plus separate capacity and fixture-enum zero-test failures; runtime RED executed after authorized source-only implementation during the capacity hold.",
+    "Wrong inherited backing-volume and warm-reserve preflights stopped before Xcode.",
+    "Disposable composition artifact preparation initially guessed a sibling unit-bundle path and failed before any device query. Corrected preparation bound the real embedded path from the generated manifest; no test retry."
+  ],
+  "artifactPreservation": "The original 9490 Products were COW-copied and verified across all 407 root-inclusive type/mode/content/link entries before warm-cache reuse. The disposable 9c products and all prior raw results remain retained.",
+  "sourceSHA256": {
+    "ios/Jovra/Features/Replay/ReplayScreen.swift": "c9118a46d894f5ae53fc5b767151a43aff874d78c001b4dd4679f89b89d4ff23",
+    "ios/Jovra/Features/Sessions/Library/SessionsView.swift": "0a49363c44a8445d294487274489600b530b77001cb784d47b23f53bc6c13a51",
+    "ios/Jovra/DesignSystem/Components/JovraTextInput.swift": "013d47696ab70769b1c10632a617e1d31834760c73d854b49cfd052257eb84dd",
+    "ios/JovraTests/DesignSystem/SearchInputPresentationTests.swift": "a0c09bb82b3c4a2d0afd7a01642dbdf10d10e21829bd8d0750cf871f87a19c44",
+    "ios/Jovra/Features/Sessions/MatchOverview/MatchOverviewSnapshot.swift": "50286214814ce596aabfa7f1403cce610b9a9f9524a869f648767cbf47d9aff0",
+    "ios/Jovra/Features/Sessions/MatchOverview/MatchOverviewPresentation.swift": "7da431b2958d437d25bc2b4692de90814a34975d5461e41df82063438b3a7ba1",
+    "ios/Jovra/Features/Sessions/MatchOverview/MatchOverviewScreen.swift": "ac1d0351d5a4f0d6310f811caab660981816f7b0c11b5452579d8be1cfb5c90f",
+    "ios/Jovra/Features/Sessions/MatchOverview/MatchOverviewMetric.swift": "5653b497df4afa38d9c4176fd29d4c962814a7367bcb9f32e95b590470a303d8",
+    "ios/JovraUITests/Sessions/MatchOverviewUITests.swift": "da7bce1504600636b4538a13e262070e8e1cb13d6af820d6b81cd1482eb77508",
+    "ios/JovraTests/Sessions/MatchOverviewTests.swift": "a6a0ac5e982e24d3733453e121a07b2e00e031b2288bacd96f14328787295313",
+    "ios/JovraUITests/Sessions/SessionLibraryUITests.swift": "b4be0e1da51dadfa91f2ee64fa0d8aa949caca9c639f75c58af88975c7a8a99b"
+  },
+  "image": {
+    "file": "s09-2026-11-30-current-main-overview.png",
+    "sha256": "51d72710ca02de10aaa765311c7be24094b9961e74d12031b505d70c3181aa7a",
+    "scope": "Actual scrolled light-phone overview capture showing three complete metric cards; not a full-screen audit or golden comparison."
+  },
+  "remaining": [
+    "Fresh hosted checks on the final evidence-only publication head.",
+    "Full T22: deeper serve/return/break/rally detail, momentum/AudioGraph/table/history/H2H, format amendments and complete practice/doubles variants.",
+    "T30 review deck; this slice opens its existing typed placeholder only.",
+    "Full overview dark/AX5/iPad/accessibility audits and physical VoiceOver/hardware acceptance.",
+    "The rotor test delivers real public UIKit callbacks to 124 distinct targets; it does not prove physical VoiceOver speech or gestures.",
+    "The overview route assertion does not claim decoded Sample-video pixels.",
+    "The historical localized-search failure cause and full #584 gate are separate from this composition."
+  ]
+}
