@@ -12,6 +12,8 @@ final class ReplayPlaybackModel {
     enum State: Equatable {
         case loading
         case ready
+        /// The playhead is inside a recorded absence, not a missing original file.
+        case gap
         /// No local original. `archived` when the session says its original lives only in the archive.
         case missing(archived: Bool)
         /// The file is here but cannot be played (no video, variable frame rate, unreadable).
@@ -37,6 +39,8 @@ final class ReplayPlaybackModel {
     @ObservationIgnored private var library: LocalCaptureLibrary?
     @ObservationIgnored private var session: SessionID?
     @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var seekGeneration = UUID()
+    private var gapTimeMs = 0
     @ObservationIgnored private let sampleMedia: SampleMediaCatalog?
     @ObservationIgnored private let openController: @MainActor (URL, URL?) async throws -> PlaybackController
 
@@ -52,9 +56,10 @@ final class ReplayPlaybackModel {
     var isSample: Bool { document?.sample != nil }
     var isWorking: Bool { state == .loading }
 
-    /// Session duration for the timeline when there is no video (archive-only, missing): the recording's
-    /// duration, else the last point's end.
-    var sessionDurationMs: Int? { document?.recording.durationMs }
+    /// The whole recording clock, independent of which playable file is selected.
+    var sessionDurationMs: Int? {
+        document?.recording.durationMs ?? segments.map { $0.startMs + $0.durationMs }.max()
+    }
 
     func open(library: LocalCaptureLibrary, session: SessionID) async {
         close()
@@ -83,13 +88,20 @@ final class ReplayPlaybackModel {
     }
 
     func selectSegment(_ id: String) async {
+        seekGeneration = UUID()
+        await openSegment(id)
+    }
+
+    private func openSegment(_ id: String) async {
         guard let library, let session, let segment = segments.first(where: { $0.id == id }) else { return }
+        guard document?.recording.mediaAvailable == true else { return }
+        generation = UUID()
+        let token = generation
         controller?.close()
         controller = nil
         closeFallback()
         selectedSegmentID = id
         state = .loading
-        let token = generation
         do {
             let url = try await library.fileURL(session, relativePath: segment.file.path)
             guard generation == token else { return }
@@ -123,11 +135,12 @@ final class ReplayPlaybackModel {
     }
 
     private func openFallback(_ url: URL, offsetMs: Int) {
+        let token = generation
         let player = AVPlayer(url: url)
         player.actionAtItemEnd = .pause
         fallbackObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
-                guard time.isNumeric else { return }
+                guard time.isNumeric, self?.generation == token else { return }
                 self?.fallbackTimeMs = Int((time.seconds * 1_000).rounded())
             }
         }
@@ -166,17 +179,31 @@ final class ReplayPlaybackModel {
     }
 
     var currentSessionMs: Int {
+        if state == .gap { return gapTimeMs }
         if fallbackPlayer != nil { return sessionOffsetMs + fallbackTimeMs }
         return sessionMs(atFrame: controller?.currentFrame ?? 0)
     }
 
     func seek(toSessionMs time: Int) async {
+        let request = UUID()
+        seekGeneration = request
+        let time = max(0, min(time, max(0, (sessionDurationMs ?? Int.max) - 1)))
         if document?.recording.mediaAvailable == true, !segments.isEmpty {
-            guard let target = segments.first(where: { time >= $0.startMs && time < $0.startMs + $0.durationMs }) else { return }
-            if selectedSegmentID != target.id || (controller == nil && fallbackPlayer == nil) {
-                await selectSegment(target.id)
+            guard let target = segments.first(where: { time >= $0.startMs && time < $0.startMs + $0.durationMs }) else {
+                if document?.recording.gaps.contains(where: { time >= $0.startMs && time < $0.endMs }) == true {
+                    generation = UUID()
+                    controller?.close(); controller = nil
+                    closeFallback()
+                    selectedSegmentID = nil
+                    gapTimeMs = time
+                    state = .gap
+                }
+                return
             }
-            guard selectedSegmentID == target.id else { return }
+            if selectedSegmentID != target.id || (controller == nil && fallbackPlayer == nil) {
+                await openSegment(target.id)
+            }
+            guard seekGeneration == request, !Task.isCancelled, selectedSegmentID == target.id else { return }
         }
         if fallbackPlayer != nil { seekFallback(toSessionMs: time); return }
         guard let controller, let frame = frame(atSessionMs: time) else { return }
@@ -191,6 +218,7 @@ final class ReplayPlaybackModel {
 
     func close() {
         generation = UUID()
+        seekGeneration = UUID()
         controller?.close()
         controller = nil
         closeFallback()
