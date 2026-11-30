@@ -261,7 +261,7 @@ struct ReplayPointIndex: Sendable {
     /// the final fold; an explicitly selected untimed point retains its before-point score.
     func scoreboard(atSessionMs time: Int, selectedPointID: String? = nil) -> ScoreboardState? {
         guard let current = point(atSessionMs: time) else { return nil }
-        if let start = current.startMs, let end = current.endMs, (start...end).contains(time) {
+        if let start = current.startMs, let end = current.endMs, start <= time, time <= end {
             return scoreboard(before: current)
         }
         if let selected = selectedPointID.flatMap({ id in points.first { $0.id == id } }),
