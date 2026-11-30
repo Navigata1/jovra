@@ -145,8 +145,13 @@ final class ReplayCorrectionTests: XCTestCase {
                                                        endMs: offset * 10 + 5, for: id)
         }
         let savedBeforePresentation = try await library.load(id)
-        let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
-        defer { window.isHidden = true }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+        XCTAssertEqual(scenes.count, 1, "the test requires one actual foreground host scene")
+        let scene = try XCTUnwrap(scenes.count == 1 ? scenes.first : nil)
+        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library, scene: scene)
+        defer { window.isHidden = true; previousKeyWindow?.makeKey() }
         let view = try XCTUnwrap(window.rootViewController?.view)
         let appeared = await waitFor("replay.scoreboard", in: view)
         let initial = try XCTUnwrap(appeared)
@@ -187,13 +192,15 @@ final class ReplayCorrectionTests: XCTestCase {
                        "presentation and accessibility must not rewrite any saved event")
     }
 
-    private func mount(_ request: ReplayRequest, library: LocalCaptureLibrary) throws -> UIWindow {
+    private func mount(_ request: ReplayRequest, library: LocalCaptureLibrary, scene: UIWindowScene? = nil) throws -> UIWindow {
         let handle = try XCTUnwrap(dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW))
         defer { dlclose(handle) }
         let symbol = try XCTUnwrap(dlsym(handle, "_AXSApplicationAccessibilitySetEnabled"))
         typealias SetEnabled = @convention(c) (Bool) -> Void
         unsafeBitCast(symbol, to: SetEnabled.self)(true)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        let frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: frame)
+        window.frame = frame
         window.rootViewController = UIHostingController(rootView: ReplayScreen(request: request)
             .environment(AppRouter(selectedTab: .sessions))
             .environment(\.localCaptureLibrary, .ready(library)))
