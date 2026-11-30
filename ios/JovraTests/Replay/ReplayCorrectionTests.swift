@@ -235,6 +235,29 @@ final class ReplayCorrectionTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: original), originalBytes)
     }
 
+    func testActualEstimatedPointCandidateShowsBothBadgesWithoutChangingItsStoredDecision() async throws {
+        let (root, id) = try await ReplayEstimatedFixture.make()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let saved = try await library.load(id)
+        let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
+        defer { window.isHidden = true }
+        let view = try XCTUnwrap(window.rootViewController?.view)
+        let shownEstimated = await waitFor("replay.point.estimated", in: view)
+        let shownReview = await waitFor("replay.point.needsReview", in: view)
+        XCTAssertEqual(try XCTUnwrap(shownEstimated).accessibilityLabel, "Estimated value")
+        XCTAssertEqual(try XCTUnwrap(shownReview).accessibilityLabel, "Needs review")
+        XCTAssertEqual(find("replay.outcome.B", in: view)?.accessibilityValue, "Suggested")
+        XCTAssertFalse(find("replay.outcome.B", in: view)?.accessibilityTraits.contains(.isSelected) ?? true,
+                       "an estimated suggestion is not shown as the player's confirmed decision")
+        let after = try await library.load(id)
+        XCTAssertEqual(after.match?.log, saved.match?.log)
+        guard case .point(let point)? = after.match?.log.first else { return XCTFail("retained real suggestion") }
+        XCTAssertNil(point.reviewed)
+        XCTAssertEqual(point.detected?.provenance, .estimated)
+        XCTAssertEqual(point.reviewState, .needsReview)
+    }
+
     private func findLabel(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
         if root.accessibilityLabel == label { return root }
         guard depth < 40 else { return nil }
