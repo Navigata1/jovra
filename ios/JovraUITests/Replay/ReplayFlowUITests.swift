@@ -25,12 +25,14 @@ final class ReplayFlowUITests: XCTestCase {
         app.buttons["capture.openLibrary"].tap()
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.' AND label CONTAINS %@", title)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        XCTAssertTrue(app.buttons["replay.play"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["replay.sample"].exists)
-        XCTAssertTrue(app.staticTexts["replay.frame"].waitForExistence(timeout: 20))
-        app.buttons["replay.frame.next"].tap()
-        let nextFrame = NSPredicate { _, _ in app.staticTexts["replay.frame"].label.hasPrefix("f 1 ·") }
+        XCTAssertTrue(app.buttons["transport.playPause"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["replay.sample"].firstMatch.exists)
+        let readout = app.buttons["playback.readout"]
+        XCTAssertTrue(readout.waitForExistence(timeout: 20))
+        app.buttons["transport.nextFrame"].tap()
+        let nextFrame = NSPredicate { _, _ in (readout.value as? String)?.hasPrefix("f 1 ·") == true }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: nextFrame, object: nil)], timeout: 10), .completed)
+        openPointReview(in: app)
         for (index, winner) in ["A", "A", "A", "B"].enumerated() {
             replace(app.textFields["review.startMs"], with: String(index * 500))
             replace(app.textFields["review.endMs"], with: String((index + 1) * 500))
@@ -52,8 +54,17 @@ final class ReplayFlowUITests: XCTestCase {
         app.buttons["replay.close"].tap(); app.terminate(); app.launch()
         app.buttons["tab.sessions"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        openPointReview(in: app)
         reveal(app.buttons["review.point.2"], in: app); app.buttons["review.point.2"].tap()
         XCTAssertTrue(app.staticTexts["review.scoreBefore"].label.contains("0–15"))
+    }
+
+    @MainActor private func openPointReview(in app: XCUIApplication) {
+        let button = app.buttons["review.details"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        reveal(button, in: app)
+        button.tap()
+        XCTAssertTrue(app.textFields["review.startMs"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func replace(_ field: XCUIElement, with text: String) {
