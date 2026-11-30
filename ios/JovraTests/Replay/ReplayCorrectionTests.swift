@@ -192,6 +192,64 @@ final class ReplayCorrectionTests: XCTestCase {
                        "presentation and accessibility must not rewrite any saved event")
     }
 
+    /// #30: an empty stroke filter explains itself without limiting the whole recording clock.
+    func testForehandsWithoutTagsShowsItsExplanationAndStillScrubsTheWholeVideo() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let clock = VirtualCaptureClock()
+        let camera = FixtureCamera(url: source, duration: CMTime(value: 2, timescale: 1), clock: clock)
+        let capture = NativeCaptureCoordinator(library: library, source: camera, clock: clock)
+        try await capture.prepare(seed: ReplayFixtures.seed(), preset: .init(width: 1280, height: 720), microphone: .denied)
+        try await capture.start(); try await camera.waitUntilFinished(); try await capture.stop()
+        let id = try XCTUnwrap(capture.sessionID)
+        for (start, end, winner) in [(100, 200, Side.a), (400, 500, .b)] {
+            _ = try await library.appendReviewedPoint(winner: winner, startMs: start, endMs: end, for: id)
+        }
+        let saved = try await library.load(id)
+        XCTAssertTrue(saved.shots?.isEmpty ?? true, "the real saved fixture has no manual stroke tags")
+        let original = try await library.fileURL(id, relativePath: try XCTUnwrap(saved.recording.segments.first).file.path)
+        let originalBytes = try Data(contentsOf: original)
+        let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
+        defer { window.isHidden = true }
+        let view = try XCTUnwrap(window.rootViewController?.view)
+        let appeared = await waitFor("replay.filter.forehands", in: view)
+        let filter = try XCTUnwrap(appeared)
+        XCTAssertTrue(filter.accessibilityTraits.contains(.button))
+        XCTAssertTrue(filter.accessibilityActivate(), "activate the actual native Forehands filter")
+        let empty = await waitFor("replay.filter.empty", in: view)
+        XCTAssertNotNil(empty)
+        XCTAssertNotNil(findLabel("No tagged forehands yet", in: view))
+        XCTAssertNotNil(findLabel("Tag strokes in Point details. The whole video can still be scrubbed.", in: view))
+        for (direction, frame) in [(1, 30), (1, 59), (-1, 29), (-1, 0)] {
+            let track = try XCTUnwrap(find("replay.timeline", in: view))
+            if direction > 0 { track.accessibilityIncrement() } else { track.accessibilityDecrement() }
+            let landed = await waitForValue(of: "playback.readout", in: view, prefix: "f \(frame) ·")
+            XCTAssertNotNil(landed, "the empty-filter timeline reaches the recording middle, last frame and start")
+            XCTAssertNotNil(find("replay.filter.empty", in: view), "scrubbing does not silently clear the filter")
+        }
+        let after = try await library.load(id)
+        XCTAssertEqual(after.match?.log, saved.match?.log)
+        XCTAssertEqual(after.shots, saved.shots)
+        XCTAssertEqual(try Data(contentsOf: original), originalBytes)
+    }
+
+    private func findLabel(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
+        if root.accessibilityLabel == label { return root }
+        guard depth < 40 else { return nil }
+        var children: [Any] = root.accessibilityElements ?? []
+        if children.isEmpty {
+            let count = root.accessibilityElementCount()
+            if count != NSNotFound, count > 0 { children = (0..<count).compactMap { root.accessibilityElement(at: $0) } }
+        }
+        if let view = root as? UIView { children += view.subviews }
+        for case let child as NSObject in children {
+            if let found = findLabel(label, in: child, depth: depth + 1) { return found }
+        }
+        return nil
+    }
+
     private func mount(_ request: ReplayRequest, library: LocalCaptureLibrary, scene: UIWindowScene? = nil) throws -> UIWindow {
         let handle = try XCTUnwrap(dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW))
         defer { dlclose(handle) }
