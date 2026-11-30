@@ -9,19 +9,6 @@ struct JovraScreen<Accessory: View, Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        // Give scrolling content a real clipped viewport below the status bar. An opaque
-        // backdrop over an edge-to-edge ScrollView still leaves partially painted labels there.
-        GeometryReader { proxy in
-            page
-                .clipped()
-                .padding(.top, proxy.safeAreaInsets.top)
-                .ignoresSafeArea(.container, edges: .top)
-        }
-        .background(Color.jovra(.background).ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private var page: some View {
         ScrollView {
             ReadableColumn {
                 VStack(alignment: .leading, spacing: Space.x3) {
@@ -49,6 +36,15 @@ struct JovraScreen<Accessory: View, Content: View>: View {
             }
         }
         .scrollIndicators(.hidden)
+        // An opaque page-coloured backdrop under the status bar, so scrolled content never sits
+        // behind the clock and battery (there is no navigation bar to provide one).
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0).background(Color.jovra(.background))
+        }
+        // Content stops at the tab bar instead of sliding beneath it, so nothing is ever half-covered.
+        .clipped()
+        .background(Color.jovra(.background).ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
