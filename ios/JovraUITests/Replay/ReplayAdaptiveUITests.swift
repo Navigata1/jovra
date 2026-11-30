@@ -105,8 +105,24 @@ final class ReplayAdaptiveUITests: XCTestCase {
         func fullyVisible() -> Bool {
             element.isHittable && scroll.frame.intersection(app.frame).insetBy(dx: -1, dy: -1).contains(element.frame)
         }
-        for _ in 0..<8 { if fullyVisible() { return }; scroll.swipeUp() }
-        for _ in 0..<8 { if fullyVisible() { return }; scroll.swipeDown() }
-        XCTAssertTrue(fullyVisible(), "The whole control must be reachable inside its scroll viewport")
+        // A full swipe can skip a short control at AX5. Move toward its measured
+        // center, keeping every gesture inside the foreground scroll viewport.
+        for _ in 0..<24 {
+            if fullyVisible() { return }
+            let viewport = scroll.frame.intersection(app.frame)
+            let frame = element.frame
+            guard viewport.height > 44, frame.width > 0, frame.height > 0,
+                  frame.width <= viewport.width + 2, frame.height <= viewport.height + 2 else {
+                XCTFail("The whole control must fit its viewport: \(element.identifier) \(frame) inside \(viewport)")
+                return
+            }
+            let offset = frame.midY - viewport.midY
+            let distance = min(abs(offset) + 20, viewport.height * 0.45)
+            let start = scroll.coordinate(withNormalizedOffset: .zero).withOffset(
+                CGVector(dx: viewport.midX - scroll.frame.minX, dy: viewport.midY - scroll.frame.minY))
+            let end = start.withOffset(CGVector(dx: 0, dy: offset >= 0 ? -distance : distance))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(fullyVisible(), "The whole control must be reachable inside its scroll viewport: \(element.identifier)")
     }
 }
