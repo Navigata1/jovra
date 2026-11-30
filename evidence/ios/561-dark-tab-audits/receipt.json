@@ -1,0 +1,43 @@
+{
+  "source": "e53c63c2b97e79f58c757c65df5f30ba20f0ca2f",
+  "base": "35e425adc30155e33f68b8d0dd248b0f3f9ea464",
+  "result": "Passed",
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "expectedFailures": 0,
+  "xcode": "27.2 (27B52)",
+  "device": "iPhone Duo Simulator",
+  "runtime": "iOS 27.2 (24B91016s)",
+  "parallelTesting": false,
+  "timeoutFallbackCount": 0,
+  "minimumInternalFreeBytes": 19832037376,
+  "stopInternalFreeBytes": 10200547328,
+  "sourceSha256": {
+    "ios/JovraUITests/JovraSmokeUITests.swift": "8b370bc5c3e0fd638179b724e8b2a780c76294054d18d1530dce61384699b377",
+    "ios/JovraUITests/Support/AccessibilityAuditing.swift": "0644ea73efee5694093ea57515df94152dd73005bc5d13b913c30a9ab9a9189c",
+    "docs/DEVELOPING.md": "1654616abf6d6303d32bd98ec84b9d3e8c769757bad9219572c96f84058f407a"
+  },
+  "screenshotsSha256": {
+    "dark-1-home.png": "8a3d9a0c83c1f2c395a195e715983cd3297d027936c600e88a6af7a405a11ac5",
+    "dark-4-insights.png": "e881b4e41a0d1452da96a7a124177e923aabb1cf230666a2a6a05d1c6dbc1443",
+    "dark-5-profile.png": "7a1f7880801c2a1b8f8081642a1c312aa49ff4ae0dbc75bc0bf0b727a9b8ddc1",
+    "dark-3-record.png": "c89b5e36b6f350933e7cc6c1da4498ec7a7d2f8e4c187d3275b1294340996f3a",
+    "dark-2-sessions.png": "82d7b18790e4a49d491a2248c7f88bb15dfb8f7ab7886d206091828778dee4be"
+  },
+  "privateRawSha256": {
+    "03.log": "c1e846012e13f47d433ab3f7b7ceddec379fea67d81b21a65169cccdb487e703",
+    "summary.json": "6884b01f76651332f13a67db895229b9dffbb42ed60129631330ec1f30e30c27",
+    "tests.json": "33e89cce1a05319c96c23bda3c893c9b28abbf6ec9356fdbe56d8f14e434a61d",
+    "disk.log": "23f2c727b572e588124c71329bfaa62115d9217057fbe3a2443749101ebcb87e",
+    "commands.json": "76deeaf7d5e83544537c3fda4922ae28cad543ab9318ffdc818a8e9e4a9de54c",
+    "result.json": "3dc45c8ca076e9d1e18c065cd16424d581df1c3b05a93002d20473355a5d6387"
+  },
+  "testSelectors": [
+    "JovraUITests/JovraSmokeUITests/testHomeInDarkAppearance",
+    "JovraUITests/JovraSmokeUITests/testSessionsInDarkAppearance",
+    "JovraUITests/JovraSmokeUITests/testRecordInDarkAppearance",
+    "JovraUITests/JovraSmokeUITests/testInsightsInDarkAppearance",
+    "JovraUITests/JovraSmokeUITests/testProfileInDarkAppearance"
+  ]
+}
