@@ -34,12 +34,6 @@ final class SmartReplayUITests: XCTestCase {
         rotateToLandscape(app)
         XCTAssertEqual(timeline(app).value as? String, Self.point42Label, "landscape keeps the point")
         attachLandscapeScreenshot(name: "s10-light-landscape-replay")
-        var found: [String] = [] // DEBUGAUDIT
-        for _ in 0..<3 { // DEBUGAUDIT
-            try app.performAccessibilityAudit { issue in found.append("\(issue.compactDescription) | \(issue.detailedDescription) | \(issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label) frame=\($0.frame)" } ?? "nil")"); return true } // DEBUGAUDIT
-            app.scrollViews["replay.scroll"].swipeUp(velocity: .slow); sleep(3) // DEBUGAUDIT
-        } // DEBUGAUDIT
-        let debug = XCTAttachment(string: found.joined(separator: "\n")); debug.name = "debugaudit"; debug.lifetime = .keepAlways; add(debug) // DEBUGAUDIT
         try auditScreen(app, scrollIdentifier: "replay.scroll", allowUnattributedCropContrast: true)
     }
 
@@ -104,6 +98,31 @@ final class SmartReplayUITests: XCTestCase {
         rotateToLandscape(app)
         attachLandscapeScreenshot(name: "s10-ax5-landscape-replay")
         try auditScreen(app, scrollIdentifier: "replay.scroll", allowUnattributedCropContrast: true)
+    }
+
+    /// A paused video in a scroll view previously terminated Replay during frame analysis.
+    @MainActor
+    func testPausedFrameSurvivesScrollingAwayAndBack() throws {
+        let app = openDemoReplay(appearance: .light)
+        let scroll = app.scrollViews["replay.scroll"]
+        let next = app.buttons["transport.nextFrame"]
+        let previous = app.buttons["transport.previousFrame"]
+        let readout = element("playback.readout", in: app)
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        let initial = try XCTUnwrap(readout.value as? String)
+        next.tap()
+        let changed = NSPredicate { _, _ in (readout.value as? String).map { $0 != initial } ?? false }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: nil)], timeout: 10), .completed)
+        let paused = try XCTUnwrap(readout.value as? String)
+        let y = readout.frame.minY
+        scroll.swipeUp()
+        XCTAssertLessThan(readout.frame.minY, y, "The paused video surface actually scrolled")
+        scroll.swipeDown()
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertEqual(readout.value as? String, paused)
+        previous.tap()
+        let returned = NSPredicate { _, _ in readout.value as? String == initial }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: returned, object: nil)], timeout: 10), .completed)
     }
 
     // MARK: Helpers
