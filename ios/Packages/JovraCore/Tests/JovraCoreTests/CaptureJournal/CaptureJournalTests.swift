@@ -89,4 +89,14 @@ private final class JournalWriteFault: @unchecked Sendable {
     #expect(saved.gaps == [gap])
     #expect(saved.segments.map(\.id) == ["first", "second"])
     #expect(saved.revision == before.revision + 2)
+    try journal.finalizeSegment(id: next.id)
+    try journal.appendGap(.init(startMs: 6000, endMs: 7000, reason: .interruption))
+    var third = next
+    third.id = "third"; third.index = 2; third.file.path = "originals/third.mp4"; third.startMs = 9000
+    let prior = journal.snapshot()
+    #expect(throws: CaptureJournalError.invalidGap) {
+        try journal.beginSegment(third, after: .init(startMs: 6500, endMs: 9000, reason: .interruption))
+    }
+    #expect(try CaptureJournal.open(url: url).snapshot() == prior)
+
 }

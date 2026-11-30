@@ -72,6 +72,7 @@ public final class CaptureJournal: @unchecked Sendable {
             if let gap {
                 guard let previous = state.segments.last,
                       Decimal(gap.startMs) >= Decimal(previous.startMs) + Decimal(previous.durationMs),
+                      state.gaps.last.map({ gap.startMs >= $0.endMs }) ?? true,
                       gap.endMs == segment.startMs, gap.endMs >= gap.startMs else {
                     throw CaptureJournalError.invalidGap
                 }
