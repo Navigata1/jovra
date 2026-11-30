@@ -85,37 +85,53 @@ final class JovraSmokeUITests: XCTestCase {
     /// Viewer; only a long translation wraps, which PseudoLocaleUITests covers). The Sessions filter
     /// pills must stack instead of breaking words, and every tab must pass the audit.
     @MainActor
-    func testEveryTabAtLargestAccessibilityTextSize() throws {
+    func testHomeAtLargestAccessibilityTextSize() throws { try visitLargestTextTab(.home) }
+
+    @MainActor
+    func testSessionsAtLargestAccessibilityTextSize() throws { try visitLargestTextTab(.sessions) }
+
+    @MainActor
+    func testRecordAtLargestAccessibilityTextSize() throws { try visitLargestTextTab(.record) }
+
+    @MainActor
+    func testInsightsAtLargestAccessibilityTextSize() throws { try visitLargestTextTab(.insights) }
+
+    @MainActor
+    func testProfileAtLargestAccessibilityTextSize() throws { try visitLargestTextTab(.profile) }
+
+    @MainActor
+    private func visitLargestTextTab(_ target: ShellTab) throws {
+        let index = try XCTUnwrap(tabs.firstIndex { $0.identifier == target.identifier })
+        let tab = tabs[index]
         let app = launch(appearance: .light, contentSize: .accessibility5)
+        defer { app.terminate() }
         let tabBar = app.otherElements["tabBar"]
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        for (index, tab) in tabs.enumerated() {
-            let button = app.buttons[tab.identifier]
-            button.tap()
-            XCTAssertTrue(heading(tab.heading, in: app).waitForExistence(timeout: 5), "\(tab.slug) shows “\(tab.heading)”")
-            XCTAssertTrue(button.isSelected, "\(tab.identifier) reports selected")
+        let button = app.buttons[tab.identifier]
+        button.tap()
+        XCTAssertTrue(heading(tab.heading, in: app).waitForExistence(timeout: 5), "\(tab.slug) shows “\(tab.heading)”")
+        XCTAssertTrue(button.isSelected, "\(tab.identifier) reports selected")
 
-            XCTAssertLessThanOrEqual(tabBar.frame.height, app.frame.height * 0.15, "tab bar (overhang strip and home-indicator inset included) stays compact at AX5 (\(tabBar.frame))")
-            let frames = tabs.map { app.buttons[$0.identifier].frame }
-            print("ax5: tab item heights \(frames.map(\.height)) pt; one-line limit \(TabItem.maximumOneLineHeight) pt")
-            for (other, frame) in zip(tabs, frames) {
-                XCTAssertEqual(frame.minY, frames[0].minY, accuracy: 0.5, "\(other.identifier) sits on the same row")
-                XCTAssertLessThan(frame.height, TabItem.maximumOneLineHeight,
-                                  "\(other.identifier) title stays on one line at AX5 (\(frame.height) pt; a second line adds \(TabItem.titleLineHeight) pt)")
-                XCTAssertGreaterThanOrEqual(frame.height, 44, "\(other.identifier) is at least 44 pt tall")
-            }
-
-            if tab.slug == "sessions" {
-                let pills = ["All", "Matches", "Practice"].map { app.buttons[$0] }
-                pills.forEach { XCTAssertTrue($0.exists, "filter pill \($0) exists") }
-                XCTAssertLessThan(pills[0].frame.maxY, pills[1].frame.minY + 1, "filter pills stack vertically at AX5")
-                XCTAssertLessThan(pills[1].frame.maxY, pills[2].frame.minY + 1, "filter pills stack vertically at AX5")
-                XCTAssertGreaterThan(pills[1].frame.width, app.frame.width * 0.6, "a stacked pill spans the panel")
-            }
-
-            attachScreenshot(app, name: "ax5-\(index + 1)-\(tab.slug)")
-            try auditScreen(app)
+        XCTAssertLessThanOrEqual(tabBar.frame.height, app.frame.height * 0.15, "tab bar (overhang strip and home-indicator inset included) stays compact at AX5 (\(tabBar.frame))")
+        let frames = tabs.map { app.buttons[$0.identifier].frame }
+        print("ax5: tab item heights \(frames.map(\.height)) pt; one-line limit \(TabItem.maximumOneLineHeight) pt")
+        for (other, frame) in zip(tabs, frames) {
+            XCTAssertEqual(frame.minY, frames[0].minY, accuracy: 0.5, "\(other.identifier) sits on the same row")
+            XCTAssertLessThan(frame.height, TabItem.maximumOneLineHeight,
+                              "\(other.identifier) title stays on one line at AX5 (\(frame.height) pt; a second line adds \(TabItem.titleLineHeight) pt)")
+            XCTAssertGreaterThanOrEqual(frame.height, 44, "\(other.identifier) is at least 44 pt tall")
         }
+
+        if tab.slug == "sessions" {
+            let pills = ["All", "Matches", "Practice"].map { app.buttons[$0] }
+            pills.forEach { XCTAssertTrue($0.exists, "filter pill \($0) exists") }
+            XCTAssertLessThan(pills[0].frame.maxY, pills[1].frame.minY + 1, "filter pills stack vertically at AX5")
+            XCTAssertLessThan(pills[1].frame.maxY, pills[2].frame.minY + 1, "filter pills stack vertically at AX5")
+            XCTAssertGreaterThan(pills[1].frame.width, app.frame.width * 0.6, "a stacked pill spans the panel")
+        }
+
+        attachScreenshot(app, name: "ax5-\(index + 1)-\(tab.slug)")
+        try auditScreen(app, retryTimedOutAudit: false)
     }
 
     // MARK: Helpers (the audit, screenshots and launch helpers live in Support/)
