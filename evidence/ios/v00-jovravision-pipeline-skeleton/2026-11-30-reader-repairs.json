@@ -19,7 +19,7 @@
   "retainedFailures": [
     {
       "log": "15-identity-public-red.log",
-      "finding": "Equal-size different decoded footage reused finished output and partial checkpoint; six failed expectations."
+      "finding": "Equal-size different decoded footage reused finished output and partial checkpoint: five identity issues; one separate pre-cancelled-open expectation also failed (six total)."
     },
     {
       "log": "18-dependency-public-red.log",
