@@ -327,6 +327,7 @@ extension XCTestCase {
             }
             // Both policy layers preserve #580's geometry-first short-circuit. This lookup
             // crosses the process boundary only for a real crop, never for a visible finding.
+            @MainActor
             func belongsToScroll() -> Bool {
                 let matches = scrollView.descendants(matching: element.elementType).matching(
                     NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
