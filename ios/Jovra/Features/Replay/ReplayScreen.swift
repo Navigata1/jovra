@@ -47,6 +47,8 @@ struct ReplayScreen: View {
             }.clipped().scrollDismissesKeyboard(.interactively).accessibilityIdentifier("replay.scroll")
                 .ignoresSafeArea(.container, edges: .bottom)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("replay.session.\(request.session.rawValue)")
         .background(Color.jovra(.background).ignoresSafeArea()).preferredColorScheme(.dark)
         .overlay {
             // A centered iPad sheet obscures its presenter's accessibility tree. Cover the

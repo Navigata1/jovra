@@ -15,7 +15,8 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 15))
         // The original default card action is still Replay, not the new overview action.
         openSavedSession(named: "Jon vs Alex", in: app)
-        XCTAssertTrue(app.staticTexts["replay.frame"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10),
+                      "Replay must be bound to this exact saved session, regardless of original availability")
         app.buttons["replay.close"].tap()
         XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
@@ -55,8 +56,8 @@ final class MatchOverviewUITests: XCTestCase {
         try reveal(watch, in: app)
         watch.tap()
         XCTAssertTrue(app.buttons["replay.close"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["replay.frame"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Jon vs Alex"].exists)
+        XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10),
+                      "Replay must be bound to this exact saved session, regardless of original availability")
         app.buttons["replay.close"].tap()
         XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
@@ -83,10 +84,21 @@ final class MatchOverviewUITests: XCTestCase {
     private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroller: XCUIElement? = nil) throws {
         let scroll = scroller ?? app.scrollViews.firstMatch
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.intersects(app.frame) && !$0.frame.isEmpty }
+        guard bars.count == 1 else { XCTFail("Expected one actual foreground status bar"); throw SetupError.unsafeViewport }
+        let statusBar = bars[0]
         for _ in 0..<16 {
             var viewport = scroll.frame.intersection(app.frame)
             let tabs = app.otherElements["tabBar"]
             if scroller == nil, tabs.exists { viewport.size.height = min(viewport.maxY, tabs.frame.minY) - viewport.minY }
+            let status = statusBar.frame
+            guard statusBar.exists, status.maxY.isFinite, status.height > 0,
+                  status.minY <= app.frame.minY + 1, status.maxY < app.frame.maxY else {
+                XCTFail("The actual status bar has no usable frame"); throw SetupError.unsafeViewport
+            }
+            let top = max(viewport.minY, status.maxY)
+            viewport = CGRect(x: viewport.minX, y: top, width: viewport.width, height: max(0, viewport.maxY - top))
             let clear = viewport.insetBy(dx: 8, dy: 8)
             guard clear.height.isFinite, clear.width.isFinite, clear.height >= 44, clear.width >= 44 else {
                 XCTFail("No owned visible scroll viewport"); throw SetupError.unsafeViewport
