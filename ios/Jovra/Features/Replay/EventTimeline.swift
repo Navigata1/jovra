@@ -174,10 +174,10 @@ struct EventTimeline: View {
             let width = proxy.size.width
             ZStack(alignment: .topLeading) {
                 ForEach(tickTimes, id: \.self) { ms in
+                    let centre = x(ms, width: width)
                     Text(verbatim: JovraFormat.clock(seconds: Double(ms) / 1_000))
                         .fixedSize()
                         .alignmentGuide(.leading) { dimension in
-                            let centre = x(ms, width: width)
                             let left = min(max(0, centre - dimension.width / 2), width - dimension.width)
                             return -left
                         }

@@ -123,7 +123,7 @@ struct ReplayScreen: View {
         .padding(.leading, Space.screenMargin)
     }
 
-    private static let landscapePanelWidth: CGFloat = 300
+    nonisolated private static let landscapePanelWidth: CGFloat = 300
 
     private var topBar: some View {
         HStack(spacing: Space.x1) {
