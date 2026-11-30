@@ -7,6 +7,8 @@ struct ReplayScreen: View {
     var request: ReplayRequest
     @Environment(AppRouter.self) private var router
     @Environment(\.localCaptureLibrary) private var library
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var playback = ReplayPlaybackModel()
     @State private var review = ReviewedPointModel()
     @State private var startText = JovraFormat.count(0)
@@ -81,9 +83,16 @@ struct ReplayScreen: View {
                 Text("f \(JovraFormat.count(frame.index)) · \(JovraFormat.clock(seconds: frame.time.seconds))", tableName: "Replay")
                     .monospacedDigit().accessibilityIdentifier("replay.frame")
             }
-            ViewThatFits(in: .horizontal) {
-                HStack { transport }
-                VStack { transport }
+            Group {
+                if horizontalSizeClass == .regular {
+                    let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+                    layout { transport }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack { transport }
+                        VStack { transport }
+                    }
+                }
             }
             .disabled(playback.isWorking)
         } else if playback.isWorking {
