@@ -1,3 +1,5 @@
+import AVFoundation
+import JovraMedia
 import Darwin
 import JovraCore
 import SwiftUI
@@ -119,6 +121,65 @@ final class ReplayCorrectionTests: XCTestCase {
         let back = await waitForValue(of: "replay.timeline", in: view, prefix: "Point 1,")
         XCTAssertNotNil(back, "swipe down moves back one point")
         XCTAssertNil(find("transport", in: view), "no transport without a video")
+    }
+
+    /// Actual ReplayScreen/VideoSurface/ScoreboardOverlay wiring, not just a ScoreboardState label oracle.
+    /// Point times are deliberately compressed synthetic metadata; this does not measure tennis or normal navigation.
+    func testCompletedTailRendersTheFinalResultThroughTheLiveReplayScreenAndAccessibility() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let clock = VirtualCaptureClock()
+        let camera = FixtureCamera(url: source, duration: CMTime(value: 2, timescale: 1), clock: clock)
+        let capture = NativeCaptureCoordinator(library: library, source: camera, clock: clock)
+        try await capture.prepare(seed: ReplayFixtures.seed(), preset: .init(width: 1280, height: 720), microphone: .denied)
+        try await capture.start(); try await camera.waitUntilFinished(); try await capture.stop()
+        let id = try XCTUnwrap(capture.sessionID)
+        let recording = try XCTUnwrap(capture.savedRecording)
+        let original = try await library.fileURL(id, relativePath: try XCTUnwrap(recording.segments.first).file.path)
+        let originalBytes = try Data(contentsOf: original)
+        // Twenty-four A winners complete the same best-of-one set as the independent public fold tests.
+        for offset in 0..<24 {
+            _ = try await library.appendReviewedPoint(winner: .a, startMs: offset * 10,
+                                                       endMs: offset * 10 + 5, for: id)
+        }
+        let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
+        defer { window.isHidden = true }
+        let view = try XCTUnwrap(window.rootViewController?.view)
+        let appeared = await waitFor("replay.scoreboard", in: view)
+        let initial = try XCTUnwrap(appeared)
+        XCTAssertEqual(initial.accessibilityLabel, "Jon 0 games, 0. Alex 0 games, 0. Jon serving")
+        // The actual adjustable jog drives the mounted screen's player and private playhead lookup.
+        for frame in 1...10 {
+            let jog = try XCTUnwrap(find("playback.jog", in: view))
+            XCTAssertTrue(jog.accessibilityTraits.contains(.adjustable))
+            jog.accessibilityIncrement()
+            let landed = await waitForValue(of: "playback.readout", in: view, prefix: "f \(frame) ·")
+            XCTAssertNotNil(landed, "the native frame readout acknowledges every real one-frame adjustment")
+        }
+        var finalLabel: String?
+        for _ in 0..<300 {
+            finalLabel = find("replay.scoreboard", in: view)?.accessibilityLabel
+            if finalLabel == "Final result. Jon, Alex. Jon won. 6-0" { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(finalLabel, "Final result. Jon, Alex. Jon won. 6-0")
+        XCTAssertFalse(finalLabel?.contains("serving") ?? true)
+        let board = try XCTUnwrap(find("replay.scoreboard", in: view))
+        XCTAssertFalse(board.accessibilityFrame.isEmpty)
+        XCTAssertTrue(window.convert(window.bounds, to: nil).contains(board.accessibilityFrame),
+                      "the terminal overlay's native AX frame must be inside the owned presentation")
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "replay-terminal-score-hosted-native"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        XCTAssertEqual(try Data(contentsOf: original), originalBytes)
+        let persisted = try await library.load(id)
+        XCTAssertEqual(persisted.match?.log.count, 24, "presentation and accessibility must not rewrite the saved log")
     }
 
     private func mount(_ request: ReplayRequest, library: LocalCaptureLibrary) throws -> UIWindow {
