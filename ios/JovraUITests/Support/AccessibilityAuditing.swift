@@ -63,9 +63,14 @@ enum AccessibilityAudit {
         scrollFrame.intersection(appFrame)
     }
 
-    static func isTopOccluded(type: XCUIAccessibilityAuditType, frame: CGRect,
-                              top: CGFloat, bottom: CGFloat, isScrollDescendant: Bool) -> Bool {
-        (type == .contrast || type == .elementDetection) && frame.minY < top
+    static func shouldDeferRenderingIssue(type: XCUIAccessibilityAuditType, frame: CGRect,
+                                         scrollFrame: CGRect, appFrame: CGRect, top: CGFloat, bottom: CGFloat,
+                                         isScrollDescendant: Bool, allowsBarDeferral: Bool) -> Bool {
+        guard type == .contrast || type == .elementDetection else { return false }
+        let viewport = scrollViewport(scrollFrame, in: appFrame, top: top)
+        if isOccludedScrollIssue(type: type, frame: frame, viewport: viewport,
+                                 isScrollDescendant: isScrollDescendant) { return true }
+        return allowsBarDeferral && (frame.maxY > bottom - edgeBand || frame.minY < top)
     }
 
     /// A renderer cannot assess a scrolling node whose pixels are cropped by its own viewport.
@@ -303,30 +308,27 @@ extension XCTestCase {
                 setAside.append(element.label)
                 return true
             }
+            let scrollFrame = scrollView.exists ? scrollView.frame : .null
             var belongsToScroll = false
             if isRendered, scrollView.exists {
-                let viewport = AccessibilityAudit.scrollViewport(scrollView.frame, in: app.frame, top: visibleTop)
                 let matches = scrollView.descendants(matching: element.elementType).matching(
                     NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
                 ).allElementsBoundByIndex
                 belongsToScroll = matches.contains { $0.frame == frame }
-                if AccessibilityAudit.isOccludedScrollIssue(type: issue.auditType, frame: frame,
-                                                           viewport: viewport, isScrollDescendant: belongsToScroll) {
-                    print("audit: \(AccessibilityAudit.name(of: issue.auditType)) on scrolling “\(element.label)” at \(frame) cropped by actual viewport \(viewport); assessed when visible")
-                    return true
-                }
             }
             let isTabBarItem = element.identifier.hasPrefix("tab.")
             let isInBottomBar = bottomBar.exists && bottomBar.frame.contains(frame)
-            let isClipped = !isTabBarItem && !isInBottomBar
-                && (frame.maxY > visibleBottom - AccessibilityAudit.edgeBand || AccessibilityAudit.isTopOccluded(
-                    type: issue.auditType, frame: frame, top: visibleTop, bottom: visibleBottom, isScrollDescendant: belongsToScroll))
-            guard isRendered, isClipped else {
+            let deferred = AccessibilityAudit.shouldDeferRenderingIssue(
+                type: issue.auditType, frame: frame, scrollFrame: scrollFrame, appFrame: app.frame,
+                top: visibleTop, bottom: visibleBottom, isScrollDescendant: belongsToScroll,
+                allowsBarDeferral: !isTabBarItem && !isInBottomBar)
+            if deferred {
+                let viewport = AccessibilityAudit.scrollViewport(scrollFrame, in: app.frame, top: visibleTop)
+                print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), viewport \(viewport), visible \(visibleTop)–\(visibleBottom): ignored (confirmed crop or existing bottom edge band)")
+            } else {
                 print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), visible \(visibleTop)–\(visibleBottom): FAILS (\(issue.compactDescription))")
-                return false
             }
-            print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), visible \(visibleTop)–\(visibleBottom): ignored (clipped or in the edge band)")
-            return true
+            return deferred
         }
         do {
             try app.performAccessibilityAudit(for: types, handler)

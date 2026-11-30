@@ -56,19 +56,19 @@ final class ScrollViewportAuditTests: XCTestCase {
     func testTopCropRequiresRealScrollMembershipAndKeepsVisibleSampleFailures() {
         let sample = CGRect(x: 45.667, y: 55.293, width: 73.333, height: 14.333)
         for type in [XCUIAccessibilityAuditType.contrast, .elementDetection] {
-            XCTAssertTrue(AccessibilityAudit.isTopOccluded(type: type, frame: sample, top: 64, bottom: 874, isScrollDescendant: true))
-            XCTAssertFalse(AccessibilityAudit.isTopOccluded(type: type, frame: sample, top: 64, bottom: 874, isScrollDescendant: false))
-            XCTAssertFalse(AccessibilityAudit.isTopOccluded(type: type, frame: CGRect(x: 16, y: 30, width: 44, height: 44),
-                                                          top: 64, bottom: 874, isScrollDescendant: false))
+            XCTAssertTrue(deferTop(type: type, frame: sample, top: 64, isScrollDescendant: true))
+            XCTAssertFalse(deferTop(type: type, frame: sample, top: 64, isScrollDescendant: false))
+            XCTAssertFalse(deferTop(type: type, frame: CGRect(x: 16, y: 30, width: 44, height: 44),
+                                                          top: 64, isScrollDescendant: false))
             var visible = sample
             visible.origin.y = 96
-            XCTAssertFalse(AccessibilityAudit.isTopOccluded(type: type, frame: visible, top: 64, bottom: 874, isScrollDescendant: true))
-            XCTAssertFalse(AccessibilityAudit.isTopOccluded(type: type, frame: .zero, top: 64, bottom: 874, isScrollDescendant: true))
-            XCTAssertFalse(AccessibilityAudit.isTopOccluded(type: type, frame: sample, top: 900, bottom: 874, isScrollDescendant: true))
+            XCTAssertFalse(deferTop(type: type, frame: visible, top: 64, isScrollDescendant: true))
+            XCTAssertFalse(deferTop(type: type, frame: .zero, top: 64, isScrollDescendant: true))
+            XCTAssertFalse(deferTop(type: type, frame: sample, top: 900, isScrollDescendant: true))
         }
         for type in [XCUIAccessibilityAuditType.textClipped, .dynamicType, .hitRegion,
                      .sufficientElementDescription, .trait, .all] {
-            XCTAssertFalse(AccessibilityAudit.isTopOccluded(type: type, frame: sample, top: 64, bottom: 874, isScrollDescendant: true))
+            XCTAssertFalse(deferTop(type: type, frame: sample, top: 64, isScrollDescendant: true))
         }
     }
 
@@ -77,6 +77,14 @@ final class ScrollViewportAuditTests: XCTestCase {
         XCTAssertTrue(AccessibilityAudit.scrollViewport(.null, in: app, top: 64).isNull)
         XCTAssertTrue(AccessibilityAudit.scrollViewport(app, in: app, top: .infinity).isNull)
         XCTAssertTrue(AccessibilityAudit.scrollViewport(app, in: app, top: 900).isNull)
+    }
+
+
+    private func deferTop(type: XCUIAccessibilityAuditType, frame: CGRect, top: CGFloat,
+                          isScrollDescendant: Bool) -> Bool {
+        let app = CGRect(x: 0, y: 0, width: 402, height: 874)
+        return AccessibilityAudit.shouldDeferRenderingIssue(type: type, frame: frame, scrollFrame: app,
+            appFrame: app, top: top, bottom: 874, isScrollDescendant: isScrollDescendant, allowsBarDeferral: true)
     }
 
 }
