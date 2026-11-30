@@ -1,6 +1,8 @@
 # JOVRA — next Codex session
 
-**Latest implementation handoff:** [November 9 continuation](CODEX-CONTINUATION-2026-11-09.md), following [Claude → Codex, November 8 evening](CLAUDE-HANDOFF-2026-11-08.md) and the [November 8 continuation](CODEX-CONTINUATION-2026-11-08.md). The assessment below is historical.
+**Resume from the November 30 implementation checkpoint.** It tracks the native test results, pending hardware checks and pull requests for the active iPhone work. Check the current main revision and PR heads there before using the historical commands below. [Current implementation handoff](https://github.com/Navigata1/jovra/issues/3#issuecomment-7285074395)
+
+Earlier checkpoints preserve the November evidence. [November 9 continuation](CODEX-CONTINUATION-2026-11-09.md) · [November 8 Claude handoff](CLAUDE-HANDOFF-2026-11-08.md) · [November 8 continuation](CODEX-CONTINUATION-2026-11-08.md)
 
 Assessment: **2026-11-02**, America/Chicago. This is a source/verification handoff, not a production release.
 
