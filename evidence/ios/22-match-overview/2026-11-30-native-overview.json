@@ -32,10 +32,10 @@
   },
   "uiCoverage": [
     "Original Library primary card still opens Replay for the exact Sample session ID.",
-    "Separate overview entry and human Set1/2 result labels;6 real metric/provenance values.",
-    "Actual72of124 definition sheet and Done dismissal.",
+    "Separate overview entry and human Set 1/2 result labels; 6 real metric/provenance values.",
+    "Actual 72 of 124 definition sheet and Done dismissal.",
     "Watch opens Replay bound to exact requested session UUID, independent of original availability.",
-    "Review8 opens the existing T30 placeholder with exact session/Needsreview payload; no deck functionality claimed.",
+    "Review 8 opens the existing T30 placeholder with exact session/Needs review payload; no deck functionality claimed.",
     "Back returns to Library."
   ],
   "host": {
@@ -43,25 +43,25 @@
     "methods": 5,
     "failures": 0,
     "seconds": 3.796,
-    "scope": "Actual copied app projection/presentation/formatter + unchangedCore; realSampleLibrary and publicSessionStore save/reopen/Supersede100%→50%, unknowns/date forms/sideB/walkover. Projection/presentation/host-test bytes unchanged at9490."
+    "scope": "Actual copied app projection/presentation/formatter + unchanged Core; real SampleLibrary and public SessionStore save/reopen/Supersede 100%→50%, unknowns/date forms/side B/walkover. Projection/presentation/host-test bytes unchanged at 9490."
   },
   "retainedOutcomes": [
-    "Historical10040 test-first pin: actual1method/1missingDerivedStatfailure after realfold/124-point controls passed.",
-    "First2hostattempts: capacity guard stops before tests.",
-    "Host04: unsupported archive enum fixture compilefailure,0tests; corrected tolocalOnly.",
-    "First generic preflight: wrong inherited backing assumption refused beforeXcode; actual approved image isBackupPlus-backed.",
-    "d4 generic build-for-testing succeeded;405-entry Products preserved byte/type/mode/link-identically.",
-    "First9490warm reserve preflight stopped beforeXcode; later9490warm build succeeded."
+    "Historical 10040 test-first pin: actual 1 method/1 missing DerivedStat failure after real fold/124-point controls passed.",
+    "First 2 host attempts: capacity guard stops before tests.",
+    "Host 04: unsupported archive enum fixture compile failure, 0 tests; corrected to localOnly.",
+    "First generic preflight: wrong inherited backing assumption refused before Xcode; actual approved image is Backup Plus-backed.",
+    "d4 generic build-for-testing succeeded; 405-entry Products preserved byte/type/mode/link-identically.",
+    "First 9490 warm reserve preflight stopped before Xcode; later 9490 warm build succeeded."
   ],
-  "chronology": "Test-first source preceded implementation, but initial capacity stops required authorized source-only continuation before the historical runtimeRED could execute. No strict runtime-before-implementation claim.",
+  "chronology": "Test-first source preceded implementation, but initial capacity stops required authorized source-only continuation before the historical runtime RED could execute. No strict runtime-before-implementation claim.",
   "checks": {
-    "genericBuildForTesting": "Passed atd4",
-    "warmBuildForTesting": "Passed at9490",
+    "genericBuildForTesting": "Passed at d4",
+    "warmBuildForTesting": "Passed at 9490",
     "localizationToolTests": [
       32,
       19
     ],
-    "literalCopyOwnership": "Passed; final newlabel/table rechecked"
+    "literalCopyOwnership": "Passed; final new label/table rechecked"
   },
   "artifactBinding": {
     "appTreeSHA256": "4017cf9b6d1b7361d5776917aaa15f2d46aa04b6c7755befbe98667b59a3e325",
@@ -83,7 +83,7 @@
   "image": {
     "file": "s09-2026-11-30-overview-fractions.png",
     "sha256": "950c23e51ba9d68fbf9a517d53c28c4212bfbf48fd921a3ea8c5d8c9a323e405",
-    "scope": "Actual lightphone screenshot of scrolled Sample values; not a full-screen golden or allsection visual audit."
+    "scope": "Actual light phone screenshot of scrolled Sample values; not a full-screen golden or all-section visual audit."
   },
   "custody": {
     "onlyAssignedExistingSimulator": true,
@@ -99,10 +99,10 @@
     ]
   },
   "remaining": [
-    "Actual8a/#586current-main integration and fresh exact-head review/tests.",
+    "Actual 8a/#586 current-main integration and fresh exact-head review/tests.",
     "T30 deck; deeper serve/return/break/rally detail, momentum/AudioGraph/table/history/H2H, format amendments and full practice/doubles variants.",
-    "Dark/AX5/iPad/full accessibility audit and physicalVoiceOver/hardware.",
-    "No decoded-pixel or playableSample proof from this route test, no full#24closure or production readiness.",
+    "Dark/AX5/iPad/full accessibility audit and physical VoiceOver/hardware.",
+    "No decoded-pixel or playable Sample proof from this route test, no full #24 closure or production readiness.",
     "Fresh hosted exact-publication-head gates."
   ]
 }
