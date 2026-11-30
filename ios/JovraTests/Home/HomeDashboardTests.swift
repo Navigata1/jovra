@@ -205,6 +205,24 @@ struct HomeDashboardTests {
         #expect(HomeGreeting.text(name: nil, at: morning, timeZone: HomeTestFixtures.chicago) == "Good morning.")
     }
 
+    @Test("An existing unnamed profile never borrows a session player's name", arguments: ["", " \n "])
+    func unnamedProfileGreeting(profileName: String) {
+        let name = HomeGreeting.playerName(profile: PlayerProfile(name: profileName), sessionName: "Jon")
+        #expect(name == nil)
+        #expect(HomeGreeting.text(name: name, at: morning, timeZone: HomeTestFixtures.chicago) == "Good morning.")
+    }
+
+    @Test("The profile name takes precedence over the session player")
+    func namedProfileGreeting() {
+        #expect(HomeGreeting.playerName(profile: PlayerProfile(name: "  Sam  "), sessionName: "Jon") == "Sam")
+    }
+
+    @Test("Without a profile the session name remains the fallback")
+    func missingProfileGreeting() {
+        #expect(HomeGreeting.playerName(profile: nil, sessionName: "Jon") == "Jon")
+        #expect(HomeGreeting.playerName(profile: nil, sessionName: nil) == nil)
+    }
+
     @Test("The delta reads in percentage points against the prior week")
     func deltaCopy() {
         #expect(HomeCopy.delta(points: 4) == "+4 percentage points vs last week")

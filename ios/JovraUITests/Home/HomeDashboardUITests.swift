@@ -86,6 +86,8 @@ final class HomeDashboardUITests: XCTestCase {
     @MainActor
     func testOneRealSessionBesideTheSamplesCountsOnlyItselfWithoutSampleBadges() throws {
         let app = launch(appearance: .light, scenario: "realPlusSample")
+        XCTAssertTrue(app.heading("Good morning.").waitForExistence(timeout: 10),
+                      "an existing blank profile must not borrow Jon from the session")
         let sessions = element(app, "home.tile.sessions")
         XCTAssertTrue(sessions.waitForExistence(timeout: 10))
         XCTAssertEqual(sessions.value as? String, "1")
@@ -254,11 +256,18 @@ final class HomeDashboardUITests: XCTestCase {
         let app = XCUIApplication.jovra(contentSize: contentSize) {
             $0.appearance = appearance
             $0.library = .fresh
-            if demo { $0.demo = .sample }
+            if demo { $0.demo = .sample; $0.profile = .fresh }
         }
         if let scenario { app.launchEnvironment["JOVRA_HOME_SCENARIO"] = scenario }
         app.launchEnvironment["JOVRA_HOME_NOW"] = Self.morningOfOctober6
         app.launch()
+        if demo {
+            let explore = app.buttons["welcome.exploreDemo"]
+            XCTAssertTrue(explore.waitForExistence(timeout: 10))
+            explore.tap()
+            XCTAssertTrue(element(app, "home.demoBanner").waitForExistence(timeout: 10),
+                          "the demo uses the actual Sample profile")
+        }
         return app
     }
 

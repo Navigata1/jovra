@@ -12,8 +12,7 @@ struct HomeView: View {
 
     var body: some View {
         let dashboard: HomeDashboard? = if case .loaded(let value) = model.phase { value } else { nil }
-        let profileName = profile.profile?.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = profileName?.isEmpty == false ? profileName : dashboard?.playerName
+        let name = HomeGreeting.playerName(profile: profile.profile, sessionName: dashboard?.playerName)
         JovraScreen(title: HomeGreeting.text(name: name, at: model.now),
                     subtitle: String(localized: "Your game, in focus.", table: "Home")) {
             Button { router.select(.profile) } label: {

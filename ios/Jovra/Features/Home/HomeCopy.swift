@@ -6,6 +6,11 @@ import JovraCore
 enum HomeGreeting {
     enum Part: Equatable { case morning, afternoon, evening }
 
+    static func playerName(profile: PlayerProfile?, sessionName: String?) -> String? {
+        let profileName = profile?.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return profileName?.isEmpty == false ? profileName : sessionName
+    }
+
     static func part(at date: Date, timeZone: TimeZone) -> Part {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
