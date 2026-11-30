@@ -48,6 +48,23 @@ struct SessionLibraryOperationsTests {
         #expect(!(listing.entries + listing.trashed).contains { $0.id == first.id })
     }
 
+    @Test("a redirected media folder cannot be measured and its target stays untouched")
+    func redirectedMediaHasUnknownSize() async throws {
+        let (library, root) = try makeLibrary(seed: .facets)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try #require(try await library.libraryEntries().trashed.first)
+        let folder = root.appendingPathComponent("sessions").appendingPathComponent(first.id)
+        let marker = root.appendingPathComponent("external-marker")
+        let payload = Data("outside".utf8)
+        try payload.write(to: marker)
+        let link = folder.appendingPathComponent("cache").appendingPathComponent("redirected-file")
+        try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: marker)
+        let reread = try #require(try await library.libraryEntries().trashed.first)
+        #expect(reread.bytes == nil)
+        #expect(try Data(contentsOf: marker) == payload)
+    }
+
     @Test("Trash is never emptied by listing or relaunching")
     func trashIsKept() async throws {
         let (library, root) = try makeLibrary(seed: .facets)

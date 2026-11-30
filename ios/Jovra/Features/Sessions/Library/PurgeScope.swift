@@ -27,22 +27,27 @@ struct PurgeScope: Equatable, Sendable {
         } else {
             drive = .none
         }
-        let originalsHere = entry.bytes?.originals ?? 0
+        let originalsHere = entry.bytes?.originals
         var lines = [String(localized: "This removes from this iPhone:", table: "Sessions.Library")]
-        if originalsHere > 0 {
+        if let originalsHere, originalsHere > 0 {
             lines.append("• " + String(localized: "The original video (\(format(originalsHere)))", table: "Sessions.Library"))
-        } else {
+        } else if originalsHere == 0 {
             lines.append("• " + String(localized: "No original video is on this iPhone", table: "Sessions.Library"))
         }
+        if entry.bytes == nil {
+            lines.append(String(localized: "The media could not be measured. Any original video, exports and cached files in this session will be deleted.", table: "Sessions.Library"))
+        }
         lines.append("• " + String(localized: "Its analysis, points and review", table: "Sessions.Library"))
-        let copies = (entry.bytes?.exports ?? 0) + (entry.bytes?.cache ?? 0)
-        if entry.exportCount > 0 {
-            lines.append("• " + String(localized: "\(entry.exportCount) local copies and cached files (\(format(copies)))", table: "Sessions.Library",
-                                      comment: "Exports and cache removed with a session"))
-        } else if copies > 0 {
-            lines.append("• " + String(localized: "Cached files (\(format(copies)))", table: "Sessions.Library"))
-        } else {
-            lines.append("• " + String(localized: "No local copies", table: "Sessions.Library"))
+        if let bytes = entry.bytes {
+            let copies = bytes.exports + bytes.cache
+            if entry.exportCount > 0 {
+                lines.append("• " + String(localized: "\(entry.exportCount) local copies and cached files (\(format(copies)))", table: "Sessions.Library",
+                                          comment: "Exports and cache removed with a session"))
+            } else if copies > 0 {
+                lines.append("• " + String(localized: "Cached files (\(format(copies)))", table: "Sessions.Library"))
+            } else {
+                lines.append("• " + String(localized: "No local copies", table: "Sessions.Library"))
+            }
         }
         lines.append("")
         switch drive {
@@ -50,7 +55,9 @@ struct PurgeScope: Equatable, Sendable {
             lines.append(String(localized: "Google Drive: a verified copy of the original is kept.", table: "Sessions.Library"))
         case .rallyOnly:
             lines.append(String(localized: "Google Drive: only a rallies-only copy is kept. The full original video is not.", table: "Sessions.Library"))
-        case .none where originalsHere > 0:
+        case .none where originalsHere == nil:
+            lines.append(String(localized: "No verified Google Drive backup of the original.", table: "Sessions.Library"))
+        case .none where (originalsHere ?? 0) > 0:
             lines.append(String(localized: "Google Drive: no verified copy. This is the only copy of the original video.", table: "Sessions.Library"))
         case .none:
             // Nothing to call "the only copy": no original is stored here and none is backed up (a missing video,

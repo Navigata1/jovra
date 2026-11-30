@@ -38,6 +38,16 @@ struct ServiceRegistrationTests {
         #expect(try await second.sessions().isEmpty)
     }
 
+    @Test("an explicit fresh library starts empty even when the demo experience is enabled")
+    func freshDemoStartsEmpty() async throws {
+        let config = LaunchConfiguration(arguments: ["Jovra", "-library", "fresh", "-demo", "sample"])
+        guard case .ready(let library) = LocalCaptureLibraryKey.resolve(config) else {
+            Issue.record("the fresh demo library opens")
+            return
+        }
+        #expect(try await library.libraryEntries().entries.isEmpty)
+    }
+
     @Test("-demo sample opens a temporary library with the shipped Sample sessions, never the device library")
     func demoLibrary() async throws {
         let demo = LaunchConfiguration(arguments: ["Jovra", "-demo", "sample"])

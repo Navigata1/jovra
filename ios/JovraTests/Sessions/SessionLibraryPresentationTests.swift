@@ -153,11 +153,18 @@ struct SessionLibraryPresentationTests {
             """)
     }
 
-    @Test("with no original here and no Drive copy, the dialog says no copy of the original exists", arguments: [
-        SessionBytes?.none,
-        SessionBytes(originals: 0, cache: 0, exports: 0),
-    ])
-    func purgeWithoutAnyOriginal(bytes: SessionBytes?) {
+    @Test("failed measurement warns that deletion can remove the original and local copies")
+    func purgeWithUnknownMedia() {
+        let scope = PurgeScope(entry(archive: .localOnly, bytes: nil), locale: Locale(identifier: "en_US"))
+        #expect(scope.message.contains("Any original video, exports and cached files in this session will be deleted."))
+        #expect(scope.message.contains("No verified Google Drive backup of the original."))
+        #expect(!scope.message.contains("No original video"))
+        #expect(!scope.message.contains("No local copies"))
+    }
+
+    @Test("with measured zero bytes and no Drive copy, the dialog says no copy of the original exists")
+    func purgeWithoutAnyOriginal() {
+        let bytes = SessionBytes(originals: 0, cache: 0, exports: 0)
         let scope = PurgeScope(entry(archive: .localOnly, bytes: bytes), locale: Locale(identifier: "en_US"))
         #expect(scope.message == """
             This removes from this iPhone:

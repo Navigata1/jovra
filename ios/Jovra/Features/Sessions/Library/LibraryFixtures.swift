@@ -12,7 +12,7 @@ enum LibraryLaunchSeed: Sendable {
     /// The seed `configuration` asks for; nil leaves the library as it is.
     static func forLaunch(_ configuration: LaunchConfiguration, bundle: Bundle = .main) -> LibraryLaunchSeed? {
         if configuration.library == .facets { return .facets }
-        guard configuration.demo == .sample, let library = bundledSampleLibrary(bundle) else { return nil }
+        guard configuration.library == nil, configuration.demo == .sample, let library = bundledSampleLibrary(bundle) else { return nil }
         return .sample(library)
     }
 

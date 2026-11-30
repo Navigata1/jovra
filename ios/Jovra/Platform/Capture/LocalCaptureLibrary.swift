@@ -215,18 +215,25 @@ actor LocalCaptureLibrary: RecordingSink {
     /// Measures without creating anything: listing the library never writes to a session folder.
     private func bytes(of id: String) async throws -> SessionBytes {
         let folder = try await store.sessionDirectory(id)
-        func count(_ url: URL) throws -> Int64 {
-            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return 0 }
+        func count(_ url: URL, optionalFolder: Bool = false) throws -> Int64 {
+            let attributes: [FileAttributeKey: Any]
+            do {
+                attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            } catch let error as CocoaError where optionalFolder && [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) {
+                return 0
+            }
             switch attributes[.type] as? FileAttributeType {
-            case .typeRegular?: return (attributes[.size] as? NSNumber)?.int64Value ?? 0
+            case .typeRegular? where !optionalFolder:
+                guard let size = attributes[.size] as? NSNumber else { throw CocoaError(.fileReadUnknown) }
+                return size.int64Value
             case .typeDirectory?:
                 return try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil).reduce(0) { $0 + (try count($1)) }
-            default: return 0 // A link is never followed out of the folder.
+            default: throw CocoaError(.fileReadUnknown) // Refuse redirected or unexpected media entries.
             }
         }
-        return SessionBytes(originals: try count(folder.appendingPathComponent("originals")),
-                            cache: try count(folder.appendingPathComponent("cache")),
-                            exports: try count(folder.appendingPathComponent("exports")))
+        return SessionBytes(originals: try count(folder.appendingPathComponent("originals"), optionalFolder: true),
+                            cache: try count(folder.appendingPathComponent("cache"), optionalFolder: true),
+                            exports: try count(folder.appendingPathComponent("exports"), optionalFolder: true))
     }
 
     private func seed(_ seed: LibraryLaunchSeed) async throws {
