@@ -69,6 +69,28 @@ final class HomeDashboardUITests: XCTestCase {
     }
 
     @MainActor
+    func testFractionPopoverKeepsItsCompleteValueAndDefinitionVisible() throws {
+        let app = launch(appearance: .light, demo: true)
+        let tile = app.buttons["home.tile.firstServes"]
+        XCTAssertTrue(scrollTo(tile, in: app))
+        tile.tap()
+        let value = element(app, "fraction.value")
+        XCTAssertTrue(value.waitForExistence(timeout: 5))
+        XCTAssertTrue(value.isHittable)
+        let popover = element(app, "fraction.popover")
+        let definition = app.staticTexts["Points you served in your latest match where the first serve went in, out of every point you served."]
+        XCTAssertTrue(definition.exists)
+        let viewport = popover.frame.intersection(app.frame)
+        print("Home fraction visibility: popover \(popover.frame), value \(value.frame), definition \(definition.frame), app \(app.frame)")
+        attachScreenshot(app, name: "home-light-fraction-containment")
+        XCTAssertFalse(viewport.isNull || viewport.isEmpty)
+        XCTAssertEqual(value.label, "First serves in · Latest match")
+        XCTAssertEqual(value.value as? String, "67 percent, 40 of 60, manual, sample data")
+        XCTAssertTrue(viewport.contains(value.frame), "the complete title, value and fraction must fit the presentation")
+        XCTAssertTrue(viewport.contains(definition.frame), "the complete plain definition must fit the presentation")
+    }
+
+    @MainActor
     func testTheTrendChartIsAnAudioGraph() {
         let app = launch(appearance: .light, demo: true)
         let chart = element(app, "home.trend.chart")
