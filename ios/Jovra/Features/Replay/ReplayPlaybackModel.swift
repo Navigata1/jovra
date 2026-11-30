@@ -38,9 +38,14 @@ final class ReplayPlaybackModel {
     @ObservationIgnored private var session: SessionID?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private let sampleMedia: SampleMediaCatalog?
+    @ObservationIgnored private let openController: @MainActor (URL, URL?) async throws -> PlaybackController
 
-    init(sampleMedia: SampleMediaCatalog? = ReplayPlaybackModel.bundledSampleMedia()) {
+    init(sampleMedia: SampleMediaCatalog? = ReplayPlaybackModel.bundledSampleMedia(),
+         openController: @escaping @MainActor (URL, URL?) async throws -> PlaybackController = {
+             try await PlaybackController.open(url: $0, proxyDirectory: $1)
+         }) {
         self.sampleMedia = sampleMedia
+        self.openController = openController
     }
 
     var segments: [SessionSegment] { document?.recording.segments.filter(\.finalized).sorted { $0.index < $1.index } ?? [] }
@@ -99,7 +104,7 @@ final class ReplayPlaybackModel {
         state = .loading
         do {
             let proxies = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            let opened = try await PlaybackController.open(url: url, proxyDirectory: proxies)
+            let opened = try await openController(url, proxies)
             guard generation == token, !Task.isCancelled else { opened.close(); return }
             controller = opened
             sessionOffsetMs = offsetMs
