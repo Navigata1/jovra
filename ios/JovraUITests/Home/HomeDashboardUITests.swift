@@ -89,6 +89,10 @@ final class HomeDashboardUITests: XCTestCase {
         XCTAssertEqual(value.value as? String, "67 percent, 40 of 60, manual, sample data")
         XCTAssertTrue(viewport.contains(value.frame), "the complete title, value and fraction must fit the presentation")
         XCTAssertTrue(viewport.contains(definition.frame), "the complete plain definition must fit the presentation")
+        popover.swipeDown(velocity: .slow)
+        XCTAssertTrue(value.waitForNonExistence(timeout: 5), "the native sheet dismisses back to Home")
+        XCTAssertTrue(app.buttons["tab.home"].isSelected)
+        attachScreenshot(app, name: "home-light-fraction-dismissed")
     }
 
     @MainActor
