@@ -12,6 +12,7 @@ struct ReplayScreen: View {
     var request: ReplayRequest
     @Environment(AppRouter.self) private var router
     @Environment(\.localCaptureLibrary) private var library
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var playback = ReplayPlaybackModel()
@@ -42,6 +43,13 @@ struct ReplayScreen: View {
         .foregroundStyle(.jovra(.textPrimary))
         .background(Color.jovra(.background).ignoresSafeArea())
         .toastHost(toasts)
+        .overlay {
+            if horizontalSizeClass == .regular,
+               case .clipExport(let session, _)? = router.sheet, session == request.session {
+                // Text behind the centered export sheet is outside its accessibility tree.
+                Color.jovra(.background).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
         .task(id: request) { await open() }
         .onChange(of: review.recalculation) { _, message in
             guard let message else { return }
