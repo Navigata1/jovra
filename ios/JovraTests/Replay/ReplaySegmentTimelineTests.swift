@@ -6,6 +6,48 @@ import XCTest
 
 final class ReplaySegmentTimelineTests: XCTestCase {
     @MainActor
+    func testAnUnlistedRecordingIntervalDoesNotShowThePreviousFilesFrame() async throws {
+        let fixture = try await PausedReplayFixture.record()
+        defer { fixture.remove() }
+        var legacy = fixture.recording
+        legacy.gaps = [] // The schema permits segments without a complete gap ledger.
+        let store = try SessionStore(root: fixture.root)
+        try await store.updateRecording(legacy, for: fixture.id.rawValue)
+        let model = ReplayPlaybackModel(sampleMedia: nil)
+        defer { model.close() }
+        await model.open(library: fixture.library, session: fixture.id)
+        await model.seek(toSessionMs: 3_500)
+        XCTAssertNil(model.controller)
+        XCTAssertEqual(model.currentSessionMs, 3_500)
+        XCTAssertEqual(model.document?.recording.gaps, [], "Do not fabricate a cause or rewrite the old ledger")
+        await model.seek(toSessionMs: 6_000)
+        XCTAssertEqual(model.controller?.currentFrame, 30)
+    }
+
+    @MainActor
+    func testCancellingTheCurrentOpenLeavesASelectableStateAndClosesItsRealPlayer() async throws {
+        let fixture = try await PausedReplayFixture.record()
+        defer { fixture.remove() }
+        let gate = SegmentOpenGate()
+        let model = ReplayPlaybackModel(sampleMedia: nil, openController: gate.open)
+        defer { gate.release(); model.close() }
+        await model.open(library: fixture.library, session: fixture.id)
+        gate.heldName = URL(fileURLWithPath: fixture.recording.segments[1].file.path).lastPathComponent
+        let request = Task { await model.selectSegment(fixture.recording.segments[1].id) }
+        try await gate.waitUntilEntered()
+        request.cancel()
+        gate.release()
+        await request.value
+        XCTAssertFalse(model.isWorking, "A cancelled current request must not leave the picker disabled forever")
+        XCTAssertNil(model.controller)
+        XCTAssertNil(gate.heldController?.player.currentItem)
+        gate.heldName = nil
+        await model.selectSegment(fixture.recording.segments[1].id)
+        XCTAssertEqual(model.state, .ready)
+        XCTAssertEqual(model.sessionOffsetMs, 5_000)
+    }
+
+    @MainActor
     func testAnOlderSegmentOpenCannotReplaceANewerSelection() async throws {
         let fixture = try await PausedReplayFixture.record()
         defer { fixture.remove() }
