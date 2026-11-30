@@ -132,7 +132,7 @@ final class MatchOverviewTests: XCTestCase {
             players: template.players, sides: template.sides,
             match: .init(format: match.format, toss: match.toss, log: []),
             recording: .init(mode: .import, durationMs: 12000, segments: [], gaps: [],
-                microphone: .notRequested, mediaAvailable: false), archive: .init(state: .none),
+                microphone: .notRequested, mediaAvailable: false), archive: .init(state: .localOnly),
             storage: .init(originals: .none, includeInDeviceBackup: false))
     }
 
