@@ -48,9 +48,10 @@ public actor RecordingWindowReader: AnalysisWindowReader {
         self.sources = sources; self.assets = assets; self.videoTracks = videoTracks; self.info = info
     }
 
-    /// Opens every segment and checks it has video. The fingerprint covers each file's size, duration and
-    /// picture size, so a replaced or re-encoded file never resumes an old checkpoint.
+    /// Opens every segment and checks it has video. The fingerprint binds its bytes and session timing,
+    /// so equal-sized replacement footage cannot reuse an earlier recording's analysis.
     public static func open(_ sources: [Source]) async throws -> RecordingWindowReader {
+        try Task.checkCancellation()
         var assets: [AVURLAsset] = []
         var videoTracks: [AVAssetTrack] = []
         var identity: [String] = []
@@ -63,11 +64,21 @@ public actor RecordingWindowReader: AnalysisWindowReader {
                 let duration = try await asset.load(.duration)
                 let size = try await track.load(.naturalSize)
                 let bytes = try source.url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? -1
+                let file = try FileHandle(forReadingFrom: source.url)
+                defer { try? file.close() }
+                var content = SHA256()
+                while true {
+                    try Task.checkCancellation()
+                    guard let chunk = try file.read(upToCount: 1_048_576), !chunk.isEmpty else { break }
+                    content.update(data: chunk)
+                }
+                let contentDigest = content.finalize().map { String(format: "%02x", $0) }.joined()
                 videoTracks.append(track)
-                identity.append("\(source.startMs)+\(source.durationMs)|\(bytes)|\(duration.value)/\(duration.timescale)|\(Int(size.width))x\(Int(size.height))")
+                identity.append("\(source.startMs)+\(source.durationMs)|\(bytes)|\(duration.value)/\(duration.timescale)|\(Int(size.width))x\(Int(size.height))|\(contentDigest)")
             } catch let error as RecordingWindowReaderError {
                 throw error
             } catch {
+                try Task.checkCancellation()
                 throw RecordingWindowReaderError.unreadable(segment: index, detail: String(describing: error))
             }
             assets.append(asset)
