@@ -56,6 +56,21 @@ final class SessionLibraryUITests: XCTestCase {
         attachScreenshot(app, name: "walking-skeleton-replay")
     }
 
+    @MainActor
+    func testSavedRecordingCardOpensReplayWithTheLibraryInLandscape() throws {
+        let app = XCUIApplication.launchJovra {
+            $0.library = .fresh; $0.recordFixtureSessionSeconds = 3; $0.startRoute = "sessions"
+        }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = NSPredicate { _, _ in app.frame.width > app.frame.height }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 10), .completed)
+        XCTAssertTrue(card(app, containing: "Fixture recording").waitForExistence(timeout: 60))
+        openSavedSession(named: "Fixture recording", in: app)
+        XCTAssertTrue(app.buttons["replay.play"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["replay.frame"].exists)
+    }
+
     /// A session with video on this iPhone shows its poster frame (the fixture camera records 16:9). At AX5 the
     /// thumbnail spans the card, and the poster must be cropped to 16:10 rather than widen the whole page.
     @MainActor
