@@ -1,0 +1,105 @@
+{
+  "issue": 584,
+  "pullRequest": 586,
+  "testedSource": "9d5e85c5410ab56810e9796d398eaa6110c528c6",
+  "productionSource": "2e79333b2f41db559b4d6a1f07f7c2a0ae69d962",
+  "runtime": {
+    "kind": "iOS Simulator",
+    "model": "iPhone 17 Pro",
+    "os": "27.2",
+    "osBuild": "24B8117"
+  },
+  "original": {
+    "method": "PseudoLocaleUITests/testEveryTabPassesTheTextClippedAuditInThePseudoLocale",
+    "unchanged": true,
+    "results": {
+      "result": "Passed",
+      "passedTests": 1,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "totalTestCount": 1,
+      "summarySHA256": "14a903b8b8c609bf790b0be5547c3e5cb910d703a53799e9df54ddf943bfd381"
+    },
+    "methodSeconds": 235.549,
+    "coverage": "All five tabs, same full textClipped audit and catalog-bypass assertion; no retries or audit exceptions added."
+  },
+  "regressions": {
+    "results": {
+      "result": "Passed",
+      "passedTests": 3,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "totalTestCount": 3,
+      "summarySHA256": "2f4863aef6bc19b038ad87d3289f2635b362e2ad69459a6355ad0332ffd841cf"
+    },
+    "appHosted": {
+      "methods": [
+        "SearchInputPresentationTests/testSearchPromptFitsTheNativeWidthWithoutLosingItsScopeOrShrinkingText",
+        "SearchInputPresentationTests/testTypingClearingAndResizingKeepTheSameFocusedNativeInput"
+      ],
+      "passed": 2,
+      "seconds": 2.419,
+      "coverage": "Real native input at 200 pt pseudo,900pt wide,297.33pt AX5; ordinary English 297.33 pt; same first responder/control through typing, resizing and clearing. These are hosted field-layout controls, not an iPad full-screen audit."
+    },
+    "ui": {
+      "method": "SessionLibraryUITests/testSearchFiltersAndNoResultsOffersClearSearch",
+      "passed": 1,
+      "seconds": 23.356
+    }
+  },
+  "visibleEvidence": {
+    "image": "s08-2026-11-30-accented-search.png",
+    "sha256": "374c202278a07d0c24ef2ece0282730a95c21b10895114647214d1524a5e6d3e",
+    "observed": "The full accented Search players, courts, notes prompt is visible and fits in the retained Sessions capture. It is not the compact Search fallback.",
+    "fontAndPlaceholderRect": "The full-app run did not log the native UIFont or placeholderRect. Do not infer that the original 297.33 pt case exercised the fallback."
+  },
+  "baseline": {
+    "source": "ee55c5b5",
+    "nativeFailure": "Text clipped on the accented search field in a 297.33 × 64 pt rectangle, entirely within the visible vertical viewport.",
+    "inputSourceBytesUnchangedOnBase": "The two original input files match fresh main e7e17ba8.",
+    "screenshotComparison": "The original unfiltered result is still staging without Info.plist, so its retained log is inspectable but no finalized baseline capture was exported. Pairwise font/rect/pixel comparison remains pending.",
+    "causality": "A later passing original test does not establish the original failure cause. The direct width-fit controls independently support the bounded behavior. Keep issue584 open."
+  },
+  "compile": {
+    "source": "9d5e85c5410ab56810e9796d398eaa6110c528c6",
+    "buildForTestingExit": 0,
+    "buildLogSHA256": "ad382aac87058a0ea2a92133822f3107031d6b6de0d2cbeb035ada97a5971041",
+    "testPlanSHA256": "2b48e99400bc3075e8afd11ca0d9c62ec0efe8b516a45f74e81564c5dd30ffe4"
+  },
+  "checks": {
+    "syntax": "passed",
+    "localizationToolTests": [
+      32,
+      19
+    ],
+    "literalViolations": 0,
+    "copyFindings": 0,
+    "catalogOwnershipProblems": 0
+  },
+  "retainedSetupOutcomes": [
+    "First compile invocation exit70: generic destination conflicted with explicit architecture; zero tests, source unchanged.",
+    "First voluntary 12 GiB admission stopped before any device command; zero native tests. Authorized 9.5 GiB admission/live guard then held for the actual run."
+  ],
+  "resourceAndCustody": {
+    "internalLiveFloorGiB": 9.5,
+    "externalLiveFloorGiB": 8,
+    "minInternalGiB": 10.644309997558594,
+    "minExternalGiB": 30.01427459716797,
+    "sourceUnchanged": true,
+    "assignedPhoneOnly": true,
+    "portraitPixelsAfterTests": [
+      1206,
+      2622
+    ],
+    "returnedShutdownAndUnpaired": true,
+    "existingDevicePreserved": true
+  },
+  "limits": [
+    "No original-cause attribution or closure of584.",
+    "No full current unfiltered suite pass.",
+    "No actual iPad, physical device, other OS, RTL or all-locales acceptance.",
+    "Exact publication-head hosted gates and independent review still apply."
+  ]
+}
