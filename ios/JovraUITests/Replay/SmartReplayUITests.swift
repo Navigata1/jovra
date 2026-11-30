@@ -169,8 +169,7 @@ final class SmartReplayUITests: XCTestCase {
         app.buttons["tab.sessions"].tap()
         let row = app.buttons["library.session.\(Self.demoSession)"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        if !row.isHittable { app.swipeUp() }
-        row.tap()
+        openSavedSession(named: "Jon vs Alex", in: app)
         XCTAssertTrue(timeline(app).waitForExistence(timeout: 20))
         XCTAssertTrue(waitForValue(timeline(app), prefix: "Point 1,"), "the demo opens on Point 1")
         XCTAssertTrue(app.buttons["transport.playPause"].waitForExistence(timeout: 20), "the sample video opened")

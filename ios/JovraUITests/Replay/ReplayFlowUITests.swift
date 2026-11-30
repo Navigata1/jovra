@@ -23,8 +23,7 @@ final class ReplayFlowUITests: XCTestCase {
         XCTAssertTrue(stop.waitForExistence(timeout: 5)); stop.tap()
         XCTAssertTrue(app.staticTexts["capture.saved"].waitForExistence(timeout: 20))
         app.buttons["capture.openLibrary"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.' AND label CONTAINS %@", title)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        openSavedSession(named: title, in: app)
         XCTAssertTrue(app.buttons["transport.playPause"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.descendants(matching: .any)["replay.sample"].firstMatch.exists)
         let readout = app.buttons["playback.readout"]
@@ -56,7 +55,7 @@ final class ReplayFlowUITests: XCTestCase {
         try auditScreen(app, scrollIdentifier: "replay.scroll")
         app.buttons["replay.close"].tap(); app.terminate(); app.launch()
         app.buttons["tab.sessions"].tap()
-        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        openSavedSession(named: title, in: app)
         openPointReview(in: app)
         revealReplayControl(app.buttons["review.point.2"], in: app); app.buttons["review.point.2"].tap()
         XCTAssertTrue(app.staticTexts["review.scoreBefore"].label.contains("0–15"))
