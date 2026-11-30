@@ -420,6 +420,21 @@ final class CaptureRecordingUITests: XCTestCase {
             XCTAssertTrue(app.buttons["capture.keepRecording"].waitForNonExistence(timeout: 5))
         }
         XCUIDevice.shared.orientation = .portrait
+        // The device can report portrait before the recording rail has become a row.
+        // A tap during that transition can land on Mark point instead of Stop.
+        let window = app.windows.firstMatch
+        let mark = app.buttons["capture.markPoint"]
+        let stop = app.buttons["capture.stop"]
+        let pause = app.buttons["capture.pause"]
+        let portraitRow = NSPredicate { _, _ in
+            let bounds = window.frame
+            let stopFrame = stop.frame
+            return bounds.height > bounds.width && bounds.contains(stopFrame)
+                && mark.frame.maxX <= stopFrame.minX && stopFrame.maxX <= pause.frame.minX
+                && stop.isHittable && stop.isEnabled
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portraitRow, object: nil)],
+                                      timeout: 10), .completed, "Stop is visible between Mark point and Pause in portrait")
         stopAndSave(app)
     }
 
