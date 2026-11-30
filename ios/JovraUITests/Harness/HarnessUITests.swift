@@ -111,11 +111,15 @@ final class HarnessUITests: XCTestCase {
         let app = XCUIApplication.jovra {
             $0.appearance = .light
             $0.demo = .sample
+            $0.profile = .fresh
             $0.library = .fresh
         }
         let morning = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 6, hour: 8, minute: 30))!
         app.launchEnvironment["JOVRA_HOME_NOW"] = ISO8601DateFormatter().string(from: morning)
         app.launch()
+        let explore = app.buttons["welcome.exploreDemo"]
+        XCTAssertTrue(explore.waitForExistence(timeout: 8))
+        explore.tap()
         XCTAssertTrue(app.heading("Good morning, Jon.").waitForExistence(timeout: 10))
         // Tiles and the latest-session card are single VoiceOver elements, so their numbers are values, not labels:
         // HomeDashboardUITests asserts each one ("8, sample data", "6 hours, 42 minutes, sample data", "67 percent,

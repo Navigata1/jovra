@@ -36,9 +36,12 @@ final class HomeDashboardUITests: XCTestCase {
         let app = launch(appearance: .light, demo: true, contentSize: .accessibility5)
         XCTAssertTrue(element(app, "home.tile.sessions").waitForExistence(timeout: 10))
         attachScreenshot(app, name: "s03-ax5-demo")
-        for part in ["tiles", "latest", "steps", "trend"] {
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        for (part, target) in [("tiles", "home.tile.sessions"), ("latest", "home.latestSession"),
+                               ("steps", "home.nextStep.review"), ("trend", "home.trend.chart")] {
+            let station = element(app, target)
+            XCTAssertTrue(scrollTo(station, in: app), "show the named evidence target: \(target)")
+            XCTAssertGreaterThanOrEqual(station.frame.midY, app.frame.minY,
+                                        "the screenshot includes the target")
             attachScreenshot(app, name: "s03-ax5-demo-\(part)")
         }
         try auditScreen(app)

@@ -4,6 +4,7 @@ import SwiftUI
 /// Home (S03, reference 03): the greeting, the next action (record), three honest headline numbers, the latest
 /// session, the next useful step and one trend, all computed from stored sessions (`HomeDashboard`).
 struct HomeView: View {
+    @Environment(PlayerProfileModel.self) private var profile
     @Environment(AppRouter.self) private var router
     @Environment(\.localCaptureLibrary) private var library
     @Environment(\.launchConfiguration) private var launch
@@ -11,25 +12,41 @@ struct HomeView: View {
 
     var body: some View {
         let dashboard: HomeDashboard? = if case .loaded(let value) = model.phase { value } else { nil }
-        JovraScreen(title: HomeGreeting.text(name: dashboard?.playerName, at: model.now),
+        let profileName = profile.profile?.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = profileName?.isEmpty == false ? profileName : dashboard?.playerName
+        JovraScreen(title: HomeGreeting.text(name: name, at: model.now),
                     subtitle: String(localized: "Your game, in focus.", table: "Home")) {
             Button { router.select(.profile) } label: {
-                AvatarInitial(initial: dashboard?.playerName, size: 52)
+                AvatarInitial(initial: name, size: 52)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(profileLabel(dashboard?.playerName))
+            .accessibilityLabel(profileLabel(name))
             .accessibilityIdentifier("home.profile")
         } content: {
+            HomeStartSection(part: .demoBanner)
             HomeHero { router.select(.record) }
             content(dashboard)
         }
-        .task { await model.load(library: library, launch: launch) }
+        .task { await reload() }
         .onChange(of: router.state.selectedTab) { _, tab in
             // Back on Home after recording, importing or reviewing elsewhere: recompute from the store.
             guard tab == .home else { return }
-            Task { await model.load(library: library, launch: launch) }
+            Task { await reload() }
         }
-        .refreshable { await model.load(library: library, launch: launch) }
+        .refreshable { await reload() }
+    }
+
+    private func reload() async {
+        await profile.refreshLibrary(library)
+        await model.load(library: library, launch: launch)
+    }
+
+    private var firstSession: some View {
+        VStack(alignment: .leading, spacing: Space.x2) {
+            HomeEmptyState(record: { router.select(.record) },
+                           importVideo: { router.show(.push(.sessions(.importVideos))) })
+            HomeStartSection(part: .sampleOffer)
+        }
     }
 
     @ViewBuilder private func content(_ dashboard: HomeDashboard?) -> some View {
@@ -48,15 +65,18 @@ struct HomeView: View {
                       title: String(localized: "Your numbers could not be loaded", table: "Home", comment: "Home error title"),
                       message: String(localized: "Your videos are safe. Try loading them again.", table: "Home", comment: "Home error message"),
                       primaryAction: .init(title: String(localized: "Try again", table: "Home")) {
-                          Task { await model.load(library: library, launch: launch) }
+                          Task { await reload() }
                       })
         case .loaded(let dashboard):
             switch dashboard.content {
             case .empty:
-                HomeEmptyState(record: { router.select(.record) },
-                               importVideo: { router.show(.push(.sessions(.importVideos))) })
+                firstSession
             case .populated(let overview):
-                populated(overview, nextSteps: dashboard.nextSteps)
+                if overview.isSample && profile.isFirstRunEmpty && launch.demo != .sample {
+                    firstSession
+                } else {
+                    populated(overview, nextSteps: dashboard.nextSteps)
+                }
             }
         }
     }
