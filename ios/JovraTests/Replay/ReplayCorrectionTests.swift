@@ -1,0 +1,159 @@
+import Darwin
+import JovraCore
+import SwiftUI
+import UIKit
+import XCTest
+@testable import Jovra
+
+/// Replay's correction, routing and extension seams on the demo match and an archive-only session.
+@MainActor
+final class ReplayCorrectionTests: XCTestCase {
+    private let demoID = SessionID(rawValue: "b75c57d3-04df-5b4d-b969-32ed5cbfd97a")
+
+    private func demoLibrary() async throws -> (URL, LocalCaptureLibrary) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let library = try LocalCaptureLibrary(root: root)
+        try await library.installSampleContent(BundledSampleLibrary.load())
+        return (root, library)
+    }
+
+    func testFlippingPoint42RefoldsTheOverlayAndEveryLaterPointAndSaysWhichPointsChanged() async throws {
+        let (root, library) = try await demoLibrary()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = ReviewedPointModel()
+        await model.open(library: library, session: demoID)
+        let index = try XCTUnwrap(model.index)
+        let point42 = try XCTUnwrap(index.points.first { $0.number == 42 })
+        let gapBefore43 = try XCTUnwrap(point42.endMs) + 1
+        XCTAssertEqual(index.scoreboard(atSessionMs: gapBefore43)?.rows.map(\.points), ["30", "30"])
+
+        await model.correct(pointID: point42.id, winner: .a)
+
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.recalculation, "Score updated for points 42–124")
+        let after = try XCTUnwrap(model.index)
+        let flipped = try XCTUnwrap(after.points.first { $0.number == 42 })
+        XCTAssertEqual(flipped.winner, .a)
+        XCTAssertFalse(flipped.needsReview, "choosing the winner is the review")
+        XCTAssertNotEqual(flipped.id, point42.id, "the correction is a new event")
+        XCTAssertEqual(flipped.originID, point42.id, "it supersedes the original, which stays in the log")
+        XCTAssertEqual(after.scoreboard(atSessionMs: gapBefore43)?.rows.map(\.points), ["40", "15"],
+                       "Jon won Point 42 from 30–15, so Point 43 starts at 40–15")
+        XCTAssertEqual(model.document?.match?.log.count, 125)
+        let reopened = ReviewedPointModel()
+        await reopened.open(library: try LocalCaptureLibrary(root: root), session: demoID)
+        XCTAssertEqual(reopened.index?.points.first { $0.number == 42 }?.winner, .a, "the correction is durable")
+    }
+
+    func testRecalculationTextNamesOnePointOrFallsBackToScoreAndStats() throws {
+        let content = try BundledSampleLibrary.load()
+        let document = try XCTUnwrap(content.library.sessions.first { $0.id == demoID.rawValue })
+        let index = ReplayPointIndex(document: document, timeline: try ScoringEngine.fold(ScoringInput(session: document)))
+        let id = index.points[123].id
+        XCTAssertEqual(ReviewedPointModel.recalculationText([.point(id: id)], index: index), "Score updated for point 124")
+        XCTAssertEqual(ReviewedPointModel.recalculationText([.result], index: index), "Score and stats updated")
+    }
+
+    func testCalibrationAndStringBrokePresentTheirSheetsForTheSessionAndTime() {
+        let router = AppRouter(selectedTab: .sessions)
+        let context = ReplayContext(session: demoID, time: ReplayContext.time(sessionMs: 1_103_730),
+                                    point: "787834ed-9edc-5024-b62c-b36f790eac7e", isSample: true)
+        let presenters = ReplayToolbarPresenters.available(in: context)
+        XCTAssertEqual(presenters.map(\.id), ["calibration", "stringBroke"])
+        presenters[0].present(context, router: router)
+        XCTAssertEqual(router.sheet, .calibration(demoID, MediaTime(value: 1_103_730, timescale: 1_000)))
+        presenters[1].present(context, router: router)
+        XCTAssertEqual(router.sheet, .stringBroke(demoID, MediaTime(value: 1_103_730, timescale: 1_000)))
+    }
+
+    func testExtensionPointsAreEmptyAndAddNothing() {
+        let context = ReplayContext(session: demoID, time: ReplayContext.time(sessionMs: 0), point: nil, isSample: true)
+        XCTAssertTrue(ReplayTimelineDecorations.all.isEmpty)
+        XCTAssertTrue(ReplayTimelineDecorations.items(for: context, durationMs: 3_240_000).isEmpty)
+        XCTAssertTrue(ReplayToolbarPresenters.additional.isEmpty)
+        XCTAssertTrue(ReplayTransportSlot(context: context).body is EmptyView)
+        XCTAssertTrue(ReplayVideoOverlay(context: context).body is EmptyView)
+        struct GapChips: ReplayTimelineDecoration {
+            func items(for context: ReplayContext, durationMs: Int) -> [ReplayTimelineDecorationItem] {
+                [.init(id: "gap", kind: .chip("+0:42"), startMs: 1_000, endMs: 1_000)]
+            }
+        }
+        XCTAssertEqual(ReplayTimelineDecorations.items(for: context, durationMs: 10_000, from: [GapChips()]).map(\.id), ["gap"],
+                       "a registered decoration reaches the timeline")
+    }
+
+    /// Archive-only: the video surface is the missing-video StateCard while the points timeline and point card work.
+    func testArchiveOnlySessionShowsMissingVideoWhileTheTimelineAndPointCardWork() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SessionStore(root: root)
+        let id = SessionID(rawValue: UUID().uuidString)
+        try await store.create(ReplayFixtures.archiveOnlySession(id: id))
+        _ = try await store.appendReviewedPoint(winner: .a, startMs: 1_000, endMs: 9_000, for: id.rawValue)
+        _ = try await store.appendReviewedPoint(winner: .b, startMs: 12_000, endMs: 20_000, for: id.rawValue)
+        let library = try LocalCaptureLibrary(root: root)
+        let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
+        defer { window.isHidden = true }
+        let view = try XCTUnwrap(window.rootViewController?.view)
+        let state = await waitFor("video.state", in: view)
+        XCTAssertNotNil(state, "the shared missing-video StateCard")
+        let correction = await waitFor("replay.outcome.B", in: view)
+        XCTAssertNotNil(correction, "the point card's correction stays available")
+        let timeline = await waitFor("replay.timeline", in: view)
+        XCTAssertEqual(timeline?.accessibilityValue, "Point 1, 0–0, 0–0, Jon serving, Jon won")
+        timeline?.accessibilityIncrement()
+        let moved = await waitForValue(of: "replay.timeline", in: view, prefix: "Point 2,")
+        XCTAssertEqual(moved, "Point 2, 0–0, 15–0, Jon serving, Alex won", "VoiceOver's swipe up moves one point")
+        find("replay.timeline", in: view)?.accessibilityDecrement()
+        let back = await waitForValue(of: "replay.timeline", in: view, prefix: "Point 1,")
+        XCTAssertNotNil(back, "swipe down moves back one point")
+        XCTAssertNil(find("transport", in: view), "no transport without a video")
+    }
+
+    private func mount(_ request: ReplayRequest, library: LocalCaptureLibrary) throws -> UIWindow {
+        let handle = try XCTUnwrap(dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW))
+        defer { dlclose(handle) }
+        let symbol = try XCTUnwrap(dlsym(handle, "_AXSApplicationAccessibilitySetEnabled"))
+        typealias SetEnabled = @convention(c) (Bool) -> Void
+        unsafeBitCast(symbol, to: SetEnabled.self)(true)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        window.rootViewController = UIHostingController(rootView: ReplayScreen(request: request)
+            .environment(AppRouter(selectedTab: .sessions))
+            .environment(\.localCaptureLibrary, .ready(library)))
+        window.makeKeyAndVisible()
+        return window
+    }
+
+    private func waitForValue(of identifier: String, in root: NSObject, prefix: String) async -> String? {
+        for _ in 0..<300 {
+            if let value = find(identifier, in: root)?.accessibilityValue, value.hasPrefix(prefix) { return value }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return nil
+    }
+
+    private func waitFor(_ identifier: String, in root: NSObject) async -> NSObject? {
+        for _ in 0..<300 {
+            if let result = find(identifier, in: root) { return result }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return nil
+    }
+
+    private func find(_ identifier: String, in root: NSObject, depth: Int = 0) -> NSObject? {
+        if (root as? UIAccessibilityIdentification)?.accessibilityIdentifier == identifier { return root }
+        if root.responds(to: NSSelectorFromString("accessibilityIdentifier")),
+           root.value(forKey: "accessibilityIdentifier") as? String == identifier { return root }
+        guard depth < 40 else { return nil }
+        var children: [Any] = root.accessibilityElements ?? []
+        if children.isEmpty {
+            let count = root.accessibilityElementCount()
+            if count != NSNotFound, count > 0 { children = (0..<count).compactMap { root.accessibilityElement(at: $0) } }
+        }
+        if let view = root as? UIView { children += view.subviews }
+        for case let child as NSObject in children {
+            if let found = find(identifier, in: child, depth: depth + 1) { return found }
+        }
+        return nil
+    }
+}

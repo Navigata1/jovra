@@ -95,3 +95,47 @@ func userWinnerCorrectionMustNotInheritModelValidation(status: Provenance) async
         #expect(changed.reviewed?.capabilityId == nil && changed.reviewed?.capabilityVersion == nil && changed.reviewed?.confidence == nil)
     }
 }
+
+/// T28: one tap on Replay's point card flips a flagged (needs review) point that the player entered by hand. The
+/// correction is a reviewed Supersede; the original stays in the log; the refold matches a reference fold of the same
+/// log with that one winner changed in place, and ScoringEngine.diff names Point 42 through the last point.
+@Test func flippingAFlaggedManualPointAppendsAReviewedSupersedeThatMatchesTheReferenceFold() async throws {
+    let root = try FixtureManifest.repository()
+    let document = try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: root.appendingPathComponent("spec/fixtures/sample/jon-vs-alex.session.json")))
+    let log = try #require(document.match?.log)
+    guard case .point(let point42) = log[41] else { Issue.record("Point 42 must be a point"); return }
+    #expect(point42.seq == 42 && point42.reviewState == .needsReview && point42.reviewed?.provenance == .manual)
+    #expect(point42.reviewed?.winner == .b, "the fixture has Alex winning Point 42")
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = try SessionStore(root: directory)
+    try await store.create(document)
+    let before = try ScoringEngine.fold(ScoringInput(session: document))
+
+    let correction = try await store.correctReviewedWinner(pointID: point42.id, winner: .a, for: document.id)
+
+    let edited = try await store.load(document.id)
+    let editedLog = try #require(edited.match?.log)
+    #expect(Array(editedLog.prefix(log.count)) == log, "the original Point 42 event is kept")
+    #expect(editedLog.count == log.count + 1)
+    #expect(correction.supersedes == point42.id && correction.reviewState == .reviewed)
+    #expect(correction.reviewed?.winner == .a && correction.reviewed?.provenance == .reviewed && correction.reviewed?.source == "user")
+    #expect(correction.reviewed?.strokeCount == 8 && correction.reviewed?.endType == point42.reviewed?.endType)
+    var reference = document
+    var flipped = point42
+    flipped.reviewed?.winner = .a
+    reference.match?.log[41] = .point(flipped)
+    let referenceFold = try ScoringEngine.fold(ScoringInput(session: reference))
+    let after = try ScoringEngine.fold(ScoringInput(session: edited))
+    #expect(after.points.count == 124)
+    for (index, (actual, expected)) in zip(after.points, referenceFold.points).enumerated() {
+        #expect(actual.before == expected.before && actual.call == expected.call && actual.winner == expected.winner,
+                "point \(index + 1) matches the reference fold")
+    }
+    #expect(after.match.scoreline == referenceFold.match.scoreline)
+    let changedPoints = ScoringEngine.diff(before: before, after: after).compactMap { change -> String? in
+        if case .point(let id) = change { return id } else { return nil }
+    }
+    #expect(changedPoints.first == correction.id, "the corrected point is the first change")
+    #expect(changedPoints.last == after.points.last?.id, "every later point recomputes")
+}
