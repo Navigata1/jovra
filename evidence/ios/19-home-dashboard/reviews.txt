@@ -13,4 +13,11 @@ s03-light-empty: Claude (T19 agent) — no reference for this state; spec S03 St
 s03-dark-empty: Claude (T19 agent) — the empty state in dark; same content as s03-light-empty, audit passed.
 s03-ax5-empty: Claude (T19 agent) — the empty state at AX5; text wraps, both actions remain full-width buttons, audit passed.
 # 2026-11-30 qualification of retained historical evidence. Original images remain unchanged.
-s03-ax5-demo-trend: IDC — Historical image duplicates s03-ax5-demo-steps byte for byte (SHA-256 26111d6f2324c288265524566eaaf1718f941dca456cecfe8d8c976ed1928a8d). The earlier review does not prove the trend chart or first/last x-axis labels were visible. Current unique/full-viewport evidence targeting and actual AX5 verification remain pending; see 2026-11-30-reconciliation.md.
+s03-ax5-demo-trend: IDC — Historical image duplicates s03-ax5-demo-steps byte for byte (SHA-256 26111d6f2324c288265524566eaaf1718f941dca456cecfe8d8c976ed1928a8d). The earlier review does not prove the trend chart or first/last x-axis labels were visible. This historical image remains invalid chart proof. Fresh source-bound evidence is separately documented in 2026-11-30-native-followup.md; see also the initial 2026-11-30-reconciliation.md.
+
+# Fresh native images; original historical images and reviews above are retained.
+s03-2026-11-30-ax5-trend: IDC — Wk1 and Wk4 labels fully visible; target rectangle fully in measured clear viewport. Exact native source 3fc8d7cb9a5eeb70ef065a0ed52faa298d762297. See 2026-11-30-native-followup.md for failed/limited scopes.
+s03-2026-11-30-ax5-steps: IDC — Full review next-step card inside actual status/tab boundaries. Exact native source 3fc8d7cb9a5eeb70ef065a0ed52faa298d762297. See 2026-11-30-native-followup.md for failed/limited scopes.
+s03-2026-11-30-fraction-sheet: IDC — Full title,67%,40of60,plain definition and Sample badge visible. Exact native source 3fc8d7cb9a5eeb70ef065a0ed52faa298d762297. See 2026-11-30-native-followup.md for failed/limited scopes.
+s03-2026-11-30-fraction-clipped-red: IDC — Title absent and top of67% clipped; values existing in AX do not prove pixel visibility. Exact native source 694caeb8cd8b204b01e8f782c227fbd173f3049a. See 2026-11-30-native-followup.md for failed/limited scopes.
+s03-2026-11-30-fraction-dismissed: IDC — Post-dismissal screenshot; the executed native control requires value disappearance and Home tab selected. Exact native source 7c660b995a3aef3308eb30daadecf9f6fb8ff7e5. See 2026-11-30-native-followup.md for failed/limited scopes.
