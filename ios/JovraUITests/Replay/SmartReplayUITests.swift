@@ -115,9 +115,14 @@ final class SmartReplayUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: nil)], timeout: 10), .completed)
         let paused = try XCTUnwrap(readout.value as? String)
         let y = readout.frame.minY
-        scroll.swipeUp()
-        XCTAssertLessThan(readout.frame.minY, y, "The paused video surface actually scrolled")
-        scroll.swipeDown()
+        // Drag beside the point card. A swipe through the video or the jog strip controls that surface instead.
+        let bottom = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.90))
+        let top = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.35))
+        bottom.press(forDuration: 0.05, thenDragTo: top)
+        let moved = NSPredicate { _, _ in readout.frame.minY < y - 1 }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5), .completed,
+                       "The paused video surface actually scrolled")
+        top.press(forDuration: 0.05, thenDragTo: bottom)
         XCTAssertEqual(app.state, .runningForeground)
         XCTAssertEqual(readout.value as? String, paused)
         previous.tap()
