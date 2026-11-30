@@ -123,9 +123,9 @@ final class ReplayPlaybackModelTests: XCTestCase {
     }
     #endif
 
-    /// An imported original with an embedded caption track offers CC; one without hides it (user story 165).
+    /// Legacy QuickTime text has no selectable group, so it cannot provide interactive CC.
     @MainActor
-    func testCaptionTrackIsDetectedOnlyWhenTheMediaHasOne() async throws {
+    func testLegacyTextWithoutASelectableGroupDoesNotOfferCC() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -133,7 +133,7 @@ final class ReplayPlaybackModelTests: XCTestCase {
         let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
         let hasCaptions = await ReplayCaptions.hasCaptionTrack(captioned)
         let plainHasCaptions = await ReplayCaptions.hasCaptionTrack(source)
-        XCTAssertTrue(hasCaptions)
+        XCTAssertFalse(hasCaptions, "a legacy text track is not a selectable CC group")
         XCTAssertFalse(plainHasCaptions)
     }
 }

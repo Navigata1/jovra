@@ -39,8 +39,16 @@ final class ReplayPlaybackModel {
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private let sampleMedia: SampleMediaCatalog?
 
-    init(sampleMedia: SampleMediaCatalog? = ReplayPlaybackModel.bundledSampleMedia()) {
+    typealias CaptionGroupLoader = @MainActor (AVPlayerItem) async -> AVMediaSelectionGroup?
+    @ObservationIgnored private let captionGroupLoader: CaptionGroupLoader
+    @ObservationIgnored private var captionTask: Task<Void, Never>?
+    @ObservationIgnored private var captionRevision = UUID()
+    @ObservationIgnored private var wantsCaptions = false
+
+    init(sampleMedia: SampleMediaCatalog? = ReplayPlaybackModel.bundledSampleMedia(),
+         captionGroupLoader: @escaping CaptionGroupLoader = ReplayCaptions.selectionGroup) {
         self.sampleMedia = sampleMedia
+        self.captionGroupLoader = captionGroupLoader
     }
 
     var segments: [SessionSegment] { document?.recording.segments.filter(\.finalized).sorted { $0.index < $1.index } ?? [] }
@@ -82,7 +90,7 @@ final class ReplayPlaybackModel {
         controller?.close()
         controller = nil
         closeFallback()
-        hasCaptionTrack = false
+        invalidateCaptions()
         selectedSegmentID = id
         state = .loading
         let token = generation
@@ -115,9 +123,7 @@ final class ReplayPlaybackModel {
         }
         // A playable variable-rate original has the same caption controls as a CFR original.
         guard generation == token, state == .ready, !Task.isCancelled else { return }
-        let captions = await ReplayCaptions.hasCaptionTrack(url)
-        guard generation == token, !Task.isCancelled else { return }
-        hasCaptionTrack = captions
+        await refreshCaptionSelection().value
     }
 
     private func openFallback(_ url: URL, offsetMs: Int) {
@@ -145,6 +151,46 @@ final class ReplayPlaybackModel {
         let local = max(0, time - sessionOffsetMs)
         fallbackPlayer.seek(to: CMTime(value: Int64(local), timescale: 1_000), toleranceBefore: .zero, toleranceAfter: .zero)
         fallbackTimeMs = local
+    }
+
+    /// Capture the latest preference synchronously; callers may await the returned selection work.
+    /// Keep it when crossing an uncaptioned segment, but never apply an older reply to a new player.
+    @discardableResult
+    func setCaptionsEnabled(_ enabled: Bool) -> Task<Void, Never> {
+        wantsCaptions = enabled
+        return refreshCaptionSelection()
+    }
+
+    private var captionPlayer: AVPlayer? { controller?.player ?? fallbackPlayer }
+
+    private func invalidateCaptions() {
+        captionTask?.cancel()
+        captionTask = nil
+        captionRevision = UUID()
+        hasCaptionTrack = false
+    }
+
+    private func refreshCaptionSelection() -> Task<Void, Never> {
+        captionTask?.cancel()
+        captionRevision = UUID()
+        let revision = captionRevision, opening = generation
+        guard let player = captionPlayer, let item = player.currentItem else {
+            hasCaptionTrack = false
+            return Task {}
+        }
+        let load = captionGroupLoader
+        let task = Task { [weak self] in
+            let group = await load(item)
+            guard !Task.isCancelled, let self, self.generation == opening,
+                  self.captionRevision == revision, self.captionPlayer === player,
+                  player.currentItem === item else { return }
+            self.hasCaptionTrack = group?.options.isEmpty == false
+            if let group, !group.options.isEmpty {
+                item.select(self.wantsCaptions ? group.options.first : nil, in: group)
+            }
+        }
+        captionTask = task
+        return task
     }
 
     // MARK: Session time
@@ -187,7 +233,7 @@ final class ReplayPlaybackModel {
         closeFallback()
         state = .loading
         selectedSegmentID = nil
-        hasCaptionTrack = false
+        invalidateCaptions()
         sessionOffsetMs = 0
         document = nil
     }
@@ -218,19 +264,15 @@ final class ReplayPlaybackModel {
     }
 }
 
-/// Caption-track detection (user story 165).
-enum ReplayCaptions {
-    static func hasCaptionTrack(_ url: URL) async -> Bool {
-        let asset = AVURLAsset(url: url)
-        let legible = (try? await asset.loadTracks(withMediaCharacteristic: .legible)) ?? []
-        return !legible.isEmpty
+/// Only selectable captions can back an interactive CC toggle. A legacy text track alone cannot.
+@MainActor enum ReplayCaptions {
+    static func selectionGroup(_ item: AVPlayerItem) async -> AVMediaSelectionGroup? {
+        guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
+              !group.options.isEmpty else { return nil }
+        return group
     }
 
-    /// Turns the media's own captions on or off (the "•••" › Captions toggle).
-    @MainActor
-    static func show(_ isOn: Bool, on player: AVPlayer) async {
-        guard let item = player.currentItem,
-              let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
-        item.select(isOn ? group.options.first : nil, in: group)
+    static func hasCaptionTrack(_ url: URL) async -> Bool {
+        await selectionGroup(AVPlayerItem(url: url)) != nil
     }
 }

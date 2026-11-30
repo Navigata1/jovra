@@ -35,7 +35,10 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         }
         let legacy = folder.appendingPathComponent("legacy.mov")
         let exporter = try XCTUnwrap(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
-        try await exporter.export(to: legacy, as: .mov)
+        exporter.outputURL = legacy
+        exporter.outputFileType = .mov
+        await exporter.export()
+        guard exporter.status == .completed else { throw exporter.error ?? CocoaError(.fileWriteUnknown) }
         let library = try LocalCaptureLibrary(root: folder.appendingPathComponent("library"))
         let id = try await library.importFile(legacy, playerName: "Synthetic player")
         let model = ReplayPlaybackModel(sampleMedia: nil)
@@ -141,9 +144,9 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         let item = try XCTUnwrap(player.currentItem)
         let group = try await item.asset.loadMediaSelectionGroup(for: .legible)
         let captions = try XCTUnwrap(group)
-        await ReplayCaptions.show(true, on: player)
+        await model.setCaptionsEnabled(true).value
         XCTAssertNotNil(item.currentMediaSelection.selectedMediaOption(in: captions))
-        await ReplayCaptions.show(false, on: player)
+        await model.setCaptionsEnabled(false).value
         XCTAssertNil(item.currentMediaSelection.selectedMediaOption(in: captions))
 
         let plainID = try await library.importFile(video, playerName: "Synthetic player")
