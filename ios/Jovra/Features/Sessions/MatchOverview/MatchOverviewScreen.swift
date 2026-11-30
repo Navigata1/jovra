@@ -1,11 +1,128 @@
+import JovraCore
 import SwiftUI
 
-/// Placeholder for the match overview (S09), handed to T22. T22 replaces this file and keeps
-/// `MatchOverviewScreen(session:)`, so the router (App/Destinations.swift) never changes.
+/// The saved match's first read-only overview slice (S09). Format edits and deeper charts are separate.
 struct MatchOverviewScreen: View {
     var session: SessionID
+    @Environment(AppRouter.self) private var router
+    @Environment(\.localCaptureLibrary) private var library
+    @State private var snapshot: MatchOverviewSnapshot?
+    @State private var failed = false
+    private struct LoadKey: Hashable { var session: SessionID; var cover: FullScreenRoute? }
 
     var body: some View {
-        RoutePlaceholder(.push(.sessions(.matchOverview(session))))
+        JovraScreen(title: String(localized: "Match overview", table: "Sessions.MatchOverview")) {
+            if let snapshot { overview(snapshot) }
+            else if failed {
+                StateCard(symbol: "exclamationmark.triangle",
+                          title: String(localized: "Match could not be loaded", table: "Sessions.MatchOverview"),
+                          message: String(localized: "Your session has not been changed. Return to your sessions and try again.", table: "Sessions.MatchOverview"))
+            } else {
+                ProgressView(String(localized: "Loading saved match…", table: "Sessions.MatchOverview"))
+            }
+        }
+        .task(id: LoadKey(session: session, cover: router.fullScreenRoute)) {
+            // Replay/review may correct the log. Read the saved document again when the cover closes.
+            guard router.fullScreenRoute == nil else { return }
+            await load()
+        }
+    }
+
+    private func load() async {
+        snapshot = nil
+        failed = false
+        guard case .ready(let library) = library else { failed = true; return }
+        do {
+            let document = try await library.load(session)
+            let work = Task.detached(priority: .userInitiated) { try MatchOverviewSnapshot(document: document) }
+            let loaded = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            try Task.checkCancellation()
+            snapshot = loaded
+        } catch {
+            guard !Task.isCancelled else { return }
+            failed = true
+        }
+    }
+
+    private func overview(_ data: MatchOverviewSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: Space.x3) {
+            header(data)
+            Button(String(localized: "Watch match", table: "Sessions.MatchOverview")) {
+                router.present(.replay(.init(session: session, point: nil, filter: .all)))
+            }
+            .buttonStyle(JovraButtonStyle(kind: .primary, fullWidth: true))
+            .accessibilityIdentifier("matchOverview.watch")
+            if data.flaggedCount > 0 {
+                Button(String(localized: "Review \(data.flaggedCount) flagged points", table: "Sessions.MatchOverview")) {
+                    router.present(.pointReview(session, .needsReview))
+                }
+                .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
+                .accessibilityIdentifier("matchOverview.review")
+            }
+            Text(String(localized: "Statistics for \(data.sideNames[data.focus] ?? "")", table: "Sessions.MatchOverview"))
+                .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+            MatchOverviewMetric(label: localized("Points"), stat: data.points,
+                                definition: localized("Scoring points with a known winner, excluding points after the match ended."))
+            MatchOverviewMetric(label: localized("Points won"), stat: data.stat("totalPointsWon", side: data.focus),
+                                definition: localized("Points won by this side out of all scoring points with a known winner."))
+            MatchOverviewMetric(label: localized("First serves"), stat: data.stat("firstServeIn", side: data.focus),
+                                definition: localized("First serves in out of service points with known serve results."))
+            MatchOverviewMetric(label: localized("Shots"), stat: data.stat("shots.total"),
+                                definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
+            MatchOverviewMetric(label: localized("First-serve points won"), stat: data.stat("firstServePointsWon", side: data.focus),
+                                definition: localized("Points won by this side when its first serve was in, out of all such service points."))
+            MatchOverviewMetric(label: localized("Review completion"), stat: data.stat("review.completion"),
+                                definition: localized("Reviewed points out of all played points before the match ended."))
+        }
+    }
+
+    private func header(_ data: MatchOverviewSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: Space.x2) {
+            Text(verbatim: data.title).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+            if data.isSample { SampleBadge(size: .small) }
+            if let date = data.createdAt { Text(verbatim: JovraFormat.date(date)).font(.jovraLabel) }
+            Text(data.match.doubles ? localized("Doubles") : localized("Singles")).font(.jovraLabel)
+            if data.kind == .practiceSet { Text(localized("Scored practice set")).font(.jovraLabel) }
+            if data.kind == .tiebreakOnly { Text(localized("Tie-break only")).font(.jovraLabel) }
+            Text(result(data)).font(.jovraHeadline).accessibilityIdentifier("matchOverview.result")
+            ForEach(Side.allCases, id: \.self) { side in
+                VStack(alignment: .leading, spacing: Space.half) {
+                    Text(verbatim: data.sideNames[side] ?? "").font(.jovraHeadline)
+                    if data.winner == side { Text(localized("WIN")).font(.jovraLabel) }
+                    ForEach(data.sets, id: \.index) { set in
+                        let games = side == .a ? set.games.A : set.games.B
+                        Text(String(localized: "Set \(set.index): \(games)", table: "Sessions.MatchOverview"))
+                        if let tie = set.tiebreak.value {
+                            Text(String(localized: "Tie-break: \(side == .a ? tie.A : tie.B)", table: "Sessions.MatchOverview"))
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let score = data.match.scoreline.value { Text(verbatim: score).font(.jovraScore) }
+            Text(String(localized: "Match duration: \(duration(data.matchDurationMs))", table: "Sessions.MatchOverview"))
+            Text(String(localized: "Video length: \(duration(data.videoDurationMs))", table: "Sessions.MatchOverview"))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .jovraCard()
+    }
+
+    private func result(_ data: MatchOverviewSnapshot) -> String {
+        let status = switch data.match.status {
+        case .notStarted: localized("Not started")
+        case .inProgress: localized("Incomplete match")
+        case .completed: localized("Completed match")
+        case .retired: localized("Retirement")
+        case .defaulted: localized("Default")
+        case .walkover: localized("Walkover")
+        }
+        return data.winner == nil ? String(localized: "\(status). No winner.", table: "Sessions.MatchOverview") : status
+    }
+
+    private func duration(_ ms: Int?) -> String {
+        ms.map { JovraFormat.clock(seconds: Double($0) / 1000) } ?? "—"
+    }
+    private func localized(_ key: String.LocalizationValue) -> String {
+        String(localized: key, table: "Sessions.MatchOverview")
     }
 }

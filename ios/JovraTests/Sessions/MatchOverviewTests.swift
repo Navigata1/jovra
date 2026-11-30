@@ -32,6 +32,86 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertEqual(try CanonicalJSON.encode(document), before)
     }
 
+    @MainActor
+    func testReopeningSavedEventsAndCorrectionChangesTotalsWithoutInventingObservations() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let document = try emptyMatch()
+        let store = try SessionStore(root: root)
+        try await store.create(document)
+        let first = SessionPointEvent(id: UUID().uuidString, seq: 1, tStartMs: 0, tEndMs: 1000,
+            reviewed: outcome(.a), reviewState: .reviewed)
+        let second = SessionPointEvent(id: UUID().uuidString, seq: 2, tStartMs: 1000, tEndMs: 2000,
+            reviewed: outcome(.a), reviewState: .reviewed)
+        try await store.append([.point(first), .point(second)], to: document.id)
+        let saved = try await SessionStore(root: root).load(document.id)
+        let original = try CanonicalJSON.encode(saved)
+        let overview = try MatchOverviewSnapshot(document: saved)
+        XCTAssertEqual(overview.points.value, .count(2))
+        XCTAssertEqual(overview.stat("totalPointsWon", side: .a)?.value, .ratio(try Percent.ratio(n: 2, d: 2)))
+        XCTAssertNil(overview.stat("firstServeIn", side: .a)?.value)
+        XCTAssertNil(overview.stat("shots.total")?.value)
+        XCTAssertEqual(overview.matchDurationMs, 2000)
+        XCTAssertEqual(overview.videoDurationMs, 12000)
+        XCTAssertNil(overview.winner)
+        XCTAssertEqual(overview.match.status, .inProgress)
+        XCTAssertFalse(overview.isSample)
+        let correction = SessionPointEvent(id: UUID().uuidString, seq: 3, supersedes: first.id,
+            tStartMs: 0, tEndMs: 1000, reviewed: outcome(.b), reviewState: .reviewed)
+        try await store.append([.point(correction)], to: document.id)
+        let corrected = try await SessionStore(root: root).load(document.id)
+        let refreshed = try MatchOverviewSnapshot(document: corrected)
+        XCTAssertEqual(refreshed.points.value, .count(2))
+        XCTAssertEqual(refreshed.stat("totalPointsWon", side: .a)?.value, .ratio(try Percent.ratio(n: 1, d: 2)))
+        XCTAssertEqual(corrected.match?.log.count, 3)
+        XCTAssertEqual(try CanonicalJSON.encode(saved), original)
+        let readBack = try await store.load(document.id)
+        XCTAssertEqual(readBack, corrected)
+    }
+
+    func testUnknownWinnerEmptyObservationsSideBAndExplicitTerminalResults() throws {
+        var document = try emptyMatch()
+        let empty = try MatchOverviewSnapshot(document: document)
+        XCTAssertNil(empty.points.value)
+        XCTAssertNil(empty.winner)
+        XCTAssertEqual(empty.match.status, .notStarted)
+        document.match?.log = [.point(.init(id: UUID().uuidString, seq: 1,
+            reviewed: outcome(.unknown), reviewState: .reviewed))]
+        let unknown = try MatchOverviewSnapshot(document: document)
+        XCTAssertTrue(unknown.match.provisional)
+        XCTAssertNil(unknown.winner)
+        XCTAssertNil(unknown.points.value)
+        document.match?.log = [.retirement(.init(id: UUID().uuidString, seq: 1, type: .walkover,
+            player: document.players[0].id))]
+        let walkover = try MatchOverviewSnapshot(document: document)
+        XCTAssertEqual(walkover.match.status, .walkover)
+        XCTAssertEqual(walkover.winner, .b)
+        XCTAssertNil(walkover.points.value)
+        var sample = try demo()
+        for i in sample.players.indices { sample.players[i].isSelf = i == 1 }
+        let sideB = try MatchOverviewSnapshot(document: sample)
+        XCTAssertEqual(sideB.focus, .b)
+        XCTAssertEqual(sideB.stat("totalPointsWon", side: sideB.focus)?.value, .ratio(try Percent.ratio(n: 52, d: 124)))
+        document.match = nil
+        XCTAssertThrowsError(try MatchOverviewSnapshot(document: document))
+    }
+
+    private func outcome(_ winner: SessionOutcomeWinner) -> SessionOutcome {
+        .init(winner: winner, endType: winner == .unknown ? .unknown : .winner, provenance: .reviewed, source: "manual")
+    }
+
+    private func emptyMatch() throws -> SessionDocument {
+        let template = try demo()
+        let match = try XCTUnwrap(template.match)
+        return SessionDocument(id: UUID().uuidString, sport: .value, createdAt: "2026-11-30T12:00:00Z",
+            updatedAt: "2026-11-30T12:00:00Z", title: "Saved synthetic match", sessionKind: .match,
+            players: template.players, sides: template.sides,
+            match: .init(format: match.format, toss: match.toss, log: []),
+            recording: .init(mode: .import, durationMs: 12000, segments: [], gaps: [],
+                microphone: .notRequested, mediaAvailable: false), archive: .init(state: .none),
+            storage: .init(originals: .none, includeInDeviceBackup: false))
+    }
+
     private func demo() throws -> SessionDocument {
         #if SWIFT_PACKAGE
         let folder = try XCTUnwrap(Bundle.module.url(forResource: "SampleLibrary", withExtension: "bundle"))

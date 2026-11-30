@@ -111,6 +111,13 @@ struct SessionsView: View {
                 SessionCard(entry: entry,
                             open: { router.present(.replay(.init(session: SessionID(rawValue: entry.id), point: nil, filter: .all))) },
                             delete: { deleting = entry })
+                if entry.isMatch {
+                    Button(String(localized: "Match overview", table: "Sessions.MatchOverview")) {
+                        router.show(.push(.sessions(.matchOverview(SessionID(rawValue: entry.id)))))
+                    }
+                    .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true, size: .compact))
+                    .accessibilityIdentifier("library.overview.\(entry.id)")
+                }
             }
         }
     }
