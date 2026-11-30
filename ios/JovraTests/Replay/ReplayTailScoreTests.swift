@@ -69,11 +69,11 @@ import XCTest
         defer { try? FileManager.default.removeItem(at: root) }
         var document = try await store.load(id.rawValue)
         document.id = UUID().uuidString
-        let untimed = document.match?.log.map { event in
+        let untimed: [SessionLogEvent] = (document.match?.log ?? []).map { event -> SessionLogEvent in
             guard case .point(var point) = event else { return event }
             point.tStartMs = nil; point.tEndMs = nil
             return .point(point)
-        } ?? []
+        }
         document.match?.log = untimed
         try await store.create(document)
         let value = try await index(store, SessionID(rawValue: document.id))
