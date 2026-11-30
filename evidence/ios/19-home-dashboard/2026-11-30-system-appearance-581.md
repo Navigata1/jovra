@@ -1,0 +1,11 @@
+# T19 system appearance follow-up · issue #581
+
+At source `3b7ce64a40130ab5ea699afded51ac34244c2a2c`, the unchanged System appearance smoke and a separate real Welcome → Explore Demo Home case ran under each actual simulator system setting. On iPhone 17 Pro/iOS 27.2 (24B8117), Light passed 2/0/0; Dark passed 1 and failed 1 with Contrast. The failing Demo case shows “Sample data” partially painted beneath the status-bar backdrop. [The original failed screen](s03-2026-11-30-system-dark-clipped-red.png) and exact hashes/counts are retained in [the sanitized receipt](2026-11-30-system-appearance-581.json). This is a real rendered clipping finding, not an audit exception.
+
+The original #581 light-system “Sample” contrast failure at ee55 is separate and remains retained; this dark reproduction does not prove its cause. The normal System smoke passing does not prove Sample because it does not necessarily seed the Demo. Both distinct actual configurations ran once, with the original Light setting restored and the owned simulator shut down and preserved afterward. Only synthetic Sample data was used.
+
+The proposed shared `JovraScreen` correction at e907 replaces the opaque top backdrop with a real clipped ScrollView viewport using the measured safe-area inset. It preserves color roles, audit types, handler and exclusions. Its warm build passed; no native result exists for that correction yet. Current main e7e17ba was then integrated at 1494de2e with Home/Fraction/Screens/System Demo source unchanged. That composition requires its own build and actual system Light/Dark Sample, non-Home and Files-import checks. Native execution is held below the internal 9.5 GiB guard; no success is inferred from source review or the preceding build.
+
+Historical publication 29bef completed all nine hosted checks. Its iOS job ran Core (30 XCTest + 190 Swift Testing), Media (1 + 227), Vision (35 Swift Testing), and app JovraTests (65 XCTest + 233 Swift Testing). JovraUITests compiled but did not execute because the command selects only JovraTests. That proof stays bound to 29bef and does not validate this viewport correction.
+
+No merge, issue closure, full-suite replacement, physical-device, iOS18, regular-width or production-readiness claim follows from this receipt.

@@ -10,7 +10,7 @@ struct HomeStartSection: View {
         /// Above the greeting (S03 layout 2): known from the profile at once, so nothing below it moves.
         case demoBanner
         /// In place of the tiles, latest session and trend, under the editorial card (S03 States "Empty").
-        case firstSession
+        case sampleOffer
     }
 
     var part: Part
@@ -29,17 +29,9 @@ struct HomeStartSection: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("home.demoBanner")
-            } else if part == .firstSession, model.isFirstRunEmpty {
-                StateCard(symbol: "video",
-                          title: String(localized: "Your first session shows up here.", table: "Welcome"),
-                          message: String(localized: "Record a match or practice, or import a video you already have.", table: "Welcome"),
-                          primaryAction: .init(title: String(localized: "Import a video", table: "Welcome")) {
-                              router.show(.push(.sessions(.importVideos)))
-                          },
-                          // Sample sessions already installed are in Sessions, badged; no second offer.
-                          secondaryAction: model.hasSampleContent ? nil
-                              : .init(title: String(localized: "Explore the sample", table: "Welcome"), perform: addSample))
-                    .accessibilityIdentifier("home.emptyState")
+            } else if part == .sampleOffer, model.isFirstRunEmpty, !model.hasSampleContent {
+                Button(String(localized: "Explore the sample", table: "Welcome"), action: addSample)
+                    .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
                 if problem {
                     BannerView(tone: .attention,
                                title: String(localized: "The sample couldn't be added. Nothing was changed; try again.", table: "Welcome"),

@@ -42,7 +42,7 @@ final class WelcomeOnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.heading("Home").waitForExistence(timeout: 8), "onboarding ends on Home")
         XCTAssertTrue(app.otherElements["tabBar"].exists)
-        XCTAssertTrue(element("home.emptyState", in: app).waitForExistence(timeout: 8), "a new player sees the real empty state")
+        XCTAssertTrue(element("home.empty", in: app).waitForExistence(timeout: 8), "a new player sees the real empty state")
         XCTAssertFalse(element("home.demoBanner", in: app).exists)
     }
 
@@ -224,7 +224,7 @@ final class DemoEntryUITests: XCTestCase {
         app.buttons["onboarding.lookAround"].tap()
 
         XCTAssertTrue(app.heading("Home").waitForExistence(timeout: 8))
-        XCTAssertTrue(element("home.emptyState", in: app).waitForExistence(timeout: 8), "Home shows the real empty state")
+        XCTAssertTrue(element("home.empty", in: app).waitForExistence(timeout: 8), "Home shows the real empty state")
         XCTAssertFalse(element("home.demoBanner", in: app).exists, "the DemoBanner is gone")
         XCTAssertTrue(app.staticTexts["Your first session shows up here."].exists)
         attachScreenshot(app, name: "t18-light-home-after-make-it-yours")
