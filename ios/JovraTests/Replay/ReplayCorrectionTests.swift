@@ -11,6 +11,7 @@ import XCTest
 @MainActor
 final class ReplayCorrectionTests: XCTestCase {
     private let demoID = SessionID(rawValue: "b75c57d3-04df-5b4d-b969-32ed5cbfd97a")
+    private var priorKeyWindows: [ObjectIdentifier: UIWindow] = [:]
 
     private func demoLibrary() async throws -> (URL, LocalCaptureLibrary) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -106,7 +107,7 @@ final class ReplayCorrectionTests: XCTestCase {
         _ = try await store.appendReviewedPoint(winner: .b, startMs: 12_000, endMs: 20_000, for: id.rawValue)
         let library = try LocalCaptureLibrary(root: root)
         let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
-        defer { window.isHidden = true }
+        defer { unmount(window) }
         let view = try XCTUnwrap(window.rootViewController?.view)
         let state = await waitFor("video.state", in: view)
         XCTAssertNotNil(state, "the shared missing-video StateCard")
@@ -114,6 +115,11 @@ final class ReplayCorrectionTests: XCTestCase {
         XCTAssertNotNil(correction, "the point card's correction stays available")
         let timeline = await waitFor("replay.timeline", in: view)
         XCTAssertEqual(timeline?.accessibilityValue, "Point 1, 0–0, 0–0, Jon serving, Jon won")
+        if let timeline {
+            let connected = (timeline as? UIView)?.window === window
+            rotorStage("archive-adjustable-\(NSStringFromClass(type(of: timeline)))-connected-\(connected)")
+            XCTAssertTrue(timeline.accessibilityTraits.contains(.adjustable))
+        }
         timeline?.accessibilityIncrement()
         let moved = await waitForValue(of: "replay.timeline", in: view, prefix: "Point 2,")
         XCTAssertEqual(moved, "Point 2, 0–0, 15–0, Jon serving, Alex won", "VoiceOver's swipe up moves one point")
@@ -149,9 +155,8 @@ final class ReplayCorrectionTests: XCTestCase {
             .filter { $0.activationState == .foregroundActive }
         XCTAssertEqual(scenes.count, 1, "the test requires one actual foreground host scene")
         let scene = try XCTUnwrap(scenes.count == 1 ? scenes.first : nil)
-        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
         let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library, scene: scene)
-        defer { window.isHidden = true; previousKeyWindow?.makeKey() }
+        defer { unmount(window) }
         let view = try XCTUnwrap(window.rootViewController?.view)
         let appeared = await waitFor("replay.scoreboard", in: view)
         let initial = try XCTUnwrap(appeared)
@@ -212,7 +217,7 @@ final class ReplayCorrectionTests: XCTestCase {
         let original = try await library.fileURL(id, relativePath: try XCTUnwrap(saved.recording.segments.first).file.path)
         let originalBytes = try Data(contentsOf: original)
         let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
-        defer { window.isHidden = true }
+        defer { unmount(window) }
         let view = try XCTUnwrap(window.rootViewController?.view)
         let appeared = await waitFor("replay.filter.forehands", in: view)
         let filter = try XCTUnwrap(appeared)
@@ -241,7 +246,7 @@ final class ReplayCorrectionTests: XCTestCase {
         let library = try LocalCaptureLibrary(root: root)
         let saved = try await library.load(id)
         let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
-        defer { window.isHidden = true }
+        defer { unmount(window) }
         let view = try XCTUnwrap(window.rootViewController?.view)
         let shownEstimated = await waitFor("replay.point.estimated", in: view)
         let shownReview = await waitFor("replay.point.needsReview", in: view)
@@ -282,12 +287,11 @@ final class ReplayCorrectionTests: XCTestCase {
             .filter { $0.activationState == .foregroundActive }
         XCTAssertEqual(scenes.count, 1)
         let scene = try XCTUnwrap(scenes.count == 1 ? scenes.first : nil)
-        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
         let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library, scene: scene)
         rotorStage("mounted-in-foreground")
         defer {
             rotorStage("hide-begin")
-            window.isHidden = true; previousKeyWindow?.makeKey()
+            unmount(window)
             rotorStage("hide-complete")
         }
         let view = try XCTUnwrap(window.rootViewController?.view)
@@ -421,14 +425,27 @@ final class ReplayCorrectionTests: XCTestCase {
         let symbol = try XCTUnwrap(dlsym(handle, "_AXSApplicationAccessibilitySetEnabled"))
         typealias SetEnabled = @convention(c) (Bool) -> Void
         unsafeBitCast(symbol, to: SetEnabled.self)(true)
-        let frame = CGRect(x: 0, y: 0, width: 402, height: 874)
-        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: frame)
-        window.frame = frame
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+        let foreground = try XCTUnwrap(scenes.count == 1 ? scenes.first : nil, "one actual foreground host scene")
+        let requested = scene ?? foreground
+        let confirmed = try XCTUnwrap(requested === foreground ? requested : nil, "the requested scene is the active host")
+        let window = UIWindow(windowScene: confirmed)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        if let previous = confirmed.windows.first(where: \.isKeyWindow) {
+            priorKeyWindows[ObjectIdentifier(window)] = previous
+        }
         window.rootViewController = UIHostingController(rootView: ReplayScreen(request: request)
             .environment(AppRouter(selectedTab: .sessions))
             .environment(\.localCaptureLibrary, .ready(library)))
         window.makeKeyAndVisible()
         return window
+    }
+
+    private func unmount(_ window: UIWindow) {
+        window.isHidden = true
+        if let previous = priorKeyWindows.removeValue(forKey: ObjectIdentifier(window)),
+           previous.windowScene === window.windowScene { previous.makeKey() }
     }
 
     private func waitForValue(of identifier: String, in root: NSObject, prefix: String) async -> String? {
