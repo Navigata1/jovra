@@ -482,7 +482,9 @@ struct ReplayScreen: View {
 
     private var marks: [Int] { review.document?.marks.map { $0.map(\.tMs) } ?? [] }
 
-    private var scoreboard: ScoreboardState? { currentPoint.flatMap { index?.scoreboard(before: $0) } }
+    private var scoreboard: ScoreboardState? {
+        index?.scoreboard(atSessionMs: playheadMs, selectedPointID: review.selectedID)
+    }
 
     /// Marking a point is offered while the match is still open and the playhead is past the last point.
     private var canMarkPoint: Bool {

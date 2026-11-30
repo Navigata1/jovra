@@ -451,6 +451,17 @@
           }
         }
       }
+    },
+    "Final result": {
+      "comment": "Replay final folded outcome after the last timed point; not an active point call",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Final result"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

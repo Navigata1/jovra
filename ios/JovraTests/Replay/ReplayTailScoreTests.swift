@@ -44,6 +44,27 @@ import XCTest
         XCTAssertEqual(board.rows.map(\.games), [6, 0])
         XCTAssertEqual(board.rows.map(\.points), ["—", "—"])
         XCTAssertFalse(board.rows.contains(where: \.isServing))
+        XCTAssertEqual(board.finalResult?.scoreline, "6-0")
+        XCTAssertEqual(board.finalResult?.winnerName, "Jon")
+    }
+
+    func testTerminalOutcomeUsesTheFoldedWinnerAndSuffixWithoutServing() async throws {
+        for (type, suffix) in [(SessionEndEventType.retirement, "ret."), (.default, "def.")] {
+            let (root, store, id, events) = try await stored([.a])
+            defer { try? FileManager.default.removeItem(at: root) }
+            var document = try await store.load(id.rawValue)
+            document.id = UUID().uuidString
+            document.match?.log.append(.retirement(.init(id: "ended", seq: events[0].seq + 1,
+                type: type, player: "a", tMs: 3_000)))
+            try await store.create(document)
+            let value = try await index(store, SessionID(rawValue: document.id))
+            let board = try XCTUnwrap(value.scoreboard(atSessionMs: 4_000))
+            XCTAssertEqual(board.finalResult?.winnerName, "Alex")
+            XCTAssertTrue(try XCTUnwrap(board.finalResult?.scoreline).hasSuffix(suffix))
+            XCTAssertFalse(board.rows.contains(where: \.isServing))
+            XCTAssertTrue(board.rows.allSatisfy { $0.points == "—" })
+            XCTAssertEqual(value.scoreboard(before: value.points[0])?.rows.map(\.points), ["0", "0"])
+        }
     }
 
     func testEmptyAndProvisionalTailsDoNotInventAFinalScore() async throws {
@@ -79,6 +100,9 @@ import XCTest
         let value = try await index(store, SessionID(rawValue: document.id))
         XCTAssertEqual(value.scoreboard(before: value.points[0])?.rows.map(\.points), ["0", "0"])
         XCTAssertEqual(value.scoreboard(before: value.points[1])?.rows.map(\.points), ["15", "0"])
+        XCTAssertEqual(value.scoreboard(atSessionMs: 40_000, selectedPointID: value.points[0].id)?.rows.map(\.points), ["0", "0"])
+        XCTAssertEqual(value.scoreboard(atSessionMs: 40_000, selectedPointID: value.points[1].id)?.rows.map(\.points), ["15", "0"])
+        XCTAssertNil(value.scoreboard(atSessionMs: 40_000))
     }
 
     private func stored(_ winners: [Side]) async throws -> (URL, SessionStore, SessionID, [SessionPointEvent]) {
