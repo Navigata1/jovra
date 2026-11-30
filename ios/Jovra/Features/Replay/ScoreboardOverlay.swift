@@ -6,9 +6,22 @@ struct ScoreboardOverlay: View {
     var state: ScoreboardState
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            rows(useTeamLetters: false).fixedSize(horizontal: true, vertical: false)
-            rows(useTeamLetters: true)
+        Group {
+            if let final = state.finalResult {
+                VStack(alignment: .leading, spacing: Space.half) {
+                    Text("Final result", tableName: "Replay").font(.caption)
+                    Text(verbatim: final.playerNames.joined(separator: " · "))
+                    if let winner = final.winnerName {
+                        Text(String(localized: "\(winner) won", table: "Replay"))
+                    }
+                    Text(verbatim: final.scoreline).monospacedDigit().foregroundStyle(.jovra(.accent))
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    rows(useTeamLetters: false).fixedSize(horizontal: true, vertical: false)
+                    rows(useTeamLetters: true)
+                }
+            }
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(.jovra(.textOnEditorial))
@@ -52,6 +65,12 @@ struct ScoreboardOverlay: View {
 
     /// "Jon 4 games, 30. Alex 3 games, 15. Alex serving."
     private var spoken: String {
+        if let final = state.finalResult {
+            var parts = [String(localized: "Final result", table: "Replay"), final.playerNames.joined(separator: ", ")]
+            if let winner = final.winnerName { parts.append(String(localized: "\(winner) won", table: "Replay")) }
+            parts.append(final.scoreline)
+            return parts.joined(separator: ". ")
+        }
         var parts = state.rows.map { row in
             String(localized: "\(row.name) \(JovraFormat.count(row.games)) games, \(row.points)", table: "Replay",
                    comment: "VoiceOver: one scoreboard row, e.g. “Jon 4 games, 30”")

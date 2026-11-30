@@ -119,7 +119,18 @@ struct ScoreboardState: Equatable, Sendable {
         let points: String
         let isServing: Bool
     }
+    struct FinalResult: Equatable, Sendable {
+        let scoreline: String
+        let winnerName: String?
+        let playerNames: [String]
+    }
     let rows: [Row]
+    let finalResult: FinalResult?
+
+    init(rows: [Row], finalResult: FinalResult? = nil) {
+        self.rows = rows
+        self.finalResult = finalResult
+    }
 }
 
 /// Every point of one fold, with the lookups Replay needs: filters, the point at the playhead and the scoreboard.
@@ -128,6 +139,7 @@ struct ReplayPointIndex: Sendable {
     let nameA: String
     let nameB: String
     let selfSide: Side?
+    private let scoreAfterLastPoint: ScoreboardState?
     private let strokesByOrigin: [String: Set<SessionShotStroke>]
 
     init(document: SessionDocument, timeline: MatchTimeline) {
@@ -162,6 +174,7 @@ struct ReplayPointIndex: Sendable {
             built.append(Self.point(record, number: built.count + 1, origin: origin(record.id), players: players, names: names))
         }
         points = built
+        scoreAfterLastPoint = Self.trailingScore(timeline, names: names)
     }
 
     private static func point(_ record: TimelinePointRecord, number: Int, origin: String,
@@ -181,6 +194,27 @@ struct ReplayPointIndex: Sendable {
             isBreakPoint: record.pressure.value?.breakPoint == true,
             endType: record.endType, serveNumber: record.serveNumber.value?.rawValue,
             startMs: record.tStartMs, endMs: record.tEndMs)
+    }
+
+    /// `next` is the fold's score after its final event. A finished match has a result, not a next point call.
+    private static func trailingScore(_ timeline: MatchTimeline, names: (a: String, b: String)) -> ScoreboardState? {
+        if let next = timeline.next.value, let call = calls(next.call, serverSide: next.serverSide) {
+            return ScoreboardState(rows: [
+                .init(side: .a, name: names.a, games: next.before.games.A, points: call.a, isServing: next.serverSide == .a),
+                .init(side: .b, name: names.b, games: next.before.games.B, points: call.b, isServing: next.serverSide == .b),
+            ])
+        }
+        guard !timeline.match.provisional,
+              [.completed, .retired, .defaulted, .walkover].contains(timeline.match.status),
+              let scoreline = timeline.match.scoreline.value, !scoreline.isEmpty else { return nil }
+        let winner = timeline.match.winner.value.flatMap { Side(rawValue: $0.rawValue) }
+        // Some terminal outcomes have no set record. Retain the known final result without inventing games.
+        let rows: [ScoreboardState.Row] = timeline.sets.last.map { set in [
+            .init(side: .a, name: names.a, games: set.games.A, points: "—", isServing: false),
+            .init(side: .b, name: names.b, games: set.games.B, points: "—", isServing: false),
+        ] } ?? []
+        return ScoreboardState(rows: rows, finalResult: .init(scoreline: scoreline,
+            winnerName: winner.map { $0 == .a ? names.a : names.b }, playerNames: [names.a, names.b]))
     }
 
     /// The call with side A first.
@@ -223,9 +257,23 @@ struct ReplayPointIndex: Sendable {
         return points.first { ($0.startMs ?? .max) > time } ?? points.last
     }
 
-    /// The score before the point at the playhead (screens.md S10 data bindings).
-    func scoreboard(atSessionMs time: Int) -> ScoreboardState? {
-        point(atSessionMs: time).flatMap(scoreboard(before:))
+    /// Containing-point boundaries stay inclusive. Only footage strictly after the last timed point uses
+    /// the final fold; an explicitly selected untimed point retains its before-point score.
+    func scoreboard(atSessionMs time: Int, selectedPointID: String? = nil) -> ScoreboardState? {
+        guard let current = point(atSessionMs: time) else { return nil }
+        if let start = current.startMs, let end = current.endMs, start <= time, time <= end {
+            return scoreboard(before: current)
+        }
+        if let selected = selectedPointID.flatMap({ id in points.first { $0.id == id } }),
+           selected.startMs == nil || selected.endMs == nil {
+            return scoreboard(before: selected)
+        }
+        if let end = points.compactMap(\.endMs).max(), time > end {
+            guard points.last?.endMs != nil else { return nil }
+            return scoreAfterLastPoint
+        }
+        guard current.startMs != nil, current.endMs != nil else { return nil }
+        return scoreboard(before: current)
     }
 
     func scoreboard(before point: ReplayPoint) -> ScoreboardState? {
