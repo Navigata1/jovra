@@ -84,6 +84,7 @@ final class HomeDashboardUITests: XCTestCase {
         print("Home fraction visibility: popover \(popover.frame), value \(value.frame), definition \(definition.frame), app \(app.frame)")
         attachScreenshot(app, name: "home-light-fraction-containment")
         XCTAssertFalse(viewport.isNull || viewport.isEmpty)
+        XCTAssertTrue(app.frame.contains(popover.frame), "the whole fraction presentation, including provenance, must fit the app")
         XCTAssertEqual(value.label, "First serves in · Latest match")
         XCTAssertEqual(value.value as? String, "67 percent, 40 of 60, manual, sample data")
         XCTAssertTrue(viewport.contains(value.frame), "the complete title, value and fraction must fit the presentation")
