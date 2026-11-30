@@ -6,6 +6,28 @@ import XCTest
 
 final class ReplaySegmentTimelineTests: XCTestCase {
     @MainActor
+    func testAnOlderSegmentOpenCannotReplaceANewerSelection() async throws {
+        let fixture = try await PausedReplayFixture.record()
+        defer { fixture.remove() }
+        let gate = SegmentOpenGate()
+        let model = ReplayPlaybackModel(sampleMedia: nil, openController: gate.open)
+        defer { gate.release(); model.close() }
+        await model.open(library: fixture.library, session: fixture.id)
+        gate.heldName = URL(fileURLWithPath: fixture.recording.segments[0].file.path).lastPathComponent
+        let old = Task { await model.selectSegment(fixture.recording.segments[0].id) }
+        try await gate.waitUntilEntered()
+        await model.selectSegment(fixture.recording.segments[1].id)
+        XCTAssertEqual(model.sessionOffsetMs, 5_000)
+        let newest = try XCTUnwrap(model.controller)
+        gate.release()
+        await old.value
+        XCTAssertEqual(model.selectedSegmentID, fixture.recording.segments[1].id)
+        XCTAssertTrue(model.controller === newest)
+        XCTAssertEqual(model.sessionOffsetMs, 5_000)
+        XCTAssertNil(gate.heldController?.player.currentItem, "A superseded real player is closed")
+    }
+
+    @MainActor
     func testSeekingARecordedLaterSegmentUsesItsSessionOffsetAndKeepsThePauseGap() async throws {
         let fixture = try await PausedReplayFixture.record()
         defer { fixture.remove() }
@@ -27,6 +49,32 @@ final class ReplaySegmentTimelineTests: XCTestCase {
         let after = try await fixture.originalBytes()
         XCTAssertEqual(after, before)
     }
+}
+
+/// Gates the external media-open boundary after a real player is ready; it does not replace the
+/// controller or the app's selection logic. The caller explicitly releases the older completion.
+@MainActor
+private final class SegmentOpenGate {
+    var heldName: String?
+    var heldController: PlaybackController?
+    private var continuation: CheckedContinuation<Void, Never>?
+    func open(_ url: URL, _ proxies: URL?) async throws -> PlaybackController {
+        let controller = try await PlaybackController.open(url: url, proxyDirectory: proxies)
+        if url.lastPathComponent == heldName {
+            heldController = controller
+            await withCheckedContinuation { continuation = $0 }
+        }
+        return controller
+    }
+    func waitUntilEntered() async throws {
+        for _ in 0..<1_000 {
+            if continuation != nil { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTFail("The requested real media open did not reach its gate")
+        throw CocoaError(.coderReadCorrupt)
+    }
+    func release() { continuation?.resume(); continuation = nil }
 }
 
 /// Uses the production sample-buffer writer, pause/resume journal and SessionStore handoff. The
