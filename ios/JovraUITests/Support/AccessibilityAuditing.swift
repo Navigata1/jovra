@@ -60,7 +60,8 @@ enum AccessibilityAudit {
     }
 
     static func scrollViewport(_ scrollFrame: CGRect, in appFrame: CGRect, top: CGFloat) -> CGRect {
-        guard !scrollFrame.isNull, !scrollFrame.isEmpty, !appFrame.isNull, !appFrame.isEmpty,
+        guard !scrollFrame.isNull, !scrollFrame.isEmpty, !scrollFrame.isInfinite,
+              !appFrame.isNull, !appFrame.isEmpty, !appFrame.isInfinite,
               [scrollFrame.minX, scrollFrame.maxX, scrollFrame.minY, scrollFrame.maxY,
                appFrame.minX, appFrame.maxX, appFrame.minY, appFrame.maxY, top].allSatisfy({ $0.isFinite }) else { return .null }
         let intersection = scrollFrame.intersection(appFrame)
