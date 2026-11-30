@@ -58,10 +58,23 @@ final class SessionLibraryUITests: XCTestCase {
 
     @MainActor
     func testSavedRecordingCardOpensReplayWithTheLibraryInLandscape() throws {
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication.launchJovra {
             $0.library = .fresh; $0.recordFixtureSessionSeconds = 3; $0.startRoute = "sessions"
         }
-        defer { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock {
+            await MainActor.run {
+                let activeApp = XCUIApplication()
+                XCUIDevice.shared.orientation = .portrait
+                if activeApp.state != .runningForeground { activeApp.activate() }
+                let restored = NSPredicate { _, _ in activeApp.frame.height > activeApp.frame.width }
+                let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: restored, object: nil)], timeout: 10)
+                activeApp.terminate()
+                XCTAssertEqual(result, .completed, "Restore the actual portrait window before returning this simulator")
+            }
+        }
+        let portrait = NSPredicate { _, _ in app.frame.height > app.frame.width }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)], timeout: 10), .completed)
         XCUIDevice.shared.orientation = .landscapeLeft
         let landscape = NSPredicate { _, _ in app.frame.width > app.frame.height }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 10), .completed)
