@@ -397,6 +397,17 @@
         }
       }
     },
+    "Partially saved. Some video could not be verified.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partially saved. Some video could not be verified."
+          }
+        }
+      }
+    },
     "Pause": {
       "comment": "Bounded singles setup or capture control",
       "localizations": {
