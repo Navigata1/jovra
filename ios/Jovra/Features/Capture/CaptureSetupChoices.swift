@@ -8,6 +8,9 @@ struct CaptureSetupChoices: Hashable, Codable, Sendable {
     var title = ""
     var playerA = ""
     var playerB = ""
+    /// Stable identity and playing details chosen in session setup; absent in older restored drafts.
+    var playerADetails: SessionSetup.Player?
+    var playerBDetails: SessionSetup.Player?
     var format = Format.bestOfThree
     var noAd = false
     var firstServer = Player.a
@@ -33,9 +36,11 @@ struct CaptureSetupChoices: Hashable, Codable, Sendable {
 
     var seed: CaptureSessionSeed {
         let names = [playerA, playerB].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let details = [playerADetails, playerBDetails]
         let players = names.enumerated().map { index, name in
-            SessionPlayer(id: index == 0 ? "player-a" : "player-b", displayName: name,
-                          handedness: .unknown, backhand: .unknown, isSelf: index == 0)
+            SessionPlayer(id: details[index]?.id ?? (index == 0 ? "player-a" : "player-b"), displayName: name,
+                          handedness: details[index]?.handedness ?? .unknown,
+                          backhand: details[index]?.backhand ?? .unknown, isSelf: index == 0)
         }
         return CaptureSessionSeed(title: title.trimmingCharacters(in: .whitespacesAndNewlines), players: players,
             format: format.rules(gameScoring: noAd ? .noAd : .ad),
