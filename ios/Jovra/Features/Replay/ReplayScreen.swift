@@ -26,7 +26,6 @@ struct ReplayScreen: View {
     @State private var wideWindow = false
     @State private var isFullScreen = false
     @State private var toasts = ToastCenter()
-    @Namespace private var rotorNamespace
 
     init(request: ReplayRequest) {
         self.request = request
@@ -287,21 +286,10 @@ struct ReplayScreen: View {
 
     @ViewBuilder private var controls: some View {
         VStack(alignment: .leading, spacing: 0) {
-            EventTimeline(points: timelinePoints, marks: marks, current: currentPoint, playheadMs: playheadMs,
+            EventTimeline(points: timelinePoints, rotorPoints: index?.points, marks: marks, current: currentPoint, playheadMs: playheadMs,
                           durationMs: durationMs,
                           decorations: ReplayTimelineDecorations.items(for: context, durationMs: durationMs),
                           onScrub: scrub(toMs:), onScrubEnded: finishScrub(atMs:), onSelectPoint: select)
-                .accessibilityRotorEntry(id: "timeline", in: rotorNamespace)
-                .accessibilityRotor(Text("Points", tableName: "Replay")) {
-                    ForEach(index?.points ?? []) { point in
-                        AccessibilityRotorEntry(Text(verbatim: point.spokenLabel), id: "timeline", in: rotorNamespace) { select(point) }
-                    }
-                }
-                .accessibilityRotor(Text("Needs review", tableName: "Replay")) {
-                    ForEach(index?.points(matching: .needsReview) ?? []) { point in
-                        AccessibilityRotorEntry(Text(verbatim: point.spokenLabel), id: "timeline", in: rotorNamespace) { select(point) }
-                    }
-                }
             HStack {
                 ReplayTimeReadout(playheadMs: playheadMs, durationMs: durationMs)
                 Spacer(minLength: 0)

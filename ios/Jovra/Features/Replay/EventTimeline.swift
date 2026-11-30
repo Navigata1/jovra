@@ -7,6 +7,7 @@ import SwiftUI
 /// VoiceOver adjusts it one point at a time and reads the point ("Point 42, 4–3, 30–15, …").
 struct EventTimeline: View {
     var points: [ReplayPoint]
+    var rotorPoints: [ReplayPoint]? = nil
     var marks: [Int]
     var current: ReplayPoint?
     var playheadMs: Int
@@ -34,6 +35,7 @@ struct EventTimeline: View {
                     playhead(width: width)
                 }
                 .frame(maxHeight: .infinity)
+                .accessibilityHidden(true) // Native semantics below describe this same drawing.
                 .contentShape(Rectangle())
                 .gesture(TimelinePanGesture(width: width, frameCount: units, inset: Self.inset,
                                             onScrub: onScrub, onScrubEnded: onScrubEnded))
@@ -45,18 +47,10 @@ struct EventTimeline: View {
                 })
             }
             .frame(height: HitTarget.minimum)
-            .accessibilityElement()
-            .accessibilityLabel(Text("Points timeline", tableName: "Replay"))
-            .accessibilityValue(Text(verbatim: spokenValue))
-            .accessibilityHint(Text("Swipe up or down to move to the next or previous point.", tableName: "Replay"))
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: step(1)
-                case .decrement: step(-1)
-                @unknown default: break
-                }
+            .overlay {
+                ReplayTimelineAccessibility(points: rotorPoints ?? points, current: current, durationMs: durationMs,
+                    value: spokenValue, onStep: step, onSelect: onSelectPoint)
             }
-            .accessibilityIdentifier("replay.timeline")
             labels
         }
     }
