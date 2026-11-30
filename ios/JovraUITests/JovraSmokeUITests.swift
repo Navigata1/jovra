@@ -23,19 +23,19 @@ final class JovraSmokeUITests: XCTestCase {
     }
 
     @MainActor
-    func testHomeInDarkAppearance() throws { try visitTabInDarkAppearance(at: 0) }
+    func testHomeInDarkAppearance() throws { try visitTabInDarkAppearance(.home) }
 
     @MainActor
-    func testSessionsInDarkAppearance() throws { try visitTabInDarkAppearance(at: 1) }
+    func testSessionsInDarkAppearance() throws { try visitTabInDarkAppearance(.sessions) }
 
     @MainActor
-    func testRecordInDarkAppearance() throws { try visitTabInDarkAppearance(at: 2) }
+    func testRecordInDarkAppearance() throws { try visitTabInDarkAppearance(.record) }
 
     @MainActor
-    func testInsightsInDarkAppearance() throws { try visitTabInDarkAppearance(at: 3) }
+    func testInsightsInDarkAppearance() throws { try visitTabInDarkAppearance(.insights) }
 
     @MainActor
-    func testProfileInDarkAppearance() throws { try visitTabInDarkAppearance(at: 4) }
+    func testProfileInDarkAppearance() throws { try visitTabInDarkAppearance(.profile) }
 
     @MainActor
     func testFullScreenRouteHidesTabsAndReturns() throws {
@@ -141,7 +141,11 @@ final class JovraSmokeUITests: XCTestCase {
 
     /// Each dark tab gets a fresh app launch and its own result. A timed-out audit fails that test.
     @MainActor
-    private func visitTabInDarkAppearance(at index: Int) throws {
+    private func visitTabInDarkAppearance(_ tab: ShellTab) throws {
+        guard let index = tabs.firstIndex(where: { $0.identifier == tab.identifier }) else {
+            XCTFail("Smoke coverage is missing \(tab.identifier)")
+            return
+        }
         let app = launch(appearance: .dark)
         defer { app.terminate() }
         XCTAssertTrue(app.otherElements["brand.lockup"].exists || app.images["brand.lockup"].exists, "brand lockup is visible")
