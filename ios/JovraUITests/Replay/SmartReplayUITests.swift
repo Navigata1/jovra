@@ -13,7 +13,10 @@ final class SmartReplayUITests: XCTestCase {
     static let durationMs = 3_240_000
 
     override func setUp() { continueAfterFailure = false }
-    override func tearDown() { XCUIDevice.shared.orientation = .portrait }
+    override func tearDown() async throws {
+        await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+        try await super.tearDown()
+    }
 
     @MainActor
     func testDemoPoint42ShowsTheFoldedScoreboardPointCardAndSpokenLabel() throws {
