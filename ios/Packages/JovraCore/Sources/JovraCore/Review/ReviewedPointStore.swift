@@ -36,7 +36,10 @@ public extension SessionStore {
         }
         // Winner-only edits preserve facts already reviewed. Confirming a detected block is a
         // separate, fuller review operation; this path never upgrades unexamined estimates.
-        guard var outcome = point.reviewed, point.reviewState == .reviewed,
+        // A point the player entered by hand and flagged (needs review) may be decided here too:
+        // choosing its winner is the review (T28, one-tap correction on Replay's point card).
+        let decidable = point.reviewState == .reviewed || point.reviewState == .needsReview
+        guard var outcome = point.reviewed, decidable,
               outcome.provenance != .estimated else {
             throw PointReviewError.reviewedOutcomeRequired
         }
@@ -45,7 +48,7 @@ public extension SessionStore {
         outcome.capabilityId = nil; outcome.capabilityVersion = nil; outcome.confidence = nil
         point.id = UUID().uuidString; point.seq = try nextReviewSequence(input.log)
         point.supersedes = pointID; point.insertBefore = nil
-        point.at = Date.now.ISO8601Format(); point.reviewed = outcome
+        point.at = Date.now.ISO8601Format(); point.reviewed = outcome; point.reviewState = .reviewed
         try commitReview(point, input: input, sessionID: id)
         return point
     }

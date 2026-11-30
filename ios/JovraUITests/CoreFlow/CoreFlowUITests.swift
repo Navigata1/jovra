@@ -24,22 +24,26 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["capture.saved"].waitForExistence(timeout: 20))
         app.buttons["capture.openLibrary"].tap()
         openSavedSession(named: title, in: app)
-        XCTAssertTrue(app.buttons["replay.play"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["replay.sample"].exists)
-        XCTAssertTrue(app.staticTexts["replay.frame"].waitForExistence(timeout: 20))
-        app.buttons["replay.frame.next"].tap()
-        let nextFrame = NSPredicate { _, _ in app.staticTexts["replay.frame"].label.hasPrefix("f 1 ·") }
+        XCTAssertTrue(app.buttons["transport.playPause"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["replay.sample"].firstMatch.exists)
+        let readout = app.buttons["playback.readout"]
+        XCTAssertTrue(readout.waitForExistence(timeout: 20))
+        app.buttons["transport.nextFrame"].tap()
+        let nextFrame = NSPredicate { _, _ in (readout.value as? String)?.hasPrefix("f 1 ·") == true }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: nextFrame, object: nil)], timeout: 10), .completed)
+        openPointReview(in: app)
         for (index, winner) in ["A", "A", "A", "B"].enumerated() {
             replace(app.textFields["review.startMs"], with: String(index * 500))
             replace(app.textFields["review.endMs"], with: String((index + 1) * 500))
-            reveal(app.buttons["review.add." + winner], in: app)
+            revealReplayControl(app.buttons["review.add." + winner], in: app)
             app.buttons["review.add." + winner].tap()
             XCTAssertTrue(app.buttons["review.point.\(index + 1)"].waitForExistence(timeout: 10))
         }
-        reveal(app.buttons["review.point.1"], in: app); app.buttons["review.point.1"].tap()
-        reveal(app.buttons["review.correct.B"], in: app); app.buttons["review.correct.B"].tap()
-        reveal(app.buttons["review.point.2"], in: app); app.buttons["review.point.2"].tap()
+        revealReplayControl(app.buttons["review.point.1"], in: app); app.buttons["review.point.1"].tap()
+        revealReplayControl(app.buttons["review.correct.B"], in: app); app.buttons["review.correct.B"].tap()
+        let toast = app.descendants(matching: .any).matching(identifier: "toast").firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 3), "Correction shows its recalculation notice")
+        revealReplayControl(app.buttons["review.point.2"], in: app); app.buttons["review.point.2"].tap()
         XCTAssertTrue(app.staticTexts["review.scoreBefore"].label.contains("0–15"))
         XCTAssertTrue(app.staticTexts["review.pointsWon.A"].label.contains("2/4"))
         XCTAssertTrue(app.staticTexts["review.score.sample"].waitForExistence(timeout: 5), "Synthetic selected score stays labelled beside its value")
@@ -47,8 +51,10 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["review.firstServes.A"].label.hasSuffix("—"))
         XCTAssertTrue(app.staticTexts["review.shots"].label.hasSuffix("—"))
         attachScreenshot(app, name: "replay-reviewed-correction")
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 8), "The corrected score remains after the notice leaves")
+        attachScreenshot(app, name: "replay-correction-after-notice")
         try auditScreen(app, scrollIdentifier: "replay.scroll")
-        reveal(app.buttons["replay.export"], in: app); app.buttons["replay.export"].tap()
+        revealReplayControl(app.buttons["replay.export"], in: app); app.buttons["replay.export"].tap()
         XCTAssertTrue(app.textFields["export.from"].waitForExistence(timeout: 15))
         replace(app.textFields["export.from"], with: "0")
         replace(app.textFields["export.to"], with: "1000")
@@ -62,18 +68,14 @@ final class CoreFlowUITests: XCTestCase {
         app.buttons["replay.close"].tap(); app.terminate(); app.launch()
         app.buttons["tab.sessions"].tap()
         openSavedSession(named: title, in: app)
-        reveal(app.buttons["review.point.2"], in: app); app.buttons["review.point.2"].tap()
+        openPointReview(in: app)
+        revealReplayControl(app.buttons["review.point.2"], in: app); app.buttons["review.point.2"].tap()
         XCTAssertTrue(app.staticTexts["review.scoreBefore"].label.contains("0–15"))
     }
 
     @MainActor private func replace(_ field: XCUIElement, with text: String) {
-        reveal(field, in: XCUIApplication()); field.tap()
+        revealReplayControl(field, in: XCUIApplication()); field.tap()
         let count = (field.value as? String)?.count ?? 0
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + text + "\n")
-    }
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<6 { if element.isHittable { return }; app.swipeUp() }
-        for _ in 0..<6 { if element.isHittable { return }; app.swipeDown() }
-        XCTAssertTrue(element.isHittable)
     }
 }

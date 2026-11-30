@@ -34,7 +34,7 @@ final class FilesImportTests: XCTestCase {
         XCTAssertGreaterThan(decoded.videoFrames, 0)
         let replay = ReplayPlaybackModel()
         await replay.open(library: reopened, session: id)
-        XCTAssertNotNil(replay.player)
+        XCTAssertTrue(replay.controller != nil || replay.fallbackPlayer != nil, "the imported original plays")
         replay.close()
         let review = ReviewedPointModel()
         await review.open(library: reopened, session: id)

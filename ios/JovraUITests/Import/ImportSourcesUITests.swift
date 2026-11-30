@@ -184,6 +184,53 @@ final class ImportSourcesUITests: XCTestCase {
         app.terminate()
     }
 
+    @MainActor
+    func testReplayMenuOffersCaptionsOnAnImportedCaptionedRecording() throws {
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "replay-caption-cfr", withExtension: "mp4"))
+        let app = try openImportedReplay(source)
+        let captions = app.buttons["Captions (CC)"]
+        XCTAssertTrue(captions.waitForExistence(timeout: 5))
+        captions.tap()
+        XCTAssertTrue(app.buttons["replay.more"].waitForExistence(timeout: 5))
+        app.buttons["replay.more"].tap()
+        XCTAssertTrue(captions.waitForExistence(timeout: 5))
+        captions.tap()
+    }
+
+    @MainActor
+    func testReplayMenuKeepsPointCaptionsButOmitsMediaCaptionsForAPlainImport() throws {
+        let source = try fixture("h264-1080p30-landscape.mp4")
+        let app = try openImportedReplay(source)
+        XCTAssertFalse(app.buttons["Captions (CC)"].exists)
+        XCTAssertTrue(app.buttons["Point captions"].exists)
+    }
+
+    @MainActor
+    private func openImportedReplay(_ source: URL) throws -> XCUIApplication {
+        let local = scratch.appendingPathComponent(source.lastPathComponent)
+        try FileManager.default.copyItem(at: source, to: local)
+        let app = XCUIApplication.launchJovra {
+            $0.demo = .off
+            $0.library = .fresh
+            $0.importSelection = [local.path]
+        }
+        openImport(app, source: "files")
+        app.buttons["import.choose"].tap()
+        let view = app.buttons["processing.viewSession"]
+        XCTAssertTrue(view.waitForExistence(timeout: 30))
+        reveal(view, in: app)
+        XCTAssertTrue(view.isEnabled)
+        view.tap()
+        let more = app.buttons["replay.more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        // Playback and its available media-selection group load asynchronously on Replay.
+        let controls = app.descendants(matching: .any).matching(identifier: "transport").firstMatch
+        XCTAssertTrue(controls.waitForExistence(timeout: 15))
+        more.tap()
+        XCTAssertTrue(app.buttons["Point captions"].waitForExistence(timeout: 5))
+        return app
+    }
+
     // MARK: Helpers
 
     @MainActor
