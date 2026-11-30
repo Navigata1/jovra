@@ -169,7 +169,7 @@ final class ImportSourcesUITests: XCTestCase {
         // The results, not the sources: "Your imports" near the top of the viewport, then (at standard sizes,
         // where the three rows fit) the held duplicate's actions must be in view too.
         scrollIntoViewport(app.staticTexts["Your imports"], in: app, at: 0.05)
-        if size == nil {
+        if contentSize == nil {
             XCTAssertTrue(isInViewport(app.buttons["import.row.importAnyway"], in: app), "the duplicate row is in the screenshot")
             XCTAssertTrue(isInViewport(rowSummary(app, containing: "Old camera \(slug) \(run).mov"), in: app),
                           "the unsupported row is in the screenshot")
@@ -180,7 +180,7 @@ final class ImportSourcesUITests: XCTestCase {
         attachScreenshot(app, name: "s07-\(slug)-import-results")
         // Every audit type, contrast included. At AX5 only, the helper's one logged exception applies: a contrast
         // finding on a SwiftUI node it cannot place, while tile text runs under the tab bar (see the helper).
-        try auditScreen(app, allowUnplacedContrastUnderTabBar: size == .accessibility5)
+        try auditScreen(app, allowUnplacedContrastUnderTabBar: contentSize == .accessibility5)
         app.terminate()
     }
 
