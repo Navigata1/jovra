@@ -166,7 +166,13 @@ struct ReplayScreen: View {
             if let board = scoreboard { ScoreboardOverlay(state: board) }
         } topTrailing: {
             if playback.isSample {
-                SampleBadge.video.accessibilityIdentifier("replay.sample")
+                ViewThatFits(in: .horizontal) {
+                    SampleBadge.video.fixedSize(horizontal: true, vertical: false)
+                    SampleBadge(size: .small, onForest: true)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Sample video (synthetic)", tableName: "DesignSystem.Video"))
+                .accessibilityIdentifier("replay.sample")
             }
         } bottomBar: {
             videoBar

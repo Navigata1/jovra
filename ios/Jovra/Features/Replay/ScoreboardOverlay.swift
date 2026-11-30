@@ -6,13 +6,30 @@ struct ScoreboardOverlay: View {
     var state: ScoreboardState
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            rows(useTeamLetters: false).fixedSize(horizontal: true, vertical: false)
+            rows(useTeamLetters: true)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.jovra(.textOnEditorial))
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, Space.x1 + Space.half)
+        .padding(.vertical, Space.x1)
+        .background(Color.jovra(.editorial), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(spoken))
+        .accessibilityIdentifier("replay.scoreboard")
+        .layoutPriority(2)
+    }
+
+    /// Keep both point values and the server visible, including when a long player name cannot fit.
+    private func rows(useTeamLetters: Bool) -> some View {
         Grid(alignment: .leading, horizontalSpacing: Space.x1 + Space.half, verticalSpacing: Space.half) {
             ForEach(state.rows, id: \.side) { row in
                 GridRow {
                     HStack(spacing: Space.half) {
-                        Text(verbatim: row.name)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                        Text(verbatim: useTeamLetters ? row.side.rawValue : row.name)
+                            .fixedSize(horizontal: true, vertical: false)
                         Image(systemName: "tennisball.fill")
                             .font(.caption2)
                             .foregroundStyle(.jovra(.accent))
@@ -31,16 +48,6 @@ struct ScoreboardOverlay: View {
                 }
             }
         }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.jovra(.textOnEditorial))
-        // The overlay sits on the picture: it stops growing before it would cover the court.
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .padding(.horizontal, Space.x1 + Space.half)
-        .padding(.vertical, Space.x1)
-        .background(Color.jovra(.editorial), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(spoken))
-        .accessibilityIdentifier("replay.scoreboard")
     }
 
     /// "Jon 4 games, 30. Alex 3 games, 15. Alex serving."
