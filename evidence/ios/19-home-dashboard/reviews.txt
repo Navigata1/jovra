@@ -12,3 +12,5 @@ s03-ax5-demo-trend: Claude (T19 agent) — AX5: the section title and its Sample
 s03-light-empty: Claude (T19 agent) — no reference for this state; spec S03 States "Empty": greeting without a name ("Good morning."), hero, then one card "Your first session shows up here." with Record a session and Import a video, and no zero-filled tiles (issue #21 acceptance: Record and Import actions).
 s03-dark-empty: Claude (T19 agent) — the empty state in dark; same content as s03-light-empty, audit passed.
 s03-ax5-empty: Claude (T19 agent) — the empty state at AX5; text wraps, both actions remain full-width buttons, audit passed.
+# 2026-11-30 qualification of retained historical evidence. Original images remain unchanged.
+s03-ax5-demo-trend: IDC — Historical image duplicates s03-ax5-demo-steps byte for byte (SHA-256 26111d6f2324c288265524566eaaf1718f941dca456cecfe8d8c976ed1928a8d). The earlier review does not prove the trend chart or first/last x-axis labels were visible. Current unique/full-viewport evidence targeting and actual AX5 verification remain pending; see 2026-11-30-reconciliation.md.
