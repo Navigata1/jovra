@@ -315,8 +315,8 @@ final class ReplayCorrectionTests: XCTestCase {
         // UIKit's currentItem names the actual current target. Do not invent an unmounted first entry.
         var current = UIAccessibilityCustomRotorItemResult(targetElement: timeline, targetRange: nil)
         var focusedTarget: NSObject? = timeline
-        let steps: [(UIAccessibilityCustomRotorDirection, Int)] = [(.next, 2), (.previous, 1)]
-            + (2...124).map { (UIAccessibilityCustomRotorDirection.next, $0) }
+        let steps: [(UIAccessibilityCustomRotor.Direction, Int)] = [(.next, 2), (.previous, 1)]
+            + (2...124).map { (UIAccessibilityCustomRotor.Direction.next, $0) }
         var visited: Set<String> = []
         for (direction, number) in steps {
             rotorStage("search-\(number)-begin")
