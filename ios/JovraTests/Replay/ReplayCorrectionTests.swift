@@ -170,9 +170,11 @@ final class ReplayCorrectionTests: XCTestCase {
         XCTAssertFalse(board.accessibilityFrame.isEmpty)
         XCTAssertTrue(window.convert(window.bounds, to: nil).contains(board.accessibilityFrame),
                       "the terminal overlay's native AX frame must be inside the owned presentation")
+        var didRender = false
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            didRender = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
+        XCTAssertTrue(didRender, "the attachment must contain the actual hosted native hierarchy")
         let attachment = XCTAttachment(image: image)
         attachment.name = "replay-terminal-score-hosted-native"
         attachment.lifetime = .keepAlways
