@@ -34,6 +34,8 @@ extension CaptureSetupChoices {
         title = SetupCopy.sessionName(setup)
         playerA = setup.me.trimmedName
         playerB = setup.opponent.trimmedName
+        playerADetails = setup.me
+        playerBDetails = setup.opponent
         self.format = match
         noAd = format.gameScoring == .noAd
         firstServer = setup.effectiveFirstServer == .me ? .a : .b

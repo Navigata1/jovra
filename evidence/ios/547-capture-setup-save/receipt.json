@@ -1,0 +1,103 @@
+{
+  "base": "35e425adc30155e33f68b8d0dd248b0f3f9ea464",
+  "testedHead": "1373aa0c0cecdab74ca99075a03a086cd5aba4f2",
+  "host": {
+    "runs": [
+      {
+        "path": "01-player-save-red",
+        "sourceHead": "1d8830d9e0b398cccca38527c4e942a906d3699c",
+        "exit": 1,
+        "methods": 0,
+        "failedAssertions": 0,
+        "minimumInternalFreeBytes": 28147331072,
+        "rawLogSha256": "50d7179ebd4c4f23d4991fab0056061648a407e0a353b7fefdaa2301ea5a982d",
+        "kind": "compile failure with no tests executed"
+      },
+      {
+        "path": "02-player-save-red",
+        "sourceHead": "7d6846f623c0de6953838ae967aa684123fcf0c1",
+        "exit": 1,
+        "methods": 1,
+        "failedAssertions": 4,
+        "minimumInternalFreeBytes": 27923689472,
+        "rawLogSha256": "98c51e3d876dc62f3676a17b11259bc7cb419fe719b9b9892ada4d688bd6346f",
+        "kind": "executed XCTest methods"
+      },
+      {
+        "path": "03-player-save-green",
+        "sourceHead": "02e2db91626db3e18eea1624f7a5f37b4e0d52dd",
+        "exit": 0,
+        "methods": 1,
+        "failedAssertions": 0,
+        "minimumInternalFreeBytes": 27548741632,
+        "rawLogSha256": "b46bc019e3f0c1c1965d98ec360871193fcd26ef2031343defb1efedfe4dee08",
+        "kind": "executed XCTest methods"
+      },
+      {
+        "path": "04-selected-output-controls",
+        "sourceHead": "1373aa0c0cecdab74ca99075a03a086cd5aba4f2",
+        "exit": 0,
+        "methods": 4,
+        "failedAssertions": 0,
+        "minimumInternalFreeBytes": 20238548992,
+        "rawLogSha256": "01f7ce42fc81e96483df94bcd60c1f4b569931f864ac5754a0eb557be3de264a",
+        "kind": "executed XCTest methods"
+      },
+      {
+        "path": "05-capture-save-regressions",
+        "sourceHead": "1373aa0c0cecdab74ca99075a03a086cd5aba4f2",
+        "exit": 0,
+        "methods": 13,
+        "failedAssertions": 0,
+        "minimumInternalFreeBytes": 21399207936,
+        "rawLogSha256": "f8364b5883ff1536642fc733bb2019a7c89354f64a46e784e03c497b070a2a99",
+        "kind": "executed XCTest methods"
+      }
+    ],
+    "corroborationScenarios": {
+      "playerSave": 1,
+      "legacyDraft": 1,
+      "requestedFrameRates": [
+        60,
+        30
+      ],
+      "microphoneCases": [
+        "on-authorized",
+        "off-authorized",
+        "on-denied"
+      ]
+    },
+    "boundaries": "Exact app setup and local library sources in a temporary SwiftPM target. CaptureEngine writes actual synthetic media. Native coordinator app execution is a separate result."
+  },
+  "native": {
+    "sourceHead": "1373aa0c0cecdab74ca99075a03a086cd5aba4f2",
+    "result": "Passed",
+    "tests": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "destination": {
+      "modelName": "iPad Pro 11-inch (M5)",
+      "osVersion": "27.2",
+      "osBuildNumber": "24B8117",
+      "platform": "iOS Simulator"
+    },
+    "exit": 0,
+    "fixtureSha256": "b939a95362096f89cd5f8a1c4171d2ee8148f3eb0ecf87cbe7cd7af6675644b5",
+    "sourceInputs": {
+      "ios/Jovra/Features/Capture/CaptureSetupChoices.swift": "1a4bd762fed3f079aca841512710017eac36da5a8e1f460f5f201434df9e8ca4",
+      "ios/Jovra/Features/Record/CaptureDraft.swift": "b07bb26e73662cf8b98a3a458b56270779a82e81f2327c73cbb5ffcb24890692",
+      "ios/JovraTests/Record/CaptureSetupSaveTests.swift": "c970ab78bf9a61800063431f4f4870453d5339e99e574c30dc98443ef29657c7",
+      "ios/JovraTests/Capture/NativeCaptureCoordinatorTests.swift": "64eb7b2213a571abe1fa93965dcd0e5434d669a3570147511de954808fbe9ed9",
+      "ios/Jovra/Resources/Fixtures/fixture-camera-720p30.mp4": "b939a95362096f89cd5f8a1c4171d2ee8148f3eb0ecf87cbe7cd7af6675644b5"
+    },
+    "rawLogSha256": "533b40fa50ad3c5bf9ccd453be59d9e20c474fc81704c9d1986e63aba56ae497",
+    "minimumFreeBytes": [
+      16140210176,
+      81943994368,
+      106285760512
+    ],
+    "debugSampleMedia": "skipped; fixture camera bundled and hash checked"
+  }
+}
