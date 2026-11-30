@@ -40,7 +40,7 @@ final class ReplaySegmentTimelineTests: XCTestCase {
         await request.value
         XCTAssertFalse(model.isWorking, "A cancelled current request must not leave the picker disabled forever")
         XCTAssertNil(model.controller)
-        XCTAssertNil(gate.heldController?.player.currentItem)
+        await assertTerminallyClosed(try XCTUnwrap(gate.heldController))
         gate.heldName = nil
         await model.selectSegment(fixture.recording.segments[1].id)
         XCTAssertEqual(model.state, .ready)
@@ -66,7 +66,7 @@ final class ReplaySegmentTimelineTests: XCTestCase {
         XCTAssertEqual(model.selectedSegmentID, fixture.recording.segments[1].id)
         XCTAssertTrue(model.controller === newest)
         XCTAssertEqual(model.sessionOffsetMs, 5_000)
-        XCTAssertNil(gate.heldController?.player.currentItem, "A superseded real player is closed")
+        await assertTerminallyClosed(try XCTUnwrap(gate.heldController))
     }
 
     @MainActor
@@ -140,6 +140,17 @@ final class ReplaySegmentTimelineTests: XCTestCase {
         XCTAssertEqual(model.state, .missing(archived: true))
         XCTAssertNil(model.controller, "An archive-only declaration does not admit a leftover local file")
     }
+}
+
+@MainActor
+private func assertTerminallyClosed(_ controller: PlaybackController, file: StaticString = #filePath, line: UInt = #line) async {
+    // Close fences the controller's commands; the rendering-only raw AVPlayer intentionally retains its item.
+    let frame = controller.currentFrame
+    controller.play()
+    XCTAssertFalse(controller.isPlaying, file: file, line: line)
+    await controller.step(byCount: 1)
+    XCTAssertEqual(controller.currentFrame, frame, file: file, line: line)
+    XCTAssertEqual(controller.player.rate, 0, file: file, line: line)
 }
 
 /// Gates the external media-open boundary after a real player is ready; it does not replace the
