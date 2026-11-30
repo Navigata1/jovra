@@ -57,8 +57,7 @@ struct ReplayScreen: View {
             review.clearRecalculation()
         }
         .onChange(of: showsCaptionTrack) { _, isOn in
-            guard let player = playback.controller?.player else { return }
-            Task { await ReplayCaptions.show(isOn, on: player) }
+            playback.setCaptionsEnabled(isOn)
         }
         .onDisappear { playback.close() }
     }
