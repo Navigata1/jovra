@@ -41,7 +41,7 @@
       ],
       "passed": 2,
       "seconds": 2.419,
-      "coverage": "Real native input at200pt pseudo,900pt wide,297.33pt AX5; ordinary English297.33pt; same first responder/control through typing, resizing and clearing. These are hosted field-layout controls, not an iPad full-screen audit."
+      "coverage": "Real native input at 200 pt pseudo,900pt wide,297.33pt AX5; ordinary English 297.33 pt; same first responder/control through typing, resizing and clearing. These are hosted field-layout controls, not an iPad full-screen audit."
     },
     "ui": {
       "method": "SessionLibraryUITests/testSearchFiltersAndNoResultsOffersClearSearch",
@@ -53,11 +53,11 @@
     "image": "s08-2026-11-30-accented-search.png",
     "sha256": "374c202278a07d0c24ef2ece0282730a95c21b10895114647214d1524a5e6d3e",
     "observed": "The full accented Search players, courts, notes prompt is visible and fits in the retained Sessions capture. It is not the compact Search fallback.",
-    "fontAndPlaceholderRect": "The full-app run did not log the native UIFont or placeholderRect. Do not infer that the original297.33pt case exercised the fallback."
+    "fontAndPlaceholderRect": "The full-app run did not log the native UIFont or placeholderRect. Do not infer that the original 297.33 pt case exercised the fallback."
   },
   "baseline": {
     "source": "ee55c5b5",
-    "nativeFailure": "Text clipped on the accented search field in a297.33x64pt rectangle, entirely within the visible vertical viewport.",
+    "nativeFailure": "Text clipped on the accented search field in a 297.33 × 64 pt rectangle, entirely within the visible vertical viewport.",
     "inputSourceBytesUnchangedOnBase": "The two original input files match fresh main e7e17ba8.",
     "screenshotComparison": "The original unfiltered result is still staging without Info.plist, so its retained log is inspectable but no finalized baseline capture was exported. Pairwise font/rect/pixel comparison remains pending.",
     "causality": "A later passing original test does not establish the original failure cause. The direct width-fit controls independently support the bounded behavior. Keep issue584 open."
@@ -80,7 +80,7 @@
   },
   "retainedSetupOutcomes": [
     "First compile invocation exit70: generic destination conflicted with explicit architecture; zero tests, source unchanged.",
-    "First voluntary12GiB admission stopped before any device command; zero native tests. Authorized9.5GiB admission/live guard then held for the actual run."
+    "First voluntary 12 GiB admission stopped before any device command; zero native tests. Authorized 9.5 GiB admission/live guard then held for the actual run."
   ],
   "resourceAndCustody": {
     "internalLiveFloorGiB": 9.5,
