@@ -14,12 +14,12 @@ final class NativeCaptureCoordinatorTests: XCTestCase {
         let clock = VirtualCaptureClock()
         let camera = FixtureCamera(url: sourceURL, duration: CMTime(value: 4, timescale: 1), clock: clock)
         let capture = NativeCaptureCoordinator(library: library, source: camera, clock: clock)
-        let seed = CaptureSessionSeed(title: "Native fixture capture", players: [
-            .init(id: "a", displayName: "Player A", handedness: .unknown, backhand: .unknown, isSelf: true),
-            .init(id: "b", displayName: "Player B", handedness: .unknown, backhand: .unknown, isSelf: false),
-        ], format: .init(presetId: .bestOf1, setsToWin: .value1, gameScoring: .ad,
-                         set: .tiebreakSet(.init(games: 6, tiebreakAt: 6, tiebreak: .init(points: 7))), lets: .let),
-            toss: .init(firstServer: "a", startingEnds: .init(A: .near, B: .far)))
+        var setup = SessionSetup()
+        setup.sessionName = "Native fixture capture"
+        setup.me = .init(id: "returning-me", name: "Taylor", handedness: .left, backhand: .oneHanded)
+        setup.opponent = .init(id: "recent-opponent", name: "Casey", handedness: .right, backhand: .twoHanded)
+        setup.firstServer = .opponent
+        let seed = try XCTUnwrap(CaptureSetupChoices(setup)).seed
         try await capture.prepare(seed: seed, preset: .init(width: 1280, height: 720), microphone: .denied)
         try await capture.start()
         try await camera.waitUntilFinished()
@@ -33,6 +33,8 @@ final class NativeCaptureCoordinatorTests: XCTestCase {
         let reopened = try LocalCaptureLibrary(root: root)
         let session = try await reopened.load(id)
         XCTAssertEqual(session.recording, saved)
+        XCTAssertEqual(session.players, setup.sessionPlayers)
+        XCTAssertEqual(session.match?.toss.firstServer, "recent-opponent")
         XCTAssertEqual(session.original?.state, .saved)
         XCTAssertEqual(session.sample?.synthetic, true)
         XCTAssertEqual(session.match?.log.count, 0)
