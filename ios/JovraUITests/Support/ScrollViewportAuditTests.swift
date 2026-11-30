@@ -80,6 +80,17 @@ final class ScrollViewportAuditTests: XCTestCase {
     }
 
 
+    func testMissingOrInvalidViewportNeverDefersAnOtherwiseUnplacedTopFinding() {
+        let app = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let sample = CGRect(x: 45.667, y: 55.293, width: 73.333, height: 14.333)
+        for scroll in [CGRect.null, .zero, .infinite] {
+            XCTAssertFalse(AccessibilityAudit.shouldDeferRenderingIssue(type: .contrast, frame: sample,
+                scrollFrame: scroll, appFrame: app, top: 64, bottom: 874,
+                isScrollDescendant: true, allowsBarDeferral: true))
+        }
+    }
+
+
     private func deferTop(type: XCUIAccessibilityAuditType, frame: CGRect, top: CGFloat,
                           isScrollDescendant: Bool) -> Bool {
         let app = CGRect(x: 0, y: 0, width: 402, height: 874)
