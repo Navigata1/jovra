@@ -56,7 +56,7 @@ enum AccessibilityAudit {
 
     // A caller that starts below the top captures this bound before moving the page.
     static func pageTop(onTabScreen: Bool, lockupTop: CGFloat, explicit: CGFloat?, accessoryTop: CGFloat? = nil) -> CGFloat {
-        explicit ?? (onTabScreen ? lockupTop - 8 : 0)
+        explicit ?? (onTabScreen ? min(lockupTop, accessoryTop ?? lockupTop) - 8 : 0)
     }
 
     static func scrollViewport(_ scrollFrame: CGRect, in appFrame: CGRect, top: CGFloat) -> CGRect {
