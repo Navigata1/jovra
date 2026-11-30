@@ -23,9 +23,19 @@ final class JovraSmokeUITests: XCTestCase {
     }
 
     @MainActor
-    func testEveryTabInDarkAppearance() throws {
-        try visitEveryTab(appearance: .dark)
-    }
+    func testHomeInDarkAppearance() throws { try visitTabInDarkAppearance(.home) }
+
+    @MainActor
+    func testSessionsInDarkAppearance() throws { try visitTabInDarkAppearance(.sessions) }
+
+    @MainActor
+    func testRecordInDarkAppearance() throws { try visitTabInDarkAppearance(.record) }
+
+    @MainActor
+    func testInsightsInDarkAppearance() throws { try visitTabInDarkAppearance(.insights) }
+
+    @MainActor
+    func testProfileInDarkAppearance() throws { try visitTabInDarkAppearance(.profile) }
 
     @MainActor
     func testFullScreenRouteHidesTabsAndReturns() throws {
@@ -124,18 +134,38 @@ final class JovraSmokeUITests: XCTestCase {
     private func visitEveryTab(appearance: LaunchConfiguration.Appearance) throws {
         let app = launch(appearance: appearance)
         XCTAssertTrue(app.otherElements["brand.lockup"].exists || app.images["brand.lockup"].exists, "brand lockup is visible")
-        for (index, tab) in tabs.enumerated() {
-            let button = app.buttons[tab.identifier]
-            XCTAssertTrue(button.waitForExistence(timeout: 5), "\(tab.identifier) exists")
-            XCTAssertEqual(button.label, tab.label, "VoiceOver label for \(tab.identifier)")
-            button.tap()
-            XCTAssertTrue(heading(tab.heading, in: app).waitForExistence(timeout: 5), "\(tab.slug) shows “\(tab.heading)”")
-            XCTAssertTrue(button.isSelected, "\(tab.identifier) reports selected")
-            XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(tab.identifier) is at least 44 pt tall")
-            XCTAssertGreaterThanOrEqual(button.frame.width, 44, "\(tab.identifier) is at least 44 pt wide")
-            attachScreenshot(app, name: "\(appearance.rawValue)-\(index + 1)-\(tab.slug)")
-            try auditScreen(app)
+        for index in tabs.indices {
+            try visitTab(at: index, in: app, appearance: appearance)
         }
+    }
+
+    /// Each dark tab gets a fresh app launch and its own result. A timed-out audit fails that test.
+    @MainActor
+    private func visitTabInDarkAppearance(_ tab: ShellTab) throws {
+        guard let index = tabs.firstIndex(where: { $0.identifier == tab.identifier }) else {
+            XCTFail("Smoke coverage is missing \(tab.identifier)")
+            return
+        }
+        let app = launch(appearance: .dark)
+        defer { app.terminate() }
+        XCTAssertTrue(app.otherElements["brand.lockup"].exists || app.images["brand.lockup"].exists, "brand lockup is visible")
+        try visitTab(at: index, in: app, appearance: .dark, retryTimedOutAudit: false)
+    }
+
+    @MainActor
+    private func visitTab(at index: Int, in app: XCUIApplication, appearance: LaunchConfiguration.Appearance,
+                          retryTimedOutAudit: Bool = true) throws {
+        let tab = tabs[index]
+        let button = app.buttons[tab.identifier]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "\(tab.identifier) exists")
+        XCTAssertEqual(button.label, tab.label, "VoiceOver label for \(tab.identifier)")
+        button.tap()
+        XCTAssertTrue(heading(tab.heading, in: app).waitForExistence(timeout: 5), "\(tab.slug) shows “\(tab.heading)”")
+        XCTAssertTrue(button.isSelected, "\(tab.identifier) reports selected")
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(tab.identifier) is at least 44 pt tall")
+        XCTAssertGreaterThanOrEqual(button.frame.width, 44, "\(tab.identifier) is at least 44 pt wide")
+        attachScreenshot(app, name: "\(appearance.rawValue)-\(index + 1)-\(tab.slug)")
+        try auditScreen(app, retryTimedOutAudit: retryTimedOutAudit)
     }
 
     @MainActor

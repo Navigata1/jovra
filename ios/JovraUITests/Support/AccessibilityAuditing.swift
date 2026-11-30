@@ -123,7 +123,7 @@ extension XCTestCase {
     /// backdrop (the component gallery passes it); content above it is clipped, not shown.
     func auditScreen(_ app: XCUIApplication, for types: XCUIAccessibilityAuditType = .all, scrollIdentifier: String? = nil,
                      pageTop: CGFloat? = nil, allowUnplacedContrastUnderTabBar: Bool = false,
-                     allowUnattributedCropContrast: Bool = false) throws {
+                     allowUnattributedCropContrast: Bool = false, retryTimedOutAudit: Bool = true) throws {
         // On a tab screen the lockup is the first row, Space.x1 (8 pt) below the status-bar backdrop.
         let lockup = app.descendants(matching: .any).matching(identifier: "brand.lockup").firstMatch
         let onTabScreen = scrollIdentifier == nil && app.otherElements["tabBar"].exists && lockup.exists
@@ -139,7 +139,8 @@ extension XCTestCase {
         }
         try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, foregroundModal: scrollIdentifier != nil,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
-                                   allowUnattributedCropContrast: allowUnattributedCropContrast)
+                                   allowUnattributedCropContrast: allowUnattributedCropContrast,
+                                   retryTimedOutAudit: retryTimedOutAudit)
         guard scrollView.exists, title.exists else { return }
         // The audit itself may move the scroll position, so each step starts again from the top and
         // scrolls `step` slow swipes down; it stops once another swipe no longer moves the page.
@@ -153,7 +154,8 @@ extension XCTestCase {
             previousTitleY = titleY
             try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, foregroundModal: scrollIdentifier != nil,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
-                                   allowUnattributedCropContrast: allowUnattributedCropContrast)
+                                   allowUnattributedCropContrast: allowUnattributedCropContrast,
+                                   retryTimedOutAudit: retryTimedOutAudit)
         }
         scrollToTop(scrollView, foregroundTitle: scrollIdentifier == nil ? nil : title)
     }
@@ -213,6 +215,7 @@ extension XCTestCase {
     private func auditVisibleScreen(_ app: XCUIApplication, for types: XCUIAccessibilityAuditType, visibleTop: CGFloat,
                                     marker: XCUIElement, scrollView: XCUIElement, foregroundModal: Bool,
                                     allowUnplacedContrastUnderTabBar: Bool = false, allowUnattributedCropContrast: Bool = false,
+                                    retryTimedOutAudit: Bool = true,
                                     isRepeat: Bool = false) throws {
         let tabBar = app.otherElements["tabBar"]
         let hasForegroundTabBar = !foregroundModal && tabBar.exists
@@ -310,7 +313,7 @@ extension XCTestCase {
         }
         do {
             try app.performAccessibilityAudit(for: types, handler)
-        } catch let error as NSError where AccessibilityAudit.isTimeout(error) {
+        } catch let error as NSError where retryTimedOutAudit && AccessibilityAudit.isTimeout(error) {
             // A long page on a busy machine can exceed the audit's own time limit. The same audit then
             // runs one type at a time, each with less to do; every finding is handled the same way.
             print("audit: timed out auditing every type at once; repeating one type at a time")
@@ -324,6 +327,7 @@ extension XCTestCase {
         print("audit: repeating the audit at the settled position for \(setAside)")
         try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: marker, scrollView: scrollView, foregroundModal: foregroundModal,
                                allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
-                               allowUnattributedCropContrast: allowUnattributedCropContrast, isRepeat: true)
+                               allowUnattributedCropContrast: allowUnattributedCropContrast,
+                               retryTimedOutAudit: retryTimedOutAudit, isRepeat: true)
     }
 }
