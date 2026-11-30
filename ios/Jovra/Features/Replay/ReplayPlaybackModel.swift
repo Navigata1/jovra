@@ -166,6 +166,13 @@ final class ReplayPlaybackModel {
     }
 
     func seek(toSessionMs time: Int) async {
+        if document?.recording.mediaAvailable == true, !segments.isEmpty {
+            guard let target = segments.first(where: { time >= $0.startMs && time < $0.startMs + $0.durationMs }) else { return }
+            if selectedSegmentID != target.id || (controller == nil && fallbackPlayer == nil) {
+                await selectSegment(target.id)
+            }
+            guard selectedSegmentID == target.id else { return }
+        }
         if fallbackPlayer != nil { seekFallback(toSessionMs: time); return }
         guard let controller, let frame = frame(atSessionMs: time) else { return }
         controller.pause()
