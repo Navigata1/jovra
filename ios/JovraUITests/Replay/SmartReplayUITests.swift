@@ -30,9 +30,9 @@ final class SmartReplayUITests: XCTestCase {
         XCTAssertTrue(element("replay.sample", in: app).exists, "the sample video is badged")
         XCTAssertTrue(app.buttons["replay.outcome.A"].exists && app.buttons["replay.outcome.B"].exists)
         attachScreenshot(app, name: "s10-light-replay-point-42")
+        try auditScreen(app, scrollIdentifier: "replay.scroll")
         revealReplayControl(app.staticTexts["replay.point.title"], in: app)
         attachScreenshot(app, name: "s10-light-point-card-detail")
-        try auditScreen(app, scrollIdentifier: "replay.scroll")
     }
 
     @MainActor
