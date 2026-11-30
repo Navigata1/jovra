@@ -21,7 +21,7 @@ struct TimedPointReview: View {
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                 }
             }
-            .buttonStyle(.jovraSecondary)
+            .buttonStyle(.jovraPrimary)
             .accessibilityIdentifier("review.details")
             if expanded { decisions }
         }

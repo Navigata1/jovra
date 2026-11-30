@@ -42,7 +42,8 @@ final class SmartReplayUITests: XCTestCase {
         let outcome = app.buttons["replay.outcome.A"]
         revealReplayControl(outcome, in: app)
         outcome.tap()
-        let toast = app.staticTexts["Score updated for points 42–124"]
+        let notice = app.descendants(matching: .any).matching(identifier: "toast").firstMatch
+        let toast = notice.staticTexts.matching(NSPredicate(format: "label == %@", "Score updated for points 42–124")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "the Recalculated toast lists the diff range")
         XCTAssertEqual(app.buttons["replay.outcome.A"].value as? String, "Selected")
         XCTAssertFalse(element("replay.point.needsReview", in: app).exists, "choosing the winner reviewed the point")
