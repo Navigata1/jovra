@@ -219,9 +219,9 @@ final class ReplayCorrectionTests: XCTestCase {
         XCTAssertTrue(filter.accessibilityTraits.contains(.button))
         XCTAssertTrue(filter.accessibilityActivate(), "activate the actual native Forehands filter")
         let empty = await waitFor("replay.filter.empty", in: view)
-        XCTAssertNotNil(empty)
-        XCTAssertNotNil(findLabel("No tagged forehands yet", in: view))
-        XCTAssertNotNil(findLabel("Tag strokes in Point details. The whole video can still be scrubbed.", in: view))
+        let spokenEmpty = try XCTUnwrap(empty).accessibilityLabel ?? ""
+        XCTAssertTrue(spokenEmpty.contains("No tagged forehands yet"))
+        XCTAssertTrue(spokenEmpty.contains("Tag strokes in Point details. The whole video can still be scrubbed."))
         for (direction, frame) in [(1, 30), (1, 59), (-1, 29), (-1, 0)] {
             let track = try XCTUnwrap(find("replay.timeline", in: view))
             if direction > 0 { track.accessibilityIncrement() } else { track.accessibilityDecrement() }
@@ -258,8 +258,60 @@ final class ReplayCorrectionTests: XCTestCase {
         XCTAssertEqual(point.reviewState, .needsReview)
     }
 
-    private func findLabel(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
-        if root.accessibilityLabel == label { return root }
+    /// Public UIKit rotor delivery on the coherent demo log, with video explicitly unavailable.
+    /// This exercises native rotor entry callbacks; it is not a VoiceOver speech/gesture test.
+    func testNativePointsRotorTraversesAll124CoherentFixtureEntries() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var document = try XCTUnwrap(BundledSampleLibrary.load().library.sessions.first { $0.id == demoID.rawValue })
+        let id = SessionID(rawValue: UUID().uuidString)
+        let archive = ReplayFixtures.archiveOnlySession(id: id)
+        document.id = id.rawValue // Not a bundled-media id: the rotor fixture never opens the demo video.
+        document.recording.mediaAvailable = false
+        document.storage = archive.storage; document.original = archive.original; document.archive = archive.archive
+        let store = try SessionStore(root: root)
+        try await store.create(document)
+        let library = try LocalCaptureLibrary(root: root)
+        let window = try mount(ReplayRequest(session: id, point: nil, filter: nil), library: library)
+        defer { window.isHidden = true }
+        let view = try XCTUnwrap(window.rootViewController?.view)
+        let state = await waitFor("video.state", in: view)
+        XCTAssertNotNil(state, "archive metadata prevents any original-video dependency")
+        var exposed: UIAccessibilityCustomRotor?
+        for _ in 0..<300 {
+            exposed = findRotor("Points", in: view)
+            if exposed != nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let rotor = try XCTUnwrap(exposed, "the actual mounted SwiftUI Points rotor must be exposed")
+        var current: UIAccessibilityCustomRotorItemResult?
+        var focusedTarget: NSObject?
+        var visited: Set<String> = []
+        for number in 1...124 {
+            let predicate = UIAccessibilityCustomRotorSearchPredicate()
+            if let current { predicate.currentItem = current }
+            predicate.searchDirection = .next
+            let found = withExtendedLifetime(focusedTarget) { rotor.itemSearchBlock(predicate) }
+            let result = try XCTUnwrap(found, "the rotor must deliver entry \(number)")
+            focusedTarget = try XCTUnwrap(result.targetElement as? NSObject)
+            guard let value = await waitForValue(of: "replay.timeline", in: view, prefix: "Point \(number),") else {
+                XCTFail("rotor entry \(number) did not select/announce that point on the actual timeline"); return
+            }
+            XCTAssertTrue(visited.insert(value).inserted, "a repeated target cannot stand in for the next point")
+            if number == 42 {
+                XCTAssertEqual(value, "Point 42, 4–3, 30–15, Alex serving, 8 shots, Alex won, needs review")
+            }
+            current = result
+        }
+        XCTAssertEqual(visited.count, 124)
+        let after = try await library.load(id)
+        XCTAssertEqual(after.match?.log, document.match?.log)
+        XCTAssertEqual(after.shots, document.shots)
+    }
+
+    private func findRotor(_ name: String, in root: NSObject, depth: Int = 0) -> UIAccessibilityCustomRotor? {
+        let rotors = root.accessibilityCustomRotors ?? root.accessibilityCustomRotorsBlock?() ?? []
+        if let rotor = rotors.first(where: { $0.name == name }) { return rotor }
         guard depth < 40 else { return nil }
         var children: [Any] = root.accessibilityElements ?? []
         if children.isEmpty {
@@ -268,7 +320,7 @@ final class ReplayCorrectionTests: XCTestCase {
         }
         if let view = root as? UIView { children += view.subviews }
         for case let child as NSObject in children {
-            if let found = findLabel(label, in: child, depth: depth + 1) { return found }
+            if let found = findRotor(name, in: child, depth: depth + 1) { return found }
         }
         return nil
     }
