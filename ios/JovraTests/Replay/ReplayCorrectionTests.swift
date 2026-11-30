@@ -294,6 +294,11 @@ final class ReplayCorrectionTests: XCTestCase {
         let state = await waitFor("video.state", in: view)
         XCTAssertNotNil(state, "archive metadata prevents any original-video dependency")
         rotorStage("missing-state-observed")
+        let cycle = UIView()
+        cycle.accessibilityElements = [cycle, cycle]
+        XCTAssertNil(findRotor("Not a registered rotor", in: cycle), "repeated/cyclic nodes terminate")
+        cycle.accessibilityElements = nil
+        rotorStage("cycle-control-passed")
         var exposed: UIAccessibilityCustomRotor?
         for _ in 0..<300 {
             rotorStage("query-rotor")
@@ -336,18 +341,30 @@ final class ReplayCorrectionTests: XCTestCase {
         FileHandle.standardError.write(Data(("REPLAY_ROTOR_STAGE: " + value + "\n").utf8))
     }
 
-    private func findRotor(_ name: String, in root: NSObject, depth: Int = 0) -> UIAccessibilityCustomRotor? {
-        let rotors = root.accessibilityCustomRotors ?? root.accessibilityCustomRotorsBlock?() ?? []
-        if let rotor = rotors.first(where: { $0.name == name }) { return rotor }
-        guard depth < 40 else { return nil }
-        var children: [Any] = root.accessibilityElements ?? []
-        if children.isEmpty {
-            let count = root.accessibilityElementCount()
-            if count != NSNotFound, count > 0 { children = (0..<count).compactMap { root.accessibilityElement(at: $0) } }
-        }
-        if let view = root as? UIView { children += view.subviews }
-        for case let child as NSObject in children {
-            if let found = findRotor(name, in: child, depth: depth + 1) { return found }
+    private func findRotor(_ name: String, in root: NSObject) -> UIAccessibilityCustomRotor? {
+        var pending: [NSObject] = [root]
+        var visited: Set<ObjectIdentifier> = []
+        var cursor = 0
+        while cursor < pending.count {
+            let node = pending[cursor]; cursor += 1
+            guard visited.insert(ObjectIdentifier(node)).inserted else { continue }
+            guard visited.count <= 4_096 else { XCTFail("owned AX hierarchy exceeded the bounded search"); return nil }
+            rotorStage("node-\(visited.count)-\(NSStringFromClass(type(of: node)))-get-rotors")
+            // Query the supported property. Never manually invoke a framework-owned provider block.
+            let rotors = node.accessibilityCustomRotors ?? []
+            rotorStage("node-\(visited.count)-rotors-returned-\(rotors.count)")
+            if let rotor = rotors.first(where: { $0.name == name }) { return rotor }
+            var children: [Any] = node.accessibilityElements ?? []
+            if children.isEmpty {
+                let count = node.accessibilityElementCount()
+                guard count == NSNotFound || count <= 4_096 else { XCTFail("unbounded AX child count"); return nil }
+                if count != NSNotFound, count > 0 { children = (0..<count).compactMap { node.accessibilityElement(at: $0) } }
+            }
+            if let view = node as? UIView { children += view.subviews }
+            for case let child as NSObject in children where !visited.contains(ObjectIdentifier(child)) {
+                pending.append(child)
+            }
+            guard pending.count <= 8_192 else { XCTFail("owned AX search queue exceeded its bound"); return nil }
         }
         return nil
     }
