@@ -73,11 +73,11 @@ enum AccessibilityAudit {
 
     static func shouldDeferRenderingIssue(type: XCUIAccessibilityAuditType, frame: CGRect,
                                          scrollFrame: CGRect, appFrame: CGRect, top: CGFloat, bottom: CGFloat,
-                                         isScrollDescendant: Bool, allowsBarDeferral: Bool) -> Bool {
+                                         isScrollDescendant: @autoclosure () -> Bool, allowsBarDeferral: Bool) -> Bool {
         guard type == .contrast || type == .elementDetection else { return false }
         let viewport = scrollViewport(scrollFrame, in: appFrame, top: top)
         if isOccludedScrollIssue(type: type, frame: frame, viewport: viewport,
-                                 isScrollDescendant: isScrollDescendant) { return true }
+                                 isScrollDescendant: isScrollDescendant()) { return true }
         // Top findings require the confirmed scroll-membership/viewport path above.
         // Preserve the pre-existing bottom edge-band policy.
         return allowsBarDeferral && frame.maxY > bottom - edgeBand
@@ -321,20 +321,23 @@ extension XCTestCase {
             }
             var scrollFrame = CGRect.null
             var appFrame = CGRect.null
-            var belongsToScroll = false
             if isRendered, scrollView.exists {
                 scrollFrame = scrollView.frame
                 appFrame = app.frame
+            }
+            // Both policy layers preserve #580's geometry-first short-circuit. This lookup
+            // crosses the process boundary only for a real crop, never for a visible finding.
+            func belongsToScroll() -> Bool {
                 let matches = scrollView.descendants(matching: element.elementType).matching(
                     NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
                 ).allElementsBoundByIndex
-                belongsToScroll = matches.contains { $0.frame == frame }
+                return matches.contains { $0.frame == frame }
             }
             let isTabBarItem = element.identifier.hasPrefix("tab.")
             let isInBottomBar = bottomBar.exists && bottomBar.frame.contains(frame)
             let deferred = AccessibilityAudit.shouldDeferRenderingIssue(
                 type: issue.auditType, frame: frame, scrollFrame: scrollFrame, appFrame: appFrame,
-                top: visibleTop, bottom: visibleBottom, isScrollDescendant: belongsToScroll,
+                top: visibleTop, bottom: visibleBottom, isScrollDescendant: belongsToScroll(),
                 allowsBarDeferral: !isTabBarItem && !isInBottomBar)
             if deferred {
                 let viewport = AccessibilityAudit.scrollViewport(scrollFrame, in: appFrame, top: visibleTop)
