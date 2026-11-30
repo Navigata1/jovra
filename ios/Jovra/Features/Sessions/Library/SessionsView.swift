@@ -167,7 +167,6 @@ struct SessionsView: View {
 /// The inline search pill (story 120): titles, players and notes. Clearing is one tap.
 struct LibrarySearchField: View {
     @Binding var text: String
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: Space.x1 + Space.half) {
@@ -176,13 +175,12 @@ struct LibrarySearchField: View {
                 .foregroundStyle(.jovra(.textSecondary))
                 .accessibilityHidden(true)
             // The UIKit input owns its full 64 pt target (a SwiftUI TextField reports only its line of text).
-            // At accessibility sizes the prompt shortens to one word so it is never cut off.
+            // The native input chooses the fitting prompt at its actual width and Dynamic Type size.
             JovraTextInput(text: $text,
                            title: String(localized: "Search players, courts, notes", table: "Sessions.Library"),
                            identifier: "library.search",
-                           placeholder: dynamicTypeSize.isAccessibilitySize
-                               ? String(localized: "Search", table: "Sessions.Library")
-                               : String(localized: "Search players, courts, notes", table: "Sessions.Library"),
+                           placeholder: String(localized: "Search players, courts, notes", table: "Sessions.Library"),
+                           compactPlaceholder: String(localized: "Search", table: "Sessions.Library"),
                            autocapitalization: .none, returnKey: .search)
                 .frame(maxWidth: .infinity)
             if !text.isEmpty {

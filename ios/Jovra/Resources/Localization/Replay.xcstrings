@@ -34,6 +34,17 @@
         }
       }
     },
+    "Choose a time or segment to reopen the video.": {
+      "comment": "Replay gap or cancelled-open state; no file loss or cause inferred",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a time or segment to reopen the video."
+          }
+        }
+      }
+    },
     "Close replay": {
       "comment": "Bounded native replay and point review",
       "localizations": {
@@ -210,6 +221,39 @@
         }
       }
     },
+    "No recording segment covers this time. Choose another time or segment to continue.": {
+      "comment": "Replay gap or cancelled-open state; no file loss or cause inferred",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recording segment covers this time. Choose another time or segment to continue."
+          }
+        }
+      }
+    },
+    "No segment selected": {
+      "comment": "Segment picker placeholder when the playhead is in a recording gap",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No segment selected"
+          }
+        }
+      }
+    },
+    "Opening cancelled": {
+      "comment": "Replay gap or cancelled-open state; no file loss or cause inferred",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening cancelled"
+          }
+        }
+      }
+    },
     "Opening the original…": {
       "comment": "Bounded native replay and point review",
       "localizations": {
@@ -331,6 +375,17 @@
         }
       }
     },
+    "Recording gap": {
+      "comment": "A known absence on the session recording clock, not a missing original",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording gap"
+          }
+        }
+      }
+    },
     "Recording segment": {
       "comment": "Bounded native replay and point review",
       "localizations": {
@@ -448,6 +503,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "f %@ · %@"
+          }
+        }
+      }
+    },
+    "Final result": {
+      "comment": "Replay final folded outcome after the last timed point; not an active point call",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Final result"
           }
         }
       }
