@@ -59,11 +59,22 @@ final class ReplayCorrectionTests: XCTestCase {
         let context = ReplayContext(session: demoID, time: ReplayContext.time(sessionMs: 1_103_730),
                                     point: "787834ed-9edc-5024-b62c-b36f790eac7e", isSample: true)
         let presenters = ReplayToolbarPresenters.available(in: context)
-        XCTAssertEqual(presenters.map(\.id), ["calibration", "stringBroke"])
+        XCTAssertEqual(presenters.map(\.id), ["calibration", "stringBroke", "sessionExport"])
         presenters[0].present(context, router: router)
         XCTAssertEqual(router.sheet, .calibration(demoID, MediaTime(value: 1_103_730, timescale: 1_000)))
         presenters[1].present(context, router: router)
         XCTAssertEqual(router.sheet, .stringBroke(demoID, MediaTime(value: 1_103_730, timescale: 1_000)))
+    }
+
+    func testSessionExportRemainsAvailableBeforeScoringAndIndependentlyOfTheSelectedPoint() throws {
+        for point: PointID? in [nil, "787834ed-9edc-5024-b62c-b36f790eac7e"] {
+            let router = AppRouter(selectedTab: .sessions)
+            let context = ReplayContext(session: demoID, time: ReplayContext.time(sessionMs: 500),
+                                        point: point, isSample: false)
+            let export = try XCTUnwrap(ReplayToolbarPresenters.available(in: context).first { $0.id == "sessionExport" })
+            export.present(context, router: router)
+            XCTAssertEqual(router.sheet, .clipExport(demoID, nil))
+        }
     }
 
     func testExtensionPointsAreEmptyAndAddNothing() {

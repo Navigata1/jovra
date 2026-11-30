@@ -36,6 +36,17 @@ struct StringBrokePresenter: ReplayToolbarPresenter {
     }
 }
 
+/// Session export also serves recordings with no scored point. A point card keeps its own bounded clip action.
+struct SessionExportPresenter: ReplayToolbarPresenter {
+    let id = "sessionExport"
+    var title: String { String(localized: "Export clip and data", table: "Replay") }
+    let symbol = "square.and.arrow.up"
+
+    func present(_ context: ReplayContext, router: AppRouter) {
+        router.present(sheet: .clipExport(context.session, nil))
+    }
+}
+
 @MainActor
 enum ReplayToolbarPresenters {
     /// Empty until later tickets (Highlight reel N10, Draw, Playback settings) register theirs.
@@ -43,6 +54,6 @@ enum ReplayToolbarPresenters {
 
     static func available(in context: ReplayContext,
                           additional: [any ReplayToolbarPresenter] = additional) -> [any ReplayToolbarPresenter] {
-        ([CalibrationPresenter(), StringBrokePresenter()] + additional).filter { $0.isAvailable(in: context) }
+        ([CalibrationPresenter(), StringBrokePresenter(), SessionExportPresenter()] + additional).filter { $0.isAvailable(in: context) }
     }
 }
