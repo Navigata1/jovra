@@ -121,7 +121,10 @@ final class ReplayAdaptiveUITests: XCTestCase {
             let start = scroll.coordinate(withNormalizedOffset: .zero).withOffset(
                 CGVector(dx: viewport.midX - scroll.frame.minX, dy: viewport.midY - scroll.frame.minY))
             let end = start.withOffset(CGVector(dx: 0, dy: offset >= 0 ? -distance : distance))
-            start.press(forDuration: 0.05, thenDragTo: end)
+            XCTContext.runActivity(named: "Reveal \(element.identifier): \(frame) inside \(viewport)") { _ in
+                start.press(forDuration: 0.05, thenDragTo: end,
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
         }
         XCTAssertTrue(fullyVisible(), "The whole control must be reachable inside its scroll viewport: \(element.identifier)")
     }
