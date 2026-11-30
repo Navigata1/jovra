@@ -7,8 +7,9 @@ enum HomeGreeting {
     enum Part: Equatable { case morning, afternoon, evening }
 
     static func playerName(profile: PlayerProfile?, sessionName: String?) -> String? {
-        let profileName = profile?.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return profileName?.isEmpty == false ? profileName : sessionName
+        guard let profile else { return sessionName }
+        let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
     }
 
     static func part(at date: Date, timeZone: TimeZone) -> Part {
