@@ -11,7 +11,8 @@ final class SearchInputPresentationTests: XCTestCase {
     private let short = "[# S̈ëa̧r̀c̥h̃ #]"
 
     func testSearchPromptFitsTheNativeWidthWithoutLosingItsScopeOrShrinkingText() async throws {
-        let fixture = InputState(width: 297.33333333333337)
+        // This is the fitting boundary control, not a substitute for the original 297.33 pt app audit.
+        let fixture = InputState(width: 200)
         let host = try mount(fixture)
         defer { host.close() }
         let input = try await field(in: host.window)
