@@ -1,0 +1,108 @@
+{
+  "issue": 24,
+  "pullRequest": 585,
+  "testedSource": "9490f34c6b449d6622f00366d0afdbb238c5f5d6",
+  "base": "e7e17ba8c48e416cf05216d28652d43345a99b75",
+  "scope": "First read-only saved-match overview, explicit Library entry preserving primary Replay, engine-derived values and inspectable provenance/fractions; partial T22 only.",
+  "native": {
+    "kind": "iOS Simulator",
+    "model": "iPhone 17 Pro",
+    "os": "27.2",
+    "osBuild": "24B8117",
+    "architecture": "arm64",
+    "result": "Passed",
+    "passedTests": 6,
+    "failedTests": 0,
+    "skippedTests": 0,
+    "expectedFailures": 0,
+    "appHostedMethods": 5,
+    "uiMethods": 1,
+    "uiSeconds": 112.908,
+    "testIDs": [
+      "MatchOverviewTests/testHeaderAcceptsTheContractsWholeAndFractionalCreatedAtForms",
+      "MatchOverviewTests/testHumanSetNumbersAndMetricLabelsUseKnownLiteralPresentations",
+      "MatchOverviewTests/testReopeningSavedEventsAndCorrectionChangesTotalsWithoutInventingObservations",
+      "MatchOverviewTests/testShippedSavedMatchExposesEngineFractionsAndTheirActualEvidence",
+      "MatchOverviewTests/testUnknownWinnerEmptyObservationsSideBAndExplicitTerminalResults",
+      "MatchOverviewUITests/testLibraryOverviewFractionsReplayAndExistingReviewRoute"
+    ],
+    "summarySHA256": "dd0bcaac402bfbb54714851360d4dc8c56fb5005457cf86d6ddab55a713e2103",
+    "testsSHA256": "cb25775b5f72df3caa92725c35416cbafedc6e527397bd119fa908493a9708e9",
+    "singleInvocation": true
+  },
+  "uiCoverage": [
+    "Original Library primary card still opens Replay for the exact Sample session ID.",
+    "Separate overview entry and human Set 1/2 result labels; 6 real metric/provenance values.",
+    "Actual 72 of 124 definition sheet and Done dismissal.",
+    "Watch opens Replay bound to exact requested session UUID, independent of original availability.",
+    "Review 8 opens the existing T30 placeholder with exact session/Needs review payload; no deck functionality claimed.",
+    "Back returns to Library."
+  ],
+  "host": {
+    "source": "ea7e7484e77f841e742e2e6a2b9675e38d5b3f5c",
+    "methods": 5,
+    "failures": 0,
+    "seconds": 3.796,
+    "scope": "Actual copied app projection/presentation/formatter + unchanged Core; real SampleLibrary and public SessionStore save/reopen/Supersede 100%→50%, unknowns/date forms/side B/walkover. Projection/presentation/host-test bytes unchanged at 9490."
+  },
+  "retainedOutcomes": [
+    "Historical 10040 test-first pin: actual 1 method/1 missing DerivedStat failure after real fold/124-point controls passed.",
+    "First 2 host attempts: capacity guard stops before tests.",
+    "Host 04: unsupported archive enum fixture compile failure, 0 tests; corrected to localOnly.",
+    "First generic preflight: wrong inherited backing assumption refused before Xcode; actual approved image is Backup Plus-backed.",
+    "d4 generic build-for-testing succeeded; 405-entry Products preserved byte/type/mode/link-identically.",
+    "First 9490 warm reserve preflight stopped before Xcode; later 9490 warm build succeeded."
+  ],
+  "chronology": "Test-first source preceded implementation, but initial capacity stops required authorized source-only continuation before the historical runtime RED could execute. No strict runtime-before-implementation claim.",
+  "checks": {
+    "genericBuildForTesting": "Passed at d4",
+    "warmBuildForTesting": "Passed at 9490",
+    "localizationToolTests": [
+      32,
+      19
+    ],
+    "literalCopyOwnership": "Passed; final new label/table rechecked"
+  },
+  "artifactBinding": {
+    "appTreeSHA256": "4017cf9b6d1b7361d5776917aaa15f2d46aa04b6c7755befbe98667b59a3e325",
+    "runnerTreeSHA256": "31a1e61d6374204edc498d3157052d2c53104adb8b50187090815f76be1286fb",
+    "selectedPlanSHA256": "5a064d7b65be16b866c59452e7957c489a93cba93cdccb07232de1ce34bf9e4d",
+    "strictSignaturesVerified": true,
+    "syntheticSampleAssets": 11,
+    "sourceHashes": {
+      "ios/Jovra/Features/Sessions/MatchOverview/MatchOverviewSnapshot.swift": "50286214814ce596aabfa7f1403cce610b9a9f9524a869f648767cbf47d9aff0",
+      "ios/Jovra/Features/Sessions/MatchOverview/MatchOverviewPresentation.swift": "7da431b2958d437d25bc2b4692de90814a34975d5461e41df82063438b3a7ba1",
+      "ios/Jovra/Features/Sessions/MatchOverview/MatchOverviewScreen.swift": "ac1d0351d5a4f0d6310f811caab660981816f7b0c11b5452579d8be1cfb5c90f",
+      "ios/Jovra/Features/Sessions/MatchOverview/MatchOverviewMetric.swift": "5653b497df4afa38d9c4176fd29d4c962814a7367bcb9f32e95b590470a303d8",
+      "ios/Jovra/Features/Sessions/Library/SessionsView.swift": "3d7a8711397be992d0b43861bebec97b1ae0e4d85353382777bcf4a23309cccd",
+      "ios/Jovra/Features/Replay/ReplayScreen.swift": "4b97fed5529a4af31943542e7acd750f5ebd0965b0d85190ec357a4c3c4a5611",
+      "ios/JovraUITests/Sessions/MatchOverviewUITests.swift": "da7bce1504600636b4538a13e262070e8e1cb13d6af820d6b81cd1482eb77508",
+      "ios/JovraTests/Sessions/MatchOverviewTests.swift": "a6a0ac5e982e24d3733453e121a07b2e00e031b2288bacd96f14328787295313"
+    }
+  },
+  "image": {
+    "file": "s09-2026-11-30-overview-fractions.png",
+    "sha256": "950c23e51ba9d68fbf9a517d53c28c4212bfbf48fd921a3ea8c5d8c9a323e405",
+    "scope": "Actual light phone screenshot of scrolled Sample values; not a full-screen golden or all-section visual audit."
+  },
+  "custody": {
+    "onlyAssignedExistingSimulator": true,
+    "sourceUnchanged": true,
+    "noNewSimulatorOrEraseOrUninstall": true,
+    "returnedShutdownAndUnpaired": true,
+    "internalLiveFloorGiB": 9.5,
+    "imageAndActualBackingFloorGiB": 8,
+    "minimumFreeGiB": [
+      11.105755,
+      26.272034,
+      849.342529
+    ]
+  },
+  "remaining": [
+    "Actual 8a/#586 current-main integration and fresh exact-head review/tests.",
+    "T30 deck; deeper serve/return/break/rally detail, momentum/AudioGraph/table/history/H2H, format amendments and full practice/doubles variants.",
+    "Dark/AX5/iPad/full accessibility audit and physical VoiceOver/hardware.",
+    "No decoded-pixel or playable Sample proof from this route test, no full #24 closure or production readiness.",
+    "Fresh hosted exact-publication-head gates."
+  ]
+}

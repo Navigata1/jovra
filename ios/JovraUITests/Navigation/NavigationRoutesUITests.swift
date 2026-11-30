@@ -126,7 +126,8 @@ final class NavigationRoutesUITests: XCTestCase {
             XCTAssertTrue(app.buttons[tab].isSelected, "\(expected.launchName) is on its tab")
             try auditScreen(app)
 
-            let back = app.navigationBars.buttons.firstMatch
+            let back = expected.launchName == "sessions.matchOverview"
+                ? app.buttons["matchOverview.back"] : app.navigationBars.buttons.firstMatch
             XCTAssertTrue(back.exists, "\(expected.launchName) has a Back button")
             back.tap()
             XCTAssertTrue(app.heading(expected.title).waitForNonExistence(timeout: 5), "Back leaves \(expected.launchName)")
@@ -209,6 +210,13 @@ final class NavigationRoutesUITests: XCTestCase {
     @MainActor
     private func assertPlaceholder(_ expected: Expected, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.heading(expected.title).waitForExistence(timeout: 8), "\(expected.launchName) shows “\(expected.title)”", file: file, line: line)
+        if expected.launchName == "sessions.matchOverview" {
+            XCTAssertTrue(app.descendants(matching: .any)["matchOverview.unavailable"].waitForExistence(timeout: 5),
+                          "The launch session is not stored; the actual overview reports that", file: file, line: line)
+            XCTAssertTrue(app.buttons["matchOverview.back"].exists)
+            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "placeholder.ticket").firstMatch.exists)
+            return
+        }
         if expected.launchName == "capture" {
             XCTAssertTrue(app.staticTexts["capture.kind"].exists, "Capture now renders its actual setup", file: file, line: line)
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "placeholder.ticket").firstMatch.exists)
