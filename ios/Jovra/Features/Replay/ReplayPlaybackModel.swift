@@ -12,6 +12,9 @@ final class ReplayPlaybackModel {
     enum State: Equatable {
         case loading
         case ready
+        /// No finalized segment covers this time; no cause is inferred for an unlisted interval.
+        case gap
+        case cancelled
         /// No local original. `archived` when the session says its original lives only in the archive.
         case missing(archived: Bool)
         /// The file is here but cannot be played (no video, variable frame rate, unreadable).
@@ -37,7 +40,10 @@ final class ReplayPlaybackModel {
     @ObservationIgnored private var library: LocalCaptureLibrary?
     @ObservationIgnored private var session: SessionID?
     @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var seekGeneration = UUID()
+    private var gapTimeMs = 0
     @ObservationIgnored private let sampleMedia: SampleMediaCatalog?
+    @ObservationIgnored private let openController: @MainActor (URL, URL?) async throws -> PlaybackController
 
     typealias CaptionGroupLoader = @MainActor (AVPlayerItem) async -> AVMediaSelectionGroup?
     @ObservationIgnored private let captionGroupLoader: CaptionGroupLoader
@@ -46,18 +52,23 @@ final class ReplayPlaybackModel {
     @ObservationIgnored private var wantsCaptions = false
 
     init(sampleMedia: SampleMediaCatalog? = ReplayPlaybackModel.bundledSampleMedia(),
-         captionGroupLoader: @escaping CaptionGroupLoader = ReplayCaptions.selectionGroup) {
+         captionGroupLoader: @escaping CaptionGroupLoader = ReplayCaptions.selectionGroup,
+         openController: @escaping @MainActor (URL, URL?) async throws -> PlaybackController = {
+             try await PlaybackController.open(url: $0, proxyDirectory: $1)
+         }) {
         self.sampleMedia = sampleMedia
         self.captionGroupLoader = captionGroupLoader
+        self.openController = openController
     }
 
     var segments: [SessionSegment] { document?.recording.segments.filter(\.finalized).sorted { $0.index < $1.index } ?? [] }
     var isSample: Bool { document?.sample != nil }
     var isWorking: Bool { state == .loading }
 
-    /// Session duration for the timeline when there is no video (archive-only, missing): the recording's
-    /// duration, else the last point's end.
-    var sessionDurationMs: Int? { document?.recording.durationMs }
+    /// The whole recording clock, independent of which playable file is selected.
+    var sessionDurationMs: Int? {
+        document?.recording.durationMs ?? segments.map { $0.startMs + $0.durationMs }.max()
+    }
 
     func open(library: LocalCaptureLibrary, session: SessionID) async {
         close()
@@ -81,26 +92,35 @@ final class ReplayPlaybackModel {
             }
         } catch {
             guard generation == token else { return }
-            state = .sessionUnavailable
+            state = Task.isCancelled ? .cancelled : .sessionUnavailable
         }
     }
 
     func selectSegment(_ id: String) async {
+        seekGeneration = UUID()
+        await openSegment(id)
+    }
+
+    private func openSegment(_ id: String) async {
+        guard !Task.isCancelled else { return }
         guard let library, let session, let segment = segments.first(where: { $0.id == id }) else { return }
+        guard document?.recording.mediaAvailable == true else { return }
+        generation = UUID()
+        let token = generation
         controller?.close()
         controller = nil
         closeFallback()
         invalidateCaptions()
         selectedSegmentID = id
         state = .loading
-        let token = generation
         do {
             let url = try await library.fileURL(session, relativePath: segment.file.path)
             guard generation == token else { return }
+            guard !Task.isCancelled else { state = .cancelled; return }
             await openVideo(url, offsetMs: segment.startMs, token: token)
         } catch {
             guard generation == token else { return }
-            state = .missing(archived: false)
+            state = Task.isCancelled ? .cancelled : .missing(archived: false)
         }
     }
 
@@ -108,13 +128,15 @@ final class ReplayPlaybackModel {
         state = .loading
         do {
             let proxies = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            let opened = try await PlaybackController.open(url: url, proxyDirectory: proxies)
-            guard generation == token, !Task.isCancelled else { opened.close(); return }
+            let opened = try await openController(url, proxies)
+            guard generation == token else { opened.close(); return }
+            guard !Task.isCancelled else { opened.close(); state = .cancelled; return }
             controller = opened
             sessionOffsetMs = offsetMs
             state = .ready
         } catch {
             guard generation == token else { return }
+            guard !Task.isCancelled, !(error is CancellationError) else { state = .cancelled; return }
             switch error as? PlaybackOpenError {
             case .missingFile: state = .missing(archived: false)
             case .variableFrameRate: openFallback(url, offsetMs: offsetMs)
@@ -127,11 +149,12 @@ final class ReplayPlaybackModel {
     }
 
     private func openFallback(_ url: URL, offsetMs: Int) {
+        let token = generation
         let player = AVPlayer(url: url)
         player.actionAtItemEnd = .pause
         fallbackObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
-                guard time.isNumeric else { return }
+                guard time.isNumeric, self?.generation == token else { return }
                 self?.fallbackTimeMs = Int((time.seconds * 1_000).rounded())
             }
         }
@@ -210,11 +233,32 @@ final class ReplayPlaybackModel {
     }
 
     var currentSessionMs: Int {
+        if state == .gap { return gapTimeMs }
         if fallbackPlayer != nil { return sessionOffsetMs + fallbackTimeMs }
         return sessionMs(atFrame: controller?.currentFrame ?? 0)
     }
 
     func seek(toSessionMs time: Int) async {
+        guard !Task.isCancelled else { return }
+        let request = UUID()
+        seekGeneration = request
+        let time = max(0, min(time, max(0, (sessionDurationMs ?? Int.max) - 1)))
+        if document?.recording.mediaAvailable == true, !segments.isEmpty {
+            guard let target = segments.first(where: { time >= $0.startMs && time < $0.startMs + $0.durationMs }) else {
+                generation = UUID()
+                controller?.close(); controller = nil
+                closeFallback()
+                invalidateCaptions()
+                selectedSegmentID = nil
+                gapTimeMs = time
+                state = .gap
+                return
+            }
+            if selectedSegmentID != target.id || (controller == nil && fallbackPlayer == nil) {
+                await openSegment(target.id)
+            }
+            guard seekGeneration == request, !Task.isCancelled, selectedSegmentID == target.id else { return }
+        }
         if fallbackPlayer != nil { seekFallback(toSessionMs: time); return }
         guard let controller, let frame = frame(atSessionMs: time) else { return }
         controller.pause()
@@ -228,6 +272,7 @@ final class ReplayPlaybackModel {
 
     func close() {
         generation = UUID()
+        seekGeneration = UUID()
         controller?.close()
         controller = nil
         closeFallback()

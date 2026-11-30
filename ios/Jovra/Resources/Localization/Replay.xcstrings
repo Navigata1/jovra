@@ -34,6 +34,17 @@
         }
       }
     },
+    "Choose a time or segment to reopen the video.": {
+      "comment": "Replay gap or cancelled-open state; no file loss or cause inferred",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a time or segment to reopen the video."
+          }
+        }
+      }
+    },
     "Close replay": {
       "comment": "Bounded native replay and point review",
       "localizations": {
@@ -210,6 +221,28 @@
         }
       }
     },
+    "No recording segment covers this time. Choose another time or segment to continue.": {
+      "comment": "Replay gap or cancelled-open state; no file loss or cause inferred",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recording segment covers this time. Choose another time or segment to continue."
+          }
+        }
+      }
+    },
+    "Opening cancelled": {
+      "comment": "Replay gap or cancelled-open state; no file loss or cause inferred",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening cancelled"
+          }
+        }
+      }
+    },
     "Opening the original…": {
       "comment": "Bounded native replay and point review",
       "localizations": {
@@ -327,6 +360,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading frames…"
+          }
+        }
+      }
+    },
+    "Recording gap": {
+      "comment": "A known absence on the session recording clock, not a missing original",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording gap"
           }
         }
       }
