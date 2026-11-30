@@ -1,0 +1,38 @@
+{
+  "testedSource": "94a8faad1cc14ffe055ccf4d7a90cb5b4824df49",
+  "base": "35e425adc30155e33f68b8d0dd248b0f3f9ea464",
+  "selector": "JovraUITests/CoreFlowUITests/testActualRecordingReviewedCorrectionExportAndReopen",
+  "device": "iPad Pro 11-inch (M5) Simulator",
+  "os": "iOS 27.2 (24B8117)",
+  "result": "Passed",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "expectedFailures": 0,
+  "startedAtUnix": 1796051747.516,
+  "finishedAtUnix": 1796052035.151,
+  "sourceSHA256": {
+    "ios/Jovra/Features/Replay/ReplayScreen.swift": "20f11136c24e0ffee386c8c17bce65e3574265e41d316bdbc7da307c6a1d5c61",
+    "ios/JovraUITests/CoreFlow/CoreFlowUITests.swift": "cc21ed63fe7fbc4856c694e6dd24d47e63c42236677ccc5aa8182d1ffa917a0c",
+    "ios/JovraUITests/Support/AccessibilityAuditing.swift": "3b7b454a5bafa433ccf4fdca2268b2df3f2861fbd386721e75686eb7bdb9c06b"
+  },
+  "artifacts": {
+    "sessionSchemaReferencesCanonical": "PASS current and immutable snapshot",
+    "score": "five events; corrected A2/4 and B2/4",
+    "eventLogVersion": 5,
+    "exports": "two Done records; four real files; exact Python CSV goldens",
+    "clip": "30 decoded frames; 1 second; zero audio tracks; complete FFmpeg decode",
+    "original": "bytes and SHA-256 unchanged from pre-export witness"
+  },
+  "rawResultRetainedPrivately": true,
+  "limits": [
+    "Simulator only; no physical device claim",
+    "Separate AX5, phone/compact-height and same-live post-dismiss controls pending",
+    "Priority inversion runtime warning retained",
+    "Artifact watcher exited when Xcode changed app container; resumed guard watched the same sole test process; no second test invocation"
+  ],
+  "screenshotsSHA256": {
+    "replay-reviewed-correction.png": "aef9d6f77c5b95330ea7c37ffbe95f2c24e6853ab8d126e4b0d3675a0e08786a",
+    "export-finished.png": "4be1ee4e6598141b81dd2162429bd1edc8a93cf9af5ef90ac2fb387411f09d40"
+  }
+}

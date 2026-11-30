@@ -1,0 +1,11 @@
+# iPad Replay accessibility repair — issue #565
+
+The original iPad CoreFlow failed the Dynamic Type audit on `replay.pause` at main `35e425a` (tested through T20 `85bf744`). `4bdb873` selects a vertical transport at accessibility sizes in regular width while preserving the original compact-width fallback and callbacks. Its unchanged full flow passed Replay, created the four-file export, then failed Export text detection without an element. The centered sheet left its accessibility-hidden presenter text visible around the sheet.
+
+`94a8faa` covers that presenter with the opaque semantic background only while the same session's export sheet is open in regular width. Replay remains mounted with the same state and task identity. The overlay is accessibility-hidden and does not intercept touches. Phone presentation remains unchanged.
+
+The unchanged whole CoreFlow passed **1/0/0** on `94a8faa`: recording, decoded frame step, four point decisions and a correction, complete Replay and Export audits, successful export, close, relaunch and corrected score reopen. Full audit masks, issue handler, exclusions and original CoreFlow are byte-identical to main. The receipt records source hashes and actual timestamps. Raw failed and successful results remain private.
+
+Independent readback validated both actual session documents against schema, cross-references and canonical JSON, matched both CSV files to the Python reference, verified version-five Done records and all four files, decoded the 30-frame one-second silent clip completely with FFmpeg, and confirmed original bytes/SHA-256 matched the pre-export witness. These are synthetic fixture and simulator results.
+
+Remaining controls: explicit AX5 transport reachability, phone/compact-height behavior, and a separate same-live Replay state check after completed Export dismissal. This draft does not close #565 until those checks pass, and does not close the broader Replay ticket or imply physical-device/visual acceptance. The initial artifact watcher stopped when Xcode moved the app container; disk monitoring resumed on the same active test process. No test was restarted. The earlier failure and runtime priority warning are retained.
