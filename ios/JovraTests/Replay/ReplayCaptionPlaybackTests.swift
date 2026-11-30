@@ -16,6 +16,39 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         try await checkCaptionedImport(variableRate: false)
     }
 
+    @MainActor
+    func testLegacyNonselectableTextDoesNotAdvertiseInteractiveCaptions() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let video = try await Self.video(at: folder.appendingPathComponent("video.mov"), variableRate: false)
+        let text = try await CaptionMovieFixture.write(to: folder.appendingPathComponent("text.mov"))
+        let composition = AVMutableComposition()
+        for (source, type) in [(video, AVMediaType.video), (text, .text)] {
+            let asset = AVURLAsset(url: source)
+            let loaded = try await asset.loadTracks(withMediaType: type)
+            let track = try XCTUnwrap(loaded.first)
+            let range = try await track.load(.timeRange)
+            let destination = try XCTUnwrap(composition.addMutableTrack(withMediaType: type,
+                preferredTrackID: kCMPersistentTrackID_Invalid))
+            try destination.insertTimeRange(range, of: track, at: .zero)
+        }
+        let legacy = folder.appendingPathComponent("legacy.mov")
+        let exporter = try XCTUnwrap(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
+        try await exporter.export(to: legacy, as: .mov)
+        let library = try LocalCaptureLibrary(root: folder.appendingPathComponent("library"))
+        let id = try await library.importFile(legacy, playerName: "Synthetic player")
+        let model = ReplayPlaybackModel(sampleMedia: nil)
+        await model.open(library: library, session: id)
+        defer { model.close() }
+        let item = try XCTUnwrap(model.controller?.player.currentItem)
+        let tracks = try await item.asset.loadTracks(withMediaCharacteristic: .legible)
+        let group = try await item.asset.loadMediaSelectionGroup(for: .legible)
+        XCTAssertFalse(tracks.isEmpty, "this is the legacy track the earlier test counted as CC")
+        XCTAssertNil(group, "the legacy track cannot be selected on the playable item")
+        XCTAssertFalse(model.hasCaptionTrack, "do not offer a CC toggle that cannot select anything")
+    }
+
     @MainActor private func checkCaptionedImport(variableRate: Bool) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
