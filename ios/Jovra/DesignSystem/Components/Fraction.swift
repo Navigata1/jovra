@@ -122,21 +122,15 @@ struct FractionPopover: View {
 private struct FractionPopoverModifier: ViewModifier {
     @Binding var isPresented: Bool
     var popover: () -> FractionPopover
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     func body(content: Content) -> some View {
         content.popover(isPresented: $isPresented, arrowEdge: .top) {
-            if dynamicTypeSize.isAccessibilitySize {
-                // At accessibility sizes a popover anchored mid-screen has no room; on iPhone it becomes
-                // a sheet whose content scrolls, so nothing is clipped and the action stays reachable.
-                popover()
-                    .presentationCompactAdaptation(.sheet)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-                    .presentationBackground(Color.jovra(.surface))
-            } else {
-                popover().presentationCompactAdaptation(.popover)
-            }
+            // A tile near the bottom of a compact screen leaves too little room even at normal
+            // text sizes. Adapt to a sheet; regular-width screens retain the anchored popover.
+            popover()
+                .presentationCompactAdaptation(.sheet)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color.jovra(.surface))
         }
     }
 }
