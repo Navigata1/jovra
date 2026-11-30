@@ -147,9 +147,12 @@ public actor RecordingWindowReader: AnalysisWindowReader {
 
     // MARK: Audio
 
-    public func audio(in window: AnalysisWindow) async throws -> AnalysisAudio? {
+    public nonisolated func audio(in window: AnalysisWindow) async throws -> AnalysisAudio? {
         try Task.checkCancellation()
-        let asset = assets[window.segment]
+        // Keep AVFoundation's non-Sendable tracks and readers local to this audio request.
+        // Only the immutable source and the Sendable decoded samples cross actor isolation.
+        let asset = AVURLAsset(url: sources[window.segment].url,
+                               options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return nil }
         let descriptions = try await track.load(.formatDescriptions)
         guard let stream = descriptions.first.flatMap({ CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee }),

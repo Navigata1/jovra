@@ -59,6 +59,33 @@ import Testing
         #expect(audio.samples.allSatisfy { $0.isFinite && abs($0) <= 1.0001 })
     }
 
+    @Test func overlappingAudioRequestsStayIndependentOfTheVideoCursor() async throws {
+        let reader = try await Fixture.reader(startMs: 4000)
+        let firstWindow = AnalysisWindow(index: 0, segment: 0, startMs: 5000, endMs: 5500)
+        let secondWindow = AnalysisWindow(index: 1, segment: 0, startMs: 5250, endMs: 5500)
+        async let firstRequest = reader.audio(in: firstWindow)
+        async let secondRequest = reader.audio(in: secondWindow)
+
+        var frameTimes: [Int64] = []
+        let videoWindow = AnalysisWindow(index: 2, segment: 0, startMs: 5000, endMs: 5100)
+        for try await frame in reader.frames(in: videoWindow) { frameTimes.append(frame.time.value) }
+
+        let (firstAudio, secondAudio) = try await (firstRequest, secondRequest)
+        let first = try #require(firstAudio)
+        let second = try #require(secondAudio)
+        #expect(first.sampleRate == 48_000 && second.sampleRate == 48_000)
+        #expect(first.start == (try MediaTime(value: 5_000_000, timescale: 1_000_000)))
+        #expect(second.start == (try MediaTime(value: 5_250_000, timescale: 1_000_000)))
+        #expect(first.samples.count == 24_000 && second.samples.count == 12_000)
+        let serialFirst = try #require(try await reader.audio(in: firstWindow))
+        let serialSecond = try #require(try await reader.audio(in: secondWindow))
+        #expect(serialFirst.samples.count == 24_000 && serialSecond.samples.count == 12_000)
+        // Separate AAC decoders can round differently; allow one Float step at full scale.
+        #expect(zip(first.samples, serialFirst.samples).allSatisfy { abs($0 - $1) <= Float.ulpOfOne })
+        #expect(zip(second.samples, serialSecond.samples).allSatisfy { abs($0 - $1) <= Float.ulpOfOne })
+        #expect(frameTimes == [5_000_000, 5_033_333, 5_066_667])
+    }
+
     @Test func theFixturePipelineKilledMidRunOnTheSampleVideoResumesToByteIdenticalOutputs() async throws {
         let reference = try await AnalysisRunner(stages: FixtureStages.pipeline(), reader: try await Fixture.reader(startMs: 0),
                                                  workspace: Workspace.make()).run()
