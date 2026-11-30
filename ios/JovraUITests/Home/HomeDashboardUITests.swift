@@ -42,7 +42,7 @@ final class HomeDashboardUITests: XCTestCase {
             XCTAssertEqual(matches.count, 1, "the evidence target must be unique: \(target)")
             let station = matches.firstMatch
             XCTAssertTrue(scrollTo(station, in: app), "show the named evidence target: \(target)")
-            let viewport = app.scrollViews.firstMatch.frame.intersection(app.frame)
+            let viewport = try XCTUnwrap(visibleHomeViewport(app), "actual unobscured Home viewport")
             XCTAssertFalse(viewport.isNull || viewport.isEmpty)
             XCTAssertGreaterThan(station.frame.width, 0)
             XCTAssertGreaterThan(station.frame.height, 0)
@@ -244,11 +244,28 @@ final class HomeDashboardUITests: XCTestCase {
     @MainActor
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         guard element.waitForExistence(timeout: 10) else { return false }
-        // Clear of the tab bar, not merely on screen: a tap under the bar lands on the bar.
-        let tabBarTop = app.otherElements["tabBar"].frame.minY
-        func isClear() -> Bool { element.isHittable && element.frame.maxY < tabBarTop - 8 }
-        for _ in 0..<6 where !isClear() { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        guard let viewport = visibleHomeViewport(app) else { return false }
+        func isClear() -> Bool { element.isHittable && viewport.contains(element.frame) }
+        for _ in 0..<6 where !isClear() {
+            if element.frame.minY < viewport.minY { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+            else { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        }
         return isClear()
+    }
+
+    @MainActor
+    private func visibleHomeViewport(_ app: XCUIApplication) -> CGRect? {
+        // The ScrollView's AX frame includes the status bar and tabs. Require actual system geometry;
+        // no guessed safe-area inset may qualify an evidence station or a tap under either overlay.
+        let statusBars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
+        guard statusBars.count == 1, app.otherElements["tabBar"].exists else { return nil }
+        let status = statusBars.firstMatch.frame
+        let scroll = app.scrollViews.firstMatch.frame.intersection(app.frame)
+        let top = max(scroll.minY, status.maxY + 8)
+        let bottom = min(scroll.maxY, app.otherElements["tabBar"].frame.minY - 8)
+        guard !status.isEmpty, !scroll.isNull, !scroll.isEmpty,
+              status.intersects(app.frame), top.isFinite, bottom.isFinite, bottom > top else { return nil }
+        return CGRect(x: scroll.minX, y: top, width: scroll.width, height: bottom - top)
     }
 
     @MainActor
