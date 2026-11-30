@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-30",
+  "issue": 593,
+  "base": "18a63266068a7ef090e6f3183a2d3cc7bb1cf08c",
+  "testedSource": "3c2f940e1bb18762ea6dbb8aa49d5a417e213037",
+  "testOnlyREDSource": "d311bb69c9bc6aa8909c3d9a46fd420382046f61",
+  "hostedRED": {
+    "run": "https://github.com/Navigata1/jovra/actions/runs/46527545113",
+    "head": "b6306afab10c2ae84d24c9481912fb1305be6b35",
+    "test": "failedActiveLoopPositioningStopsOutsideTheLoop",
+    "failure": "readout80 versus actual5",
+    "sourceQualification": "Both Playback files match fresh-main base18."
+  },
+  "newRegression": {
+    "name": "everySettledCallerSeesTheActualFrameAfterRefusedLoopPositioning",
+    "boundary": "real controller, player and decoded frame; gated external seek refusal",
+    "RED": {
+      "tests": 1,
+      "issues": 1,
+      "readouts": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "actualPlayerAndDecodedFrame": 5,
+      "exit": 1
+    },
+    "GREEN": {
+      "tests": 1,
+      "issues": 0,
+      "exit": 0
+    },
+    "orderingQualification": "The lower-priority request, held seek and higher-priority callers exercised the concrete race; entered==8 alone is not a universal scheduler proof."
+  },
+  "fullPackage": {
+    "package": "JovraMedia",
+    "scheduling": "--no-parallel, jobs1, isolated native-engine scratch",
+    "swiftTestingTests": 228,
+    "suites": 36,
+    "swiftTestingSeconds": 283.124,
+    "XCTestTests": 1,
+    "XCTestSeconds": 3.249,
+    "failures": 0,
+    "exit": 0,
+    "guardStop": null,
+    "originalHostedFailureTestUnmodified": true
+  },
+  "toolchain": "Apple Swift6.4.2, macOS27.2 arm64 host; package target macOS14",
+  "warnings": [
+    "Existing unhandled JovraCore Contracts/README.md resource warning",
+    "Native SwiftPM build engine deprecation warning"
+  ],
+  "commands": [
+    "swift test --build-system native --package-path ios/Packages/JovraMedia --scratch-path \"$JOVRA_PLAYBACK_SCRATCH\" --jobs 1 --no-parallel --filter PlaybackSeekOutcomeTests/everySettledCallerSeesTheActualFrameAfterRefusedLoopPositioning",
+    "swift test --build-system native --package-path ios/Packages/JovraMedia --scratch-path \"$JOVRA_PLAYBACK_SCRATCH\" --jobs 1 --no-parallel"
+  ],
+  "sourceAndFixtureSHA256": {
+    "ios/Packages/JovraMedia/Sources/JovraMedia/Playback/PlaybackController.swift": "6c5e32df963d840876303a9752df40a74922e401fc2289f58d7c338e7a5547ad",
+    "ios/Packages/JovraMedia/Sources/JovraMedia/Playback/ChaseSeeker.swift": "f8bc852c5ce71db383386c12c44097040568f7b4880fb4d05cb8a00e0d7dfba9",
+    "ios/Packages/JovraMedia/Tests/JovraMediaTests/Playback/PlaybackSeekOutcomeTests.swift": "70838414a4b109a1d24adc9c87b14b8262e819f4e4e7be7e1f096a989b796c81",
+    "ios/Packages/JovraMedia/Tests/JovraMediaTests/Playback/PlaybackControllerTests.swift": "1e35a56f376ba0dc33b201d875464c52124f57d3f8862aec25ca98bd0fd0dd06",
+    "spec/fixtures/media/frameCounter/fc-060.truth.json": "9711ab559da7710d865009de4ca8c6a9b088ec84cd50025d5081ac239fc8385b",
+    ".cache/media/frameCounter-e4e5026f3f53fa5b/frame-counter-060fps.mp4": "c64e2a9f60cf07b73d1438d7ff5dc16d23f774ac9e593d18c305a5b0bbdb28bc"
+  },
+  "rawLogSHA256": {
+    "hosted-failed.log": "c0f1cc1b7c144926e6323b2b5fdb10e633565169fab7550bbc7bf348b6e30709",
+    "01-red.log": "eb5f06e17ba22bb1390d4eb4bfcd8b85c3fe52abc3806d1e40bf0cd78d01fd50",
+    "02-green.log": "93db45bafdf2a0b54d4fab1cc883535dda70bf0e4b3db8d897a0cd1e93b4ded0",
+    "03-full-media.log": "5c4494262a77f1a4f2da6597ab81a16883c20f789f9a716be9195337ee9d5ee1"
+  },
+  "independentReviews": {
+    "Spec": "ACCEPT source and focused receipt at3c; full receipt bound separately",
+    "Standards": "ACCEPT source and focused receipt at3c; full receipt bound separately"
+  },
+  "limits": [
+    "No simulator/device operation for this lane.",
+    "No broader playback or hardware closure.",
+    "Local Swift6.4 does not prove hosted Xcode16.4/Swift6.1 success.",
+    "Runtime stays attributed to3c, not evidence-only publication.",
+    "Raw logs and media paths remain private."
+  ]
+}
