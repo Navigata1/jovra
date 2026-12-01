@@ -39,7 +39,7 @@ final class ReplayTimelineLabelLayoutTests: XCTestCase {
         let nodes = try accessibilityNodes(window)
         let marker = try XCTUnwrap(nodes.first { identifier($0) == "replay.timeline" })
         let readout = try XCTUnwrap(nodes.first { identifier($0) == "replay.time" })
-        func clockLabel(_ node: NSObject) -> String {
+        @MainActor func clockLabel(_ node: NSObject) -> String {
             (node.accessibilityLabel ?? "").filter { !$0.isWhitespace }
         }
         let ticks = nodes.filter { ["0:00", "0:07", "0:00,0:07"].contains(clockLabel($0)) }
