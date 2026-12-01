@@ -38,6 +38,7 @@ final class MatchOverviewTests: XCTestCase {
         for i in document.players.indices { document.players[i].isSelf = i == 1 }
         let b = try MatchOverviewSnapshot(document: document)
         let empty = try MatchOverviewSnapshot(document: emptyMatch())
+        XCTAssertTrue(a.doublesServers.isEmpty)
         XCTAssertEqual(a.focus, .a)
         XCTAssertEqual(b.focus, .b)
         // Independently specified in spec/fixtures/sample/jon-vs-alex.stats.csv.

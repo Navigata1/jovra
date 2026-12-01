@@ -15,6 +15,7 @@ struct MatchOverviewSnapshot: Sendable {
     let matchDurationMs: Int?
     let videoDurationMs: Int?
     let points: DerivedStat
+    let doublesServers: [SessionPlayer]
     private let lines: [StatLine]
 
     init(document: SessionDocument) throws {
@@ -27,10 +28,14 @@ struct MatchOverviewSnapshot: Sendable {
         createdAt = fractionalDate.date(from: document.createdAt) ?? ISO8601DateFormatter().date(from: document.createdAt)
         kind = document.sessionKind
         isSample = document.sample != nil
-        func name(_ ids: [String]) -> String {
-            ids.compactMap { id in document.players.first { $0.id == id }?.displayName }.joined(separator: " / ")
+        func players(_ ids: [String]) -> [SessionPlayer] {
+            ids.compactMap { id in document.players.first { $0.id == id } }
         }
-        sideNames = [.a: name(document.sides?.A ?? []), .b: name(document.sides?.B ?? [])]
+        let sideA = players(document.sides?.A ?? [])
+        let sideB = players(document.sides?.B ?? [])
+        sideNames = [.a: sideA.map(\.displayName).joined(separator: " / "),
+                     .b: sideB.map(\.displayName).joined(separator: " / ")]
+        doublesServers = timeline.match.doubles ? sideA + sideB : []
         let selfID = document.players.first(where: \.isSelf)?.id
         focus = selfID.map { document.sides?.B.contains($0) == true } == true ? .b : .a
         match = timeline.match
@@ -56,5 +61,9 @@ struct MatchOverviewSnapshot: Sendable {
 
     func stat(_ name: String, side: Side? = nil) -> DerivedStat? {
         lines.first { $0.key == StatKey(stat: name, side: side) }?.stat
+    }
+
+    func stat(_ name: String, server: String) -> DerivedStat? {
+        lines.first { $0.key == StatKey(stat: name, server: server) }?.stat
     }
 }

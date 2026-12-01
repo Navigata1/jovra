@@ -71,6 +71,16 @@
         }
       }
     },
+    "Aces recorded on this player’s serve.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aces recorded on this player’s serve."
+          }
+        }
+      }
+    },
     "Back to sessions": {
       "localizations": {
         "en": {
@@ -171,6 +181,16 @@
         }
       }
     },
+    "Double faults recorded on this player’s serve.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double faults recorded on this player’s serve."
+          }
+        }
+      }
+    },
     "Doubles": {
       "localizations": {
         "en": {
@@ -247,6 +267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hide serve and return statistics"
+          }
+        }
+      }
+    },
+    "Hide serve statistics by player": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide serve statistics by player"
           }
         }
       }
@@ -387,6 +417,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Points"
+          }
+        }
+      }
+    },
+    "Points played while this player served.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points played while this player served."
+          }
+        }
+      }
+    },
+    "Points the serving team won after this player landed a first serve, out of all such points.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points the serving team won after this player landed a first serve, out of all such points."
+          }
+        }
+      }
+    },
+    "Points the serving team won out of all points this player served.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points the serving team won out of all points this player served."
           }
         }
       }
@@ -591,6 +651,46 @@
         }
       }
     },
+    "Second serves in": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second serves in"
+          }
+        }
+      }
+    },
+    "Second serves in out of this player’s recorded second serves.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second serves in out of this player’s recorded second serves."
+          }
+        }
+      }
+    },
+    "Server": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server"
+          }
+        }
+      }
+    },
+    "Service points": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service points"
+          }
+        }
+      }
+    },
     "Service points recorded as aces for this side.": {
       "localizations": {
         "en": {
@@ -641,6 +741,16 @@
         }
       }
     },
+    "Service winners recorded on this player’s serve.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service winners recorded on this player’s serve."
+          }
+        }
+      }
+    },
     "Set %@": {
       "localizations": {
         "en": {
@@ -687,6 +797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show serve and return statistics"
+          }
+        }
+      }
+    },
+    "Show serve statistics by player": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show serve statistics by player"
           }
         }
       }
