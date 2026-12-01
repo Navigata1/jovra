@@ -30,10 +30,22 @@ extension XCUIApplication {
     @MainActor
     func replaceText(in field: XCUIElement, with text: String) {
         field.tap()
-        let current = (field.value as? String) ?? ""
-        let placeholder = field.placeholderValue ?? ""
-        let deletes = current == placeholder ? 0 : current.count
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: deletes) + text + "\n")
+        let current = field.value as? String ?? ""
+        if !current.isEmpty, current != field.placeholderValue {
+            // A tap can put the caret anywhere. Backspace clears everything before it.
+            typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.utf16.count))
+            // The caret is now at the start. Delete forward through any suffix.
+            let suffix = field.value as? String ?? ""
+            if suffix != field.placeholderValue {
+                for _ in suffix.utf16 { typeKey(.forwardDelete, modifierFlags: []) }
+            }
+            let remaining = field.value as? String ?? ""
+            guard remaining.isEmpty || remaining == field.placeholderValue else {
+                XCTFail("The previous setup value did not clear")
+                return
+            }
+        }
+        typeText(text + "\n")
     }
 
     /// Opens the players sheet from the Record tab and fills the names in play; returns with the sheet open.
