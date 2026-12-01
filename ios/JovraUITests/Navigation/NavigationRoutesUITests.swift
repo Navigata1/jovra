@@ -271,6 +271,8 @@ final class NavigationRoutesUITests: XCTestCase {
         XCTAssertTrue(metric.waitForExistence(timeout: 10))
         XCTAssertEqual(metric.label.components(separatedBy: "No data").count - 1, 1)
         XCTAssertFalse(metric.label.contains("—"), "The spoken value is availability, not punctuation")
+        app.reveal(metric)
+        attachScreenshot(app, name: "t22-no-data-card")
         try tapVisible(metric, in: app)
         let details = app.scrollViews["matchOverview.metricDetails"]
         XCTAssertTrue(details.waitForExistence(timeout: 10))
