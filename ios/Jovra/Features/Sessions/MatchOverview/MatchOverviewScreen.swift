@@ -11,6 +11,7 @@ struct MatchOverviewScreen: View {
     @State private var failed = false
     @State private var showsBreakdown = false
     @State private var showsEndings = false
+    @State private var showsServers = false
     @State private var showsRallies = false
     private struct LoadKey: Hashable { var session: SessionID; var cover: FullScreenRoute? }
 
@@ -86,6 +87,10 @@ struct MatchOverviewScreen: View {
                                 definition: localized("Reviewed points out of all played points before the match ended."))
             toggle($showsBreakdown, id: "breakdown", show: "Show serve and return statistics", hide: "Hide serve and return statistics")
             if showsBreakdown { breakdown(data) }
+            if !data.doublesServers.isEmpty {
+                toggle($showsServers, id: "servers", show: "Show serve statistics by player", hide: "Hide serve statistics by player")
+                if showsServers { MatchOverviewServerStats(snapshot: data) }
+            }
             toggle($showsEndings, id: "endings", show: "Show point endings", hide: "Hide point endings")
             if showsEndings { endings(data) }
             toggle($showsRallies, id: "rallies", show: "Show rally lengths", hide: "Hide rally lengths")
