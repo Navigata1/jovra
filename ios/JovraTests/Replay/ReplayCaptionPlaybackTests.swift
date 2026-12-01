@@ -82,6 +82,7 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         XCTAssertNil(item.currentMediaSelection.selectedMediaOption(in: group), "late On must not overwrite Off")
 
         await model.setCaptionsEnabled(true).value
+        await assertSelectedOption(try XCTUnwrap(group.options.first), in: group, on: item)
         XCTAssertNotNil(item.currentMediaSelection.selectedMediaOption(in: group))
         await model.open(library: library, session: plainID)
         XCTAssertFalse(model.hasCaptionTrack)
@@ -89,15 +90,8 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         let nextItem = try XCTUnwrap(model.fallbackPlayer?.currentItem)
         let nextLoaded = try await nextItem.asset.loadMediaSelectionGroup(for: .legible)
         let nextGroup = try XCTUnwrap(nextLoaded)
-        let expectedOption = try XCTUnwrap(nextGroup.options.first)
-        print("CAPTION_ACK before immediate assertion: status=\(nextItem.status.rawValue) selected=\(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup) == expectedOption)")
+        await assertSelectedOption(try XCTUnwrap(nextGroup.options.first), in: nextGroup, on: nextItem)
         XCTAssertNotNil(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup), "On preference survives an uncaptioned video")
-        let published = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup) == expectedOption
-        }, object: nil)
-        await fulfillment(of: [published], timeout: 5)
-        print("CAPTION_ACK after bounded observation: status=\(nextItem.status.rawValue) selected=\(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup) == expectedOption)")
-        XCTAssertEqual(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup), expectedOption)
 
         gate.arm()
         let staleOff = model.setCaptionsEnabled(false)
@@ -113,7 +107,22 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         await model.open(library: library, session: captionedID)
         let offItem = try XCTUnwrap(model.fallbackPlayer?.currentItem)
         let offLoaded = try await offItem.asset.loadMediaSelectionGroup(for: .legible)
-        XCTAssertNil(offItem.currentMediaSelection.selectedMediaOption(in: try XCTUnwrap(offLoaded)), "latest Off preference survives the player change")
+        let offGroup = try XCTUnwrap(offLoaded)
+        await assertSelectedOption(nil, in: offGroup, on: offItem)
+        XCTAssertNil(offItem.currentMediaSelection.selectedMediaOption(in: offGroup), "latest Off preference survives the player change")
+    }
+
+    /// Selection dispatch is not the item's published selection. Bind the observation to this exact
+    /// reopened item/group, and require readiness as well so an initially empty Off is not its own ACK.
+    @MainActor private func assertSelectedOption(_ option: AVMediaSelectionOption?,
+                                                in group: AVMediaSelectionGroup, on item: AVPlayerItem,
+                                                file: StaticString = #filePath, line: UInt = #line) async {
+        let applied = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            item.status == .readyToPlay && item.currentMediaSelection.selectedMediaOption(in: group) == option
+        }, object: nil)
+        await fulfillment(of: [applied], timeout: 5)
+        XCTAssertEqual(item.status, .readyToPlay, file: file, line: line)
+        XCTAssertEqual(item.currentMediaSelection.selectedMediaOption(in: group), option, file: file, line: line)
     }
 
     @MainActor private func waitForHeldReply(_ gate: CaptionGroupGate) async throws {
