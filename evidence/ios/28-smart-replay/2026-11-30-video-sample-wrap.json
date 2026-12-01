@@ -311,5 +311,21 @@
     "failed",
     "skipped",
     "expectedFailures"
-  ]
+  ],
+  "publicationComposition": {
+    "main": "1eaebb06a5148709fba107eb965d778897602c24",
+    "merge": "clean, no source conflict",
+    "testedDependenciesByteIdenticalToA48": [
+      "ios/Jovra/DesignSystem/Video/VideoSurface.swift",
+      "ios/Jovra/DesignSystem/Video/VideoBadges.swift",
+      "ios/Jovra/DesignSystem/Components/Badges.swift",
+      "ios/Jovra/Features/Replay/ScoreboardOverlay.swift",
+      "ios/Jovra/DesignSystem/Tokens/Typography.swift",
+      "ios/JovraTests/DesignSystem/VideoSurfaceTopRowTests.swift",
+      "ios/JovraUITests/CoreFlow/CoreFlowUITests.swift",
+      "ios/JovraUITests/Support/AccessibilityAuditing.swift"
+    ],
+    "runtimeTransferClaim": false,
+    "scope": "Inherited unrelated MatchOverview metrics/localization and independently merged route/caption/processing test follow-ups; native records remain bound to actual tested heads"
+  }
 }

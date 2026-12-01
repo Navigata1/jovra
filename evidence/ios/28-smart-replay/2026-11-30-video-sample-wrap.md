@@ -12,3 +12,5 @@ The first test compile failure and later capacity interruption remain preserved.
 
 ![Original split word](s08-2026-11-30-video-sample-wrap-red.png)
 ![Whole Sample below the score](s09-2026-11-30-video-sample-wrap-green.png)
+
+Publication composes current main `1eaebb06` cleanly. VideoSurface, badge/score/font dependencies, the four layout tests, original CoreFlow and audit helper remain byte-identical to tested `a48c47cc`; native results are not reassigned to the publication head. Fresh hosted checks cover this integration.
