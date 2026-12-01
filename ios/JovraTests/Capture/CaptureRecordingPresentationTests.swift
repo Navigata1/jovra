@@ -10,6 +10,19 @@ final class CaptureRecordingPresentationTests: XCTestCase {
     private let at4112 = 2_472_000   // 41:12
     private let at4131 = 2_491_000   // 41:31
 
+    func testUnverifiedMediaIsDescribedAsPartiallySavedEvenWithGaps() {
+        var part = SessionSegment(id: "first", index: 0, file: .init(path: "originals/first.mp4"),
+                                  startMs: 0, durationMs: 5267, frameRate: .init(num: 60, den: 1),
+                                  width: 1920, height: 1080, codec: .h264, hasAudio: false, finalized: false)
+        var recording = SessionRecording(mode: .camera, segments: [part],
+                                         gaps: [.init(startMs: 5267, endMs: 8000, reason: .interruption)],
+                                         microphone: .denied, mediaAvailable: true)
+        XCTAssertEqual(CaptureRecordingCopy.savedState(recording), "Partially saved. Some video could not be verified.")
+        part.finalized = true
+        recording.segments = [part]
+        XCTAssertTrue(CaptureRecordingCopy.savedState(recording).hasPrefix("Saved with gaps"))
+    }
+
     func testTheRecTimerCountsRecordedVideoAndLeavesGapsOut() {
         // 13:05 of session time with a 19 s phone call: 12:46 of video.
         let state = CaptureRecordingState(phase: .recording, sessionTimeMs: 785_000, savedThroughMs: 784_000,
