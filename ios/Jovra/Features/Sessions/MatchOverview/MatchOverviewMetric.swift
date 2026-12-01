@@ -27,24 +27,31 @@ struct MatchOverviewMetric: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text("Shows the fraction, definition and source", tableName: "Sessions.MatchOverview"))
         .sheet(isPresented: $showingDetails) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.x2) {
-                    Text(label).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
-                    value.font(.jovraMetricLarge)
-                    if let fraction = presentation.fraction { Text(verbatim: fraction) }
-                    Text(definition).font(.jovraBody)
-                    if let stat, stat.value != nil {
-                        Text(String(localized: "Based on \(JovraFormat.count(stat.evidence.contributingPointIDs.count)) points", table: "Sessions.MatchOverview"))
-                    }
-                    evidence
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
                     Button(String(localized: "Done", table: "Sessions.MatchOverview")) { showingDetails = false }
-                        .buttonStyle(.jovraCompact)
+                        .buttonStyle(JovraButtonStyle(kind: .secondary))
                         .accessibilityIdentifier("matchOverview.metricDetails.close")
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(Space.screenMargin)
+                .padding(.horizontal, Space.screenMargin)
+                .padding(.top, Space.x2)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.x2) {
+                        Text(label).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+                        value.font(.jovraMetricLarge)
+                        if let fraction = presentation.fraction { Text(verbatim: fraction) }
+                        Text(definition).font(.jovraBody)
+                        if let stat, stat.value != nil {
+                            Text(String(localized: "Based on \(JovraFormat.count(stat.evidence.contributingPointIDs.count)) points", table: "Sessions.MatchOverview"))
+                        }
+                        evidence
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Space.screenMargin)
+                }
+                .accessibilityIdentifier("matchOverview.metricDetails")
             }
-            .accessibilityIdentifier("matchOverview.metricDetails")
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
             .presentationBackground(Color.jovra(.surface))

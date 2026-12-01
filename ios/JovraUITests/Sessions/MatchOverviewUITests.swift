@@ -48,9 +48,7 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(details.waitForExistence(timeout: 5))
         XCTAssertTrue(details.staticTexts["72 of 124"].exists)
         XCTAssertTrue(details.staticTexts["Points won by this side out of all scoring points with a known winner."].exists)
-        let done = app.buttons["matchOverview.metricDetails.close"]
-        try reveal(done, in: app, scroller: details)
-        done.tap()
+        try dismissDetails(in: app, scroll: details)
         XCTAssertTrue(details.waitForNonExistence(timeout: 5))
         attachScreenshot(app, name: "s09-saved-match-fractions")
 
@@ -110,33 +108,73 @@ final class MatchOverviewUITests: XCTestCase {
                 let details = app.scrollViews["matchOverview.metricDetails"]
                 XCTAssertTrue(details.waitForExistence(timeout: 5))
                 XCTAssertTrue(details.staticTexts["Points won after a first-serve fault. The denominator includes double faults."].exists)
-                let done = app.buttons["matchOverview.metricDetails.close"]
-                try reveal(done, in: app, scroller: details)
-                done.tap()
+                try dismissDetails(in: app, scroll: details)
                 XCTAssertTrue(details.waitForNonExistence(timeout: 5))
             }
         }
     }
 
+    @MainActor
+    private func dismissDetails(in app: XCUIApplication, scroll: XCUIElement) throws {
+        let done = app.buttons["matchOverview.metricDetails.close"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        let frame = done.frame
+        let status = try statusRegions(in: app)
+        XCTAssertTrue(done.isHittable && app.windows.firstMatch.frame.contains(frame))
+        XCTAssertGreaterThanOrEqual(frame.width, 44)
+        XCTAssertGreaterThanOrEqual(frame.height, 44)
+        XCTAssertLessThanOrEqual(frame.maxY, scroll.frame.minY + 1, "Done stays in the sheet header")
+        XCTAssertFalse(status.contains { $0.intersects(frame) })
+        done.tap()
+    }
+
+    /// SpringBoard exposes both displays on an unfolded device. Its active status bar can
+    /// span the window while its visible controls occupy only a corner inside that window.
+    @MainActor
+    private func statusRegions(in app: XCUIApplication) throws -> [CGRect] {
+        let window = app.windows.firstMatch.frame
+        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
+            .filter { $0.exists && abs($0.frame.width - window.width) <= 1 && abs($0.frame.minX - window.minX) <= 1
+                && abs($0.frame.minY - window.minY) <= 1 }
+        guard !bars.isEmpty else {
+            XCTFail("Expected a status bar matching the foreground display")
+            throw SetupError.unsafeViewport
+        }
+        // Older runtimes can expose overlapping status bars for the same window.
+        // Treat controls from every matching bar as occupied when measuring a target.
+        var nodes = try bars.map { try $0.snapshot() }
+        var regions: [CGRect] = []
+        while let node = nodes.popLast() {
+            let rect = node.frame.intersection(window)
+            guard !rect.isNull, !rect.isEmpty else { continue }
+            if rect == window {
+                nodes.append(contentsOf: node.children)
+            } else {
+                regions.append(rect)
+            }
+        }
+        guard !regions.isEmpty else {
+            XCTFail("The foreground display has no measurable status controls")
+            throw SetupError.unsafeViewport
+        }
+        return regions
+    }
+
     /// A bounded measured pan in the blank screen gutter. No partial/covered target or coordinate tap fallback.
     @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroller: XCUIElement? = nil) throws {
-        let scroll = scroller ?? app.scrollViews.firstMatch
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) throws {
+        let scroll = app.scrollViews.firstMatch
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
-        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
-            .filter { $0.exists && $0.frame.intersects(app.frame) && !$0.frame.isEmpty }
-        guard bars.count == 1 else { XCTFail("Expected one actual foreground status bar"); throw SetupError.unsafeViewport }
-        let statusBar = bars[0]
+        let status = try statusRegions(in: app)
         for _ in 0..<16 {
             var viewport = scroll.frame.intersection(app.frame)
             let tabs = app.otherElements["tabBar"]
-            if scroller == nil, tabs.exists { viewport.size.height = min(viewport.maxY, tabs.frame.minY) - viewport.minY }
-            let status = statusBar.frame
-            guard statusBar.exists, status.maxY.isFinite, status.height > 0,
-                  status.minY <= app.frame.minY + 1, status.maxY < app.frame.maxY else {
-                XCTFail("The actual status bar has no usable frame"); throw SetupError.unsafeViewport
-            }
-            let top = max(viewport.minY, status.maxY)
+            if tabs.exists { viewport.size.height = min(viewport.maxY, tabs.frame.minY) - viewport.minY }
+            // Only status controls in the target's horizontal span can cover it. The unfolded
+            // display places these at one side, leaving the opposite top corner available.
+            let frame = element.exists ? element.frame : viewport
+            let covered = status.filter { $0.maxX > frame.minX && $0.minX < frame.maxX }
+            let top = max(viewport.minY, covered.map(\.maxY).max() ?? viewport.minY)
             viewport = CGRect(x: viewport.minX, y: top, width: viewport.width, height: max(0, viewport.maxY - top))
             let clear = viewport.insetBy(dx: 8, dy: 8)
             guard clear.height.isFinite, clear.width.isFinite, clear.height >= 44, clear.width >= 44 else {
