@@ -31,7 +31,7 @@ struct MatchOverviewMetric: View {
                 HStack {
                     Spacer()
                     Button(String(localized: "Done", table: "Sessions.MatchOverview")) { showingDetails = false }
-                        .buttonStyle(.jovraCompact)
+                        .buttonStyle(JovraButtonStyle(kind: .secondary))
                         .accessibilityIdentifier("matchOverview.metricDetails.close")
                 }
                 .padding(.horizontal, Space.screenMargin)
