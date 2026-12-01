@@ -1,8 +1,8 @@
 import XCTest
 
 /// T07: every destination of the navigation model, visited through the launch harness
-/// (`-startRoute <launch name>`). Each placeholder must show its title and the ticket that builds it
-/// and pass the accessibility audit; every full-screen route has a top-leading Close control of at
+/// (`-startRoute <launch name>`). Unbuilt destinations name their ticket; built destinations show
+/// their actual feature or explicit missing-session state and pass the accessibility audit; every full-screen route has a top-leading Close control of at
 /// least 44 × 44 pt labelled "Close <screen>", hides the tab bar, and returns to the tabs when closed.
 ///
 /// The expected names, tickets and labels are written out here by hand (the app's catalog must match
@@ -40,7 +40,7 @@ final class NavigationRoutesUITests: XCTestCase {
 
     static let fullScreens: [Expected] = [
         .init(launchName: "capture", title: "Capture", ticket: "T17", closeLabel: "Close capture"),
-        .init(launchName: "replay", title: "Smart replay", ticket: "T28", closeLabel: "Close replay"),
+        .init(launchName: "replay", title: "Match replay", ticket: "T28", closeLabel: "Close replay"),
         .init(launchName: "compare", title: "Compare", ticket: "T45", closeLabel: "Close compare"),
         .init(launchName: "pointReview", title: "Point review", ticket: "T30", closeLabel: "Close point review"),
         .init(launchName: "highlightReel", title: "Highlight reel", ticket: "T37", closeLabel: "Close highlight reel"),
@@ -69,13 +69,13 @@ final class NavigationRoutesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    // MARK: Every placeholder
+    // MARK: Catalog routes (including built and missing-session states)
 
     @MainActor
     func testEveryFullScreenRouteHasACloseControlAndHidesTheTabs() throws {
         for expected in Self.fullScreens {
             let app = launch(expected)
-            assertPlaceholder(expected, in: app)
+            assertDestination(expected, in: app)
             XCTAssertFalse(app.otherElements["tabBar"].exists, "\(expected.launchName) hides the tab bar")
             let close = app.buttons["\(expected.launchName).close"]
             XCTAssertTrue(close.exists, "\(expected.launchName) has a Close control")
@@ -97,7 +97,7 @@ final class NavigationRoutesUITests: XCTestCase {
     func testEverySheetHasACloseControlAndNamesItsTicket() throws {
         for expected in Self.sheets {
             let app = launch(expected)
-            assertPlaceholder(expected, in: app)
+            assertDestination(expected, in: app)
             let close = app.buttons["sheet.close"]
             XCTAssertTrue(close.exists, "\(expected.launchName) has a Close control")
             XCTAssertEqual(close.label, expected.closeLabel)
@@ -120,7 +120,7 @@ final class NavigationRoutesUITests: XCTestCase {
     func testEveryPushKeepsTheTabsAndGoesBack() throws {
         for expected in Self.pushes {
             let app = launch(expected)
-            assertPlaceholder(expected, in: app)
+            assertDestination(expected, in: app)
             XCTAssertTrue(app.otherElements["tabBar"].exists, "\(expected.launchName) keeps the tab bar")
             let tab = "tab.\(expected.launchName.split(separator: ".")[0])"
             XCTAssertTrue(app.buttons[tab].isSelected, "\(expected.launchName) is on its tab")
@@ -139,7 +139,7 @@ final class NavigationRoutesUITests: XCTestCase {
     func testThePreShellHasNoTabsAndOpensTheApp() throws {
         for expected in Self.preShell {
             let app = launch(expected)
-            assertPlaceholder(expected, in: app)
+            assertDestination(expected, in: app)
             XCTAssertFalse(app.otherElements["tabBar"].exists, "\(expected.launchName) is before the shell")
             try auditScreen(app)
 
@@ -170,6 +170,84 @@ final class NavigationRoutesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab.record"].isSelected, "closing returns to the tab that presented the route")
     }
 
+    /// The catalog deliberately uses a nonexistent session. Separately prove the built destinations
+    /// through one actual fixture-camera save and the same Library actions a player uses.
+    @MainActor
+    func testStoredFixtureOpensBuiltReplayOverviewAndExport() throws {
+        let app = XCUIApplication.jovra {
+            $0.appearance = .light
+            $0.library = .fresh
+            $0.recordFixtureSessionSeconds = 1
+            $0.startRoute = "sessions"
+        }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "The public fixture recorder must finish saving")
+        XCTAssertEqual(rows.count, 1, "The fixture has its own fresh library")
+        let row = rows.firstMatch
+        XCTAssertTrue(row.label.contains("Fixture recording"), row.label)
+        XCTAssertTrue(row.label.contains("Sample"), "Synthetic recordings stay labelled")
+        let prefix = "library.session."
+        let sessionID = String(row.identifier.dropFirst(prefix.count))
+        XCTAssertFalse(sessionID.isEmpty)
+
+        // The default Library action remains Replay, and its exact saved session is observable.
+        try tapVisible(row, in: app)
+        assertSavedReplay(app, sessionID: sessionID)
+        XCTAssertFalse(app.otherElements["tabBar"].exists)
+        try auditScreen(app, scrollIdentifier: "replay.scroll")
+        app.buttons["replay.close"].tap()
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.sessions"].isSelected)
+
+        let overview = app.buttons["library.overview.\(sessionID)"]
+        try tapVisible(overview, in: app)
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        let sideA = app.descendants(matching: .any)["matchOverview.side.A"]
+        XCTAssertTrue(sideA.waitForExistence(timeout: 10), "The real saved match must load")
+        XCTAssertTrue(sideA.label.contains("Jon"), sideA.label)
+        XCTAssertTrue(app.descendants(matching: .any)["matchOverview.side.B"].label.contains("Alex"))
+        XCTAssertFalse(app.descendants(matching: .any)["matchOverview.unavailable"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["placeholder.ticket"].exists)
+        XCTAssertEqual(app.staticTexts["matchOverview.result"].label, "Not started. No winner.")
+        XCTAssertTrue(app.buttons["matchOverview.metric.points"].exists)
+        XCTAssertTrue(app.otherElements["tabBar"].exists)
+        XCTAssertTrue(app.buttons["tab.sessions"].isSelected)
+        try auditScreen(app)
+        attachScreenshot(app, name: "t07-built-stored-overview")
+
+        let watch = app.buttons["matchOverview.watch"]
+        try tapVisible(watch, in: app)
+        assertSavedReplay(app, sessionID: sessionID)
+        app.buttons["replay.more"].tap()
+        let export = app.buttons["replay.menu.sessionExport"]
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
+        export.tap()
+        XCTAssertTrue(app.heading("Clip export").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["export.from"].exists)
+        XCTAssertTrue(app.textFields["export.to"].exists)
+        let create = app.buttons["export.create"]
+        let ready = NSPredicate { _, _ in create.exists && create.isEnabled }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 15), .completed,
+                       "The saved local fixture must enable the real range controls")
+        XCTAssertFalse(app.descendants(matching: .any)["placeholder.ticket"].exists)
+        try auditSheet(app)
+        attachScreenshot(app, name: "t07-built-stored-export")
+        let close = app.buttons["sheet.close"]
+        XCTAssertEqual(close.label, "Close clip export")
+        close.tap()
+        XCTAssertTrue(app.heading("Clip export").waitForNonExistence(timeout: 5))
+        assertSavedReplay(app, sessionID: sessionID)
+        app.buttons["replay.close"].tap()
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        try tapVisible(app.buttons["matchOverview.back"], in: app)
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Navigation keeps the saved fixture")
+    }
+
     // MARK: Evidence: one of each kind in light, dark and AX5
 
     @MainActor
@@ -187,9 +265,10 @@ final class NavigationRoutesUITests: XCTestCase {
             for (expected, slug) in samples {
                 let app = XCUIApplication.launchJovra(contentSize: size) {
                     $0.appearance = appearance
+                    $0.library = .fresh
                     $0.startRoute = expected.launchName
                 }
-                assertPlaceholder(expected, in: app)
+                assertDestination(expected, in: app)
                 attachScreenshot(app, name: "t07-\(variant)-\(slug)")
                 if expected.launchName.hasPrefix("sheet.") { try auditSheet(app) } else { try auditScreen(app) }
                 app.terminate()
@@ -199,16 +278,69 @@ final class NavigationRoutesUITests: XCTestCase {
 
     // MARK: Helpers
 
+    private enum NavigationGeometryError: Error { case unavailable, unreachable }
+
+    /// Only a fully visible actual target is tapped. The gutter avoids card actions and search fields.
+    @MainActor
+    private func tapVisible(_ element: XCUIElement, in app: XCUIApplication) throws {
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        for _ in 0..<16 {
+            let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
+            let scroll = app.scrollViews.firstMatch
+            guard bars.count == 1, scroll.exists else {
+                XCTFail("Actual status-bar and scroll geometry are required")
+                throw NavigationGeometryError.unavailable
+            }
+            let frame = scroll.frame.intersection(app.frame)
+            let status = bars.firstMatch.frame
+            let tabs = app.otherElements["tabBar"]
+            let top = max(frame.minY, status.maxY + 8)
+            let bottom = min(frame.maxY, tabs.exists ? tabs.frame.minY - 8 : app.frame.maxY)
+            guard !frame.isNull, !frame.isInfinite, !frame.isEmpty,
+                  !status.isNull, !status.isInfinite, !status.isEmpty, status.intersects(app.frame),
+                  [frame.minX, frame.minY, frame.width, frame.height, top, bottom].allSatisfy(\.isFinite),
+                  frame.width > 20, bottom > top else {
+                XCTFail("The unobscured scroll viewport is unavailable")
+                throw NavigationGeometryError.unavailable
+            }
+            let viewport = CGRect(x: frame.minX, y: top, width: frame.width, height: bottom - top)
+            let target = element.frame
+            if viewport.contains(target), element.isHittable { element.tap(); return }
+            guard !target.isEmpty, target.height <= viewport.height, target.width <= viewport.width else { break }
+            let shift = max(-viewport.height / 3, min(viewport.height / 3, viewport.midY - target.midY))
+            guard shift.isFinite, abs(shift) >= 1 else { break }
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: viewport.minX - app.frame.minX + 8,
+                                                   dy: viewport.midY - app.frame.minY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: shift)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTFail("The complete navigation target could not be reached: \(element.identifier)")
+        throw NavigationGeometryError.unreachable
+    }
+
+    @MainActor
+    private func assertSavedReplay(_ app: XCUIApplication, sessionID: String,
+                                   file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.heading("Match replay").waitForExistence(timeout: 10), file: file, line: line)
+        XCTAssertTrue(app.otherElements["replay.session.\(sessionID)"].waitForExistence(timeout: 10),
+                      "Replay must use the exact saved session", file: file, line: line)
+        XCTAssertTrue(app.buttons["playback.readout"].waitForExistence(timeout: 10), file: file, line: line)
+        XCTAssertFalse(app.staticTexts["replay.error"].exists, file: file, line: line)
+        XCTAssertFalse(app.descendants(matching: .any)["placeholder.ticket"].exists, file: file, line: line)
+    }
+
     @MainActor
     private func launch(_ expected: Expected) -> XCUIApplication {
         XCUIApplication.launchJovra {
             $0.appearance = .light
+            $0.library = .fresh
             $0.startRoute = expected.launchName
         }
     }
 
     @MainActor
-    private func assertPlaceholder(_ expected: Expected, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertDestination(_ expected: Expected, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.heading(expected.title).waitForExistence(timeout: 8), "\(expected.launchName) shows “\(expected.title)”", file: file, line: line)
         if expected.launchName == "sessions.matchOverview" {
             XCTAssertTrue(app.descendants(matching: .any)["matchOverview.unavailable"].waitForExistence(timeout: 5),
