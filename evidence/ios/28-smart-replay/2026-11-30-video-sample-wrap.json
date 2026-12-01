@@ -1,0 +1,315 @@
+{
+  "date": "2026-11-30",
+  "issue": 602,
+  "scope": "Accessibility-size video score/Sample layout only; no fix claimed for anonymous issue596",
+  "base": "751d07d1af5dd760c007b4617a59aff0b2d91a69",
+  "testedFinalSource": "a48c47cc8e20dbc68f7c469024389080405d120c",
+  "productFixSource": "2a7790230f7fc965945c6983eb96d174d0311b8a",
+  "sourceInputsSHA256": {
+    "ios/Jovra/DesignSystem/Video/VideoSurface.swift": "69cbaa8092fbee7c44dd13f1fc8775b760b0cf486f4a24c707d0453e40ffefec",
+    "ios/JovraTests/DesignSystem/VideoSurfaceTopRowTests.swift": "31d4e846bb915496feb67273fe62881026884db197fa83fcc1bb691ec3350cf2",
+    "ios/JovraUITests/CoreFlow/CoreFlowUITests.swift": "e2f8389b5179e8651d78ca1fd4d2ef8b4c211a55cbb3e83ac68f4ffaf3a28f59",
+    "ios/JovraUITests/Support/AccessibilityAuditing.swift": "fd69e116902367852c0bcbdbc88d48dc753d9fa931323986cc6d1ac9d933f22e"
+  },
+  "layoutRED": {
+    "source": "ca172bd4ce9b22847fa597629e9ec40f0a1dfc06",
+    "counts": [
+      0,
+      1,
+      0,
+      0
+    ],
+    "assertionFailures": 3,
+    "seconds": 39.996,
+    "score": [
+      0,
+      0,
+      144,
+      66
+    ],
+    "sample": [
+      176,
+      0,
+      166,
+      110.33333333333333
+    ],
+    "sampleNatural": [
+      205.66666666666666,
+      59.33333333333333
+    ]
+  },
+  "initialLayoutGREEN": {
+    "source": "2a7790230f7fc965945c6983eb96d174d0311b8a",
+    "counts": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "seconds": 1.361,
+    "qualification": "Layout passed; first rapid image had a black loading picture. Retained separately, not used as loaded-picture proof."
+  },
+  "finalFocusedGREEN": {
+    "source": "a48c47cc8e20dbc68f7c469024389080405d120c",
+    "counts": [
+      4,
+      0,
+      0,
+      0
+    ],
+    "seconds": 5.769,
+    "sample": [
+      0,
+      74,
+      205.66666666666666,
+      59.333333333333314
+    ],
+    "controls": [
+      "342pt AX5 real Replay badge choices: whole-word natural sizing/vertical rows/containment, exact matching AVPlayerLayer readyForDisplay, successful drawHierarchy and immutable original bytes",
+      "466pt AX5 explicit compact-payload fitting row",
+      "900pt AX5 actual Replay full-caption-to-compact choices fitting row",
+      "342pt Large normal horizontal overlay and original16:9 aspect"
+    ],
+    "qualification": "466/900 are component proposals, not full-window/iPad/device visibility proof. Natural-width row can change trailing X position. Existing fonts, labels and scoreboard text-size cap are retained."
+  },
+  "sameSyntheticMovie": {
+    "file": "fixture-camera-720p30.mp4",
+    "sha256": "b939a95362096f89cd5f8a1c4171d2ee8148f3eb0ecf87cbe7cd7af6675644b5",
+    "RED": "ca172bd4ce9b22847fa597629e9ec40f0a1dfc06",
+    "correctedControls": "a48c47cc8e20dbc68f7c469024389080405d120c",
+    "sameBytes": true,
+    "readyLayerAndRenderAcknowledgedOnlyInFinalControls": true,
+    "visualComparison": "Original Sam-ple and final whole Sample independently viewed on loaded synthetic court images; no independent frame-index/pixel-identity oracle claimed"
+  },
+  "originalCoreFlow": {
+    "source": "a48c47cc8e20dbc68f7c469024389080405d120c",
+    "counts": [
+      0,
+      1,
+      0,
+      0
+    ],
+    "failure": "Anonymous textClipped during Replay audit; no element/label/rectangle supplied; failed before Export",
+    "handlerAndOriginalTestUnchanged": true,
+    "exportReached": false,
+    "exportsProduced": false,
+    "noRetryOrAuditWaiver": true,
+    "resultDoesNotClearIssue596": true,
+    "savedSessionReadback": {
+      "originalsIdenticalBeforeAfter": true,
+      "beforeEventCount": 0,
+      "afterEventCount": 5,
+      "eventLogVersion": 5,
+      "pointsWon": {
+        "A": "2/4",
+        "B": "2/4"
+      },
+      "schemaReferencesCanonical": true,
+      "exportRecords": 0,
+      "exportPackages": 0,
+      "scope": "Saved synthetic session custody after FAILED pre-export accessibility gate; no export/full-flow acceptance",
+      "originals": {
+        "originals/segment-0.mp4": {
+          "sha256": "869d6680d6599573435a4a1f813619199e004354e46834a651ce558ae05229f5",
+          "bytes": 166792
+        }
+      }
+    }
+  },
+  "device": {
+    "type": "iPhone Duo simulator",
+    "os": "27.2",
+    "runtimeBuild": "24B91016s",
+    "architecture": "arm64",
+    "restoredInitialAppearance": "Light",
+    "restoredInitialState": "Shutdown",
+    "identityRuntimeNoPairVerified": true,
+    "deleted": false
+  },
+  "setupLimits": [
+    "Initial590c test fixture compile stopped before tests: ambiguous CGFloat greatestFiniteMagnitude; test-only correction ca172 also aligned actual Replay badge choices and foreground-scene guard.",
+    "a48 final control build07 was stopped by unchanged8GiB emergency guard at7.913GiB internal, with no compiler error/test run. Completed owned worktrees were archived recoverably and ignored inputs checksummed; same-source build08 passed with no floor relaxation.",
+    "Specialized simulator bootstatus logged Data Migration Failed while command returned0 and exact available Booted owner/cases executed; raw boot/status logs and simulator build warnings retained.",
+    "No physical device, actual VoiceOver gesture, all-screen accessibility acceptance, independent displayed-frame/pixel-identity oracle or full T28 claim. Fresh exact-head hosted gates remain required."
+  ],
+  "phases": [
+    {
+      "phase": "01-red-build",
+      "status": {
+        "head": "590c89e539a0729fceaae60f4bb403f8550f22c9",
+        "exit": 65,
+        "stoppedFor": null
+      },
+      "hashes": {
+        "status.json": "3ce3a32ab01df466b3f6d7ab9b11a1968c3f4cd76a0e57fd2d504a4b3adff4d5",
+        "raw.log": "919ffb1d101a890b592f9ba950aec936b834e4fa6af0300c4846c2455d1e5e08"
+      }
+    },
+    {
+      "phase": "02-red-build-corrected",
+      "status": {
+        "head": "ca172bd4ce9b22847fa597629e9ec40f0a1dfc06",
+        "exit": 0,
+        "stoppedFor": null
+      },
+      "hashes": {
+        "status.json": "f71bcb7b5e03ccf339493e383b26b47cae13bdb8e1b8139eed737534dc6bfc87",
+        "raw.log": "e0c3ed215af47d603a05590b2ec208b9bdc872f1dde5870cf081eb1afd7114e1"
+      }
+    },
+    {
+      "phase": "03-native-red",
+      "status": {
+        "source": "ca172bd4ce9b22847fa597629e9ec40f0a1dfc06",
+        "exit": 65,
+        "stoppedFor": null,
+        "scope": "hosted production VideoSurface layout regression"
+      },
+      "hashes": {
+        "native-status.json": "5d117af2d1818afeb92611dac66ec65f636018c30ba94f7b0f58fbc207939665",
+        "native.log": "59d3c527c34dbf5ab230e37007f96220ff82147710f5109584dd41b50d0fae87",
+        "summary.json": "1678403b41235cab589be638c9db60e953717ae39a83737410e569c40ffee80d",
+        "artifact-binding.json": "9f85c0e24d9cf9ff081749175e9ed776b0dc3e1a4c9e3fead454b70adf61ca43",
+        "restored.json": "0bb7f99bdf1f2bef1eb24a78c8a470d1f967b0af213e3388e3ad7d5547abf192"
+      },
+      "counts": {
+        "passedTests": 0,
+        "failedTests": 1,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      }
+    },
+    {
+      "phase": "04-green-build",
+      "status": {
+        "head": "2a7790230f7fc965945c6983eb96d174d0311b8a",
+        "exit": 0,
+        "stoppedFor": null
+      },
+      "hashes": {
+        "status.json": "dc0b8221b6675d881edc8908c7a8130814048b7aa9d2e63e65e44cb133a5991d",
+        "raw.log": "bc63f0cef67e3a86f3a9ddc73b850fe6c9fd5851fdda2e1b039ec137c3e9b930"
+      }
+    },
+    {
+      "phase": "05-native-green",
+      "status": {
+        "source": "2a7790230f7fc965945c6983eb96d174d0311b8a",
+        "exit": 0,
+        "stoppedFor": null,
+        "scope": "hosted production VideoSurface layout regression"
+      },
+      "hashes": {
+        "native-status.json": "3a18a14034c68954301a2bcddc83c86806033fa9da9c28dfde4d0207137d6102",
+        "native.log": "c08e8c037f64bd82a9d7f51902f634bd7a2c66546e2fb689f63e883f71fdbf4d",
+        "summary.json": "09b8a80a8e8675ddd85faea5c7d61f24cec31e19048d43238ea58f6a5e263136",
+        "artifact-binding.json": "ac992341ca80bf7d0e59f3901beffc43ffb6c962f11bf52d921a6cb17366be7d",
+        "restored.json": "0bb7f99bdf1f2bef1eb24a78c8a470d1f967b0af213e3388e3ad7d5547abf192"
+      },
+      "counts": {
+        "passedTests": 1,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      }
+    },
+    {
+      "phase": "06-controls-build",
+      "status": {
+        "head": "7d6137f4f5bdbc6ace8f69b2edc9b641ab8fa2f1",
+        "exit": 0,
+        "stoppedFor": null
+      },
+      "hashes": {
+        "status.json": "722304a5b2a63b8adbaff297a65af03198f5514c3332a96991954cdf098a1e4b",
+        "raw.log": "583928069b88bf600b31573721d877ca89d5bdd0a1e0d28a75a0cb41a5beabd0"
+      }
+    },
+    {
+      "phase": "07-final-controls-build",
+      "status": {
+        "head": "a48c47cc8e20dbc68f7c469024389080405d120c",
+        "exit": -15,
+        "stoppedFor": "RuntimeError('resource/deadline guard')"
+      },
+      "hashes": {
+        "status.json": "9dc74d042a93c7335370eb0f8822f3362ad079973f6fe44a5918e901b3450201",
+        "raw.log": "642d2373a689226828751412e94710e00c61944733c95e49c07fdf53f820756b"
+      }
+    },
+    {
+      "phase": "08-final-controls-build-after-capacity",
+      "status": {
+        "head": "a48c47cc8e20dbc68f7c469024389080405d120c",
+        "exit": 0,
+        "stoppedFor": null
+      },
+      "hashes": {
+        "status.json": "52959f13a0f7d5bed550c67fcb5a63256a49f9e4bdc153c4dbfcf9b8618ba1d7",
+        "raw.log": "220c3f5c5c33aaaa7059be51a9f3e91e6732e9c84affce365c67c07373017234"
+      }
+    },
+    {
+      "phase": "09-native-controls",
+      "status": {
+        "source": "a48c47cc8e20dbc68f7c469024389080405d120c",
+        "exit": 0,
+        "stoppedFor": null,
+        "scope": "hosted production VideoSurface layout regression"
+      },
+      "hashes": {
+        "native-status.json": "b7a5bb0b458b7a643e5260832c18b5827cf4817c497fb41e559b5902d52c1f5f",
+        "native.log": "9519c3d2f258791fce952df05eaa3579daaa71c4cc4745e92e094841909ec222",
+        "summary.json": "397b4ecbf5e0258cf86d2bdf2098ff100c89bf12d83d93ecf63b352683e0372a",
+        "artifact-binding.json": "92149807f4472617e32847954baae1abf4d47eae2db4ec59890e894ca610aa90",
+        "restored.json": "0bb7f99bdf1f2bef1eb24a78c8a470d1f967b0af213e3388e3ad7d5547abf192"
+      },
+      "counts": {
+        "passedTests": 4,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      }
+    },
+    {
+      "phase": "10-original-coreflow",
+      "status": {
+        "source": "a48c47cc8e20dbc68f7c469024389080405d120c",
+        "exit": 65,
+        "stoppedFor": null,
+        "scope": "original unmodified CoreFlow"
+      },
+      "hashes": {
+        "native-status.json": "7043808cb7141c287d9dacc675675b9a1d583c9b124ed63d7d9b501dffc7c5b5",
+        "native.log": "41dac74425c2dc12e2470a97dffe32b011310597cd930309c607bbc268aad24f",
+        "summary.json": "ce9903251c42a07d70b8c0f9cfca7df8fb7c69476fac7c2a3ba9349ab63fcfc9",
+        "artifact-binding.json": "0520187bb18c6b6e19e5be41435447cc1b0666fb01990ec01bfba23c7ad1e505",
+        "restored.json": "0bb7f99bdf1f2bef1eb24a78c8a470d1f967b0af213e3388e3ad7d5547abf192"
+      },
+      "counts": {
+        "passedTests": 0,
+        "failedTests": 1,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      }
+    }
+  ],
+  "images": [
+    {
+      "file": "s08-2026-11-30-video-sample-wrap-red.png",
+      "sha256": "0202bf1871ada0cbab48038cda4be5caf87333318e34ffeec497c480600e92da",
+      "source": "Unedited synthetic hosted UIWindow render, independently viewed; not a full-display application screenshot"
+    },
+    {
+      "file": "s09-2026-11-30-video-sample-wrap-green.png",
+      "sha256": "1ea83eb44d283098d626cb216842a1d96dbb882eb9aa99ed4f1dd8fe74e93a95",
+      "source": "Unedited synthetic hosted UIWindow render, independently viewed; not a full-display application screenshot"
+    }
+  ],
+  "countOrder": [
+    "passed",
+    "failed",
+    "skipped",
+    "expectedFailures"
+  ]
+}
