@@ -203,9 +203,21 @@
       "comment": "Bounded native local export",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "One clip and your match data, saved on this iPhone."
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One clip and your match data, saved on this iPad."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One clip and your match data, saved on this iPhone."
+                }
+              }
+            }
           }
         }
       }
@@ -247,9 +259,21 @@
       "comment": "Bounded native local export",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved on this iPhone"
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Saved on this iPad"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Saved on this iPhone"
+                }
+              }
+            }
           }
         }
       }

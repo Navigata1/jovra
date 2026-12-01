@@ -1,8 +1,13 @@
+import UIKit
 import XCTest
 
 /// T20 session library (S08): the walking skeleton, independent facet labels, search, Trash with Undo, the purge
 /// dialog, quarantine, and the accessibility audit over the demo, empty, no-results and Trash states.
 final class SessionLibraryUITests: XCTestCase {
+    @MainActor private var deviceName: String {
+        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+    }
+
     override func setUp() { continueAfterFailure = false }
 
     @MainActor
@@ -46,9 +51,9 @@ final class SessionLibraryUITests: XCTestCase {
         XCTAssertTrue(recorded.waitForExistence(timeout: 60), "the 10 s engine recording is listed")
         XCTAssertTrue(recorded.label.contains("Video: On device"), recorded.label)
         XCTAssertTrue(recorded.label.contains(" sec · "), "a short recording states its seconds: \(recorded.label)")
-        XCTAssertTrue(recorded.label.contains("Only on this iPhone"), recorded.label)
+        XCTAssertTrue(recorded.label.contains("Only on this \(deviceName)"), recorded.label)
         XCTAssertTrue(recorded.label.contains("Sample"), "fixture-camera recordings are Sample: \(recorded.label)")
-        XCTAssertNotNil(recorded.label.range(of: "[0-9.,]+ (kB|KB|MB|GB) on this iPhone", options: .regularExpression),
+        XCTAssertNotNil(recorded.label.range(of: "[0-9.,]+ (kB|KB|MB|GB) on this \(deviceName)", options: .regularExpression),
                         "the card states the bytes the recording uses: \(recorded.label)")
         attachScreenshot(app, name: "s08-light-walking-skeleton")
         recorded.tap()
@@ -154,7 +159,7 @@ final class SessionLibraryUITests: XCTestCase {
             "Backup: Not backed up", "Backup: Backup not set up", "Backup: Queued for backup", "Backup: Waiting for Wi-Fi",
             "Backup: Preparing backup", "Backup: Backing up", "Backup: Checking backup", "Backup: Backed up",
             "Backup: Retry backup", "Backup: Needs reconnect", "Backup: Google Drive is full",
-            "Only on this iPhone",
+            "Only on this \(deviceName)",
         ]
         for text in expected { XCTAssertTrue(all.contains(text), "a card shows “\(text)”") }
         XCTAssertTrue(app.buttons["library.trash"].label.contains("Trash · 1"))
@@ -237,8 +242,8 @@ final class SessionLibraryUITests: XCTestCase {
         let sampleAlert = app.alerts.firstMatch
         XCTAssertTrue(sampleAlert.waitForExistence(timeout: 5))
         let sampleText = sampleAlert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
-        XCTAssertTrue(sampleText.contains("No original video is on this iPhone"), sampleText)
-        XCTAssertTrue(sampleText.contains("No copy of the original video exists on this iPhone or in Google Drive."), sampleText)
+        XCTAssertTrue(sampleText.contains("No original video is on this \(deviceName)"), sampleText)
+        XCTAssertTrue(sampleText.contains("No copy of the original video exists on this \(deviceName) or in Google Drive."), sampleText)
         XCTAssertFalse(sampleText.contains("This is the only copy"), sampleText)
         attachScreenshot(app, name: "s08-light-purge-dialog-no-original")
         sampleAlert.buttons["Cancel"].firstMatch.tap()
