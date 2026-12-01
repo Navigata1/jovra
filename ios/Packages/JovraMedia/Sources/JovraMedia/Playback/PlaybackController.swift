@@ -21,7 +21,9 @@ public final class PlaybackController {
     public let frameRate: FrameRate
     public let frameCount: Int
     /// Exposed for video rendering. Direct mutations bypass the controller's lifecycle.
-    @ObservationIgnored public let player: AVPlayer
+    @ObservationIgnored public private(set) var player: AVPlayer
+    /// The original picture opened after the audio output could not start.
+    public private(set) var isPlayingWithoutSound = false
 
     /// The frame the playhead is on (while dragging: the frame under the finger).
     public private(set) var currentFrame = 0
@@ -85,7 +87,8 @@ public final class PlaybackController {
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { throw PlaybackOpenError.missingFile }
         let info: MediaInfo
         do { info = try await MediaProbe.probe(url) } catch { throw PlaybackOpenError.unreadable }
-        guard let video = info.video, video.isDecodable else { throw PlaybackOpenError.noVideo }
+        guard let video = info.video else { throw PlaybackOpenError.noVideo }
+        guard video.isDecodable else { throw PlaybackOpenError.unreadable }
         guard !video.isVariableFrameRate, let rate = video.frameRate else { throw PlaybackOpenError.variableFrameRate }
         let asset = AVURLAsset(url: url)
         guard let track = try? await asset.loadTracks(withMediaType: .video).first,
@@ -100,7 +103,19 @@ public final class PlaybackController {
         return try await withTaskCancellationHandler {
             do {
                 try Task.checkCancellation()
-                try await awaitReadiness(controller)
+                do {
+                    try await awaitReadiness(controller)
+                } catch PlaybackOpenError.unreadable where info.audio != nil {
+                    try Task.checkCancellation()
+                    let silentMovie = try await Self.movieWithoutAudio(from: asset)
+                    try Task.checkCancellation()
+                    controller.player.pause()
+                    controller.player.replaceCurrentItem(with: nil)
+                    controller.player = Self.makePlayer(asset: silentMovie)
+                    controller.player.isMuted = true
+                    try await awaitReadiness(controller)
+                    controller.isPlayingWithoutSound = true
+                }
                 try Task.checkCancellation()
                 if firstVideoTime > .zero, !(await controller.landOriginal(at: 0, precision: .exact)) {
                     try Task.checkCancellation()
@@ -132,11 +147,31 @@ public final class PlaybackController {
         self.videoStart = videoStart.isNumeric ? videoStart : .zero
         self.proxyDirectory = proxyDirectory
         self.slowBackwardStep = slowBackwardStep
-        let item = AVPlayerItem(asset: asset)
-        let player = AVPlayer(playerItem: item)
+        self.player = Self.makePlayer(asset: asset)
+    }
+
+    private static func makePlayer(asset: AVAsset) -> AVPlayer {
+        let player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
         player.actionAtItemEnd = .pause
         player.automaticallyWaitsToMinimizeStalling = false
-        self.player = player
+        return player
+    }
+
+    /// Edit the track list in memory. Video timing, orientation and caption tracks come from the source.
+    private nonisolated static func movieWithoutAudio(from original: AVURLAsset) async throws -> AVMovie {
+        let movie = AVMutableMovie(url: original.url, options: [
+            AVMovieReferenceRestrictionsKey: original.referenceRestrictions.rawValue,
+        ])
+        do {
+            let tracks = try await movie.loadTracks(withMediaType: .audio)
+            guard !tracks.isEmpty else { throw PlaybackOpenError.unreadable }
+            for track in tracks { movie.removeTrack(track) }
+            guard let snapshot = movie.copy() as? AVMovie else { throw PlaybackOpenError.unreadable }
+            return snapshot
+        } catch {
+            try Task.checkCancellation()
+            throw PlaybackOpenError.unreadable
+        }
     }
 
     private func observePlayback() {

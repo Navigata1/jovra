@@ -58,6 +58,7 @@ struct ReplayScreen: View {
         .font(.jovraBody)
         .foregroundStyle(.jovra(.textPrimary))
         .background(Color.jovra(.background).ignoresSafeArea())
+        .playbackSoundNotice(isPlayingWithoutSound: playback.controller?.isPlayingWithoutSound == true)
         .toastHost(toasts)
         .overlay {
             if horizontalSizeClass == .regular,
