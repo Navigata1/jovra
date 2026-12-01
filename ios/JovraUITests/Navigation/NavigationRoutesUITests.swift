@@ -87,7 +87,7 @@ final class NavigationRoutesUITests: XCTestCase {
             assertHitTargets(in: app)
             try auditScreen(app)
 
-            close.tap()
+            try tapUncovered(close, in: app)
             XCTAssertTrue(app.otherElements["tabBar"].waitForExistence(timeout: 5), "closing \(expected.launchName) returns to the tabs")
             app.terminate()
         }
@@ -110,7 +110,7 @@ final class NavigationRoutesUITests: XCTestCase {
                 try auditSheet(app)
             }
 
-            close.tap()
+            try tapUncovered(close, in: app)
             XCTAssertTrue(app.heading(expected.title).waitForNonExistence(timeout: 5), "closing \(expected.launchName) dismisses it")
             app.terminate()
         }
@@ -129,7 +129,7 @@ final class NavigationRoutesUITests: XCTestCase {
             let back = expected.launchName == "sessions.matchOverview"
                 ? app.buttons["matchOverview.back"] : app.navigationBars.buttons.firstMatch
             XCTAssertTrue(back.exists, "\(expected.launchName) has a Back button")
-            back.tap()
+            try tapUncovered(back, in: app)
             XCTAssertTrue(app.heading(expected.title).waitForNonExistence(timeout: 5), "Back leaves \(expected.launchName)")
             app.terminate()
         }
@@ -199,7 +199,7 @@ final class NavigationRoutesUITests: XCTestCase {
         assertSavedReplay(app, sessionID: sessionID)
         XCTAssertFalse(app.otherElements["tabBar"].exists)
         try auditScreen(app, scrollIdentifier: "replay.scroll")
-        app.buttons["replay.close"].tap()
+        try tapUncovered(app.buttons["replay.close"], in: app)
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["tab.sessions"].isSelected)
 
@@ -222,10 +222,10 @@ final class NavigationRoutesUITests: XCTestCase {
         let watch = app.buttons["matchOverview.watch"]
         try tapVisible(watch, in: app)
         assertSavedReplay(app, sessionID: sessionID)
-        app.buttons["replay.more"].tap()
+        try tapUncovered(app.buttons["replay.more"], in: app)
         let export = app.buttons["replay.menu.sessionExport"]
         XCTAssertTrue(export.waitForExistence(timeout: 5))
-        export.tap()
+        try tapUncovered(export, in: app)
         XCTAssertTrue(app.heading("Clip export").waitForExistence(timeout: 10))
         XCTAssertTrue(app.textFields["export.from"].exists)
         XCTAssertTrue(app.textFields["export.to"].exists)
@@ -238,12 +238,12 @@ final class NavigationRoutesUITests: XCTestCase {
         attachScreenshot(app, name: "t07-built-stored-export")
         let close = app.buttons["sheet.close"]
         XCTAssertEqual(close.label, "Close clip export")
-        close.tap()
+        try tapUncovered(close, in: app)
         XCTAssertTrue(app.heading("Clip export").waitForNonExistence(timeout: 5))
         assertSavedReplay(app, sessionID: sessionID)
-        app.buttons["replay.close"].tap()
+        try tapUncovered(app.buttons["replay.close"], in: app)
         XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
-        try tapVisible(app.buttons["matchOverview.back"], in: app)
+        try tapUncovered(app.buttons["matchOverview.back"], in: app)
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Navigation keeps the saved fixture")
     }
@@ -280,43 +280,64 @@ final class NavigationRoutesUITests: XCTestCase {
 
     private enum NavigationGeometryError: Error { case unavailable, unreachable }
 
-    /// Only a fully visible actual target is tapped. The gutter avoids card actions and search fields.
+    /// Use the shared bounded scrolling support, then refuse any partial or covered target.
     @MainActor
     private func tapVisible(_ element: XCUIElement, in app: XCUIApplication) throws {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
-        for _ in 0..<16 {
-            let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
-            let scroll = app.scrollViews.firstMatch
-            guard bars.count == 1, scroll.exists else {
-                XCTFail("Actual status-bar and scroll geometry are required")
-                throw NavigationGeometryError.unavailable
-            }
-            let frame = scroll.frame.intersection(app.frame)
-            let status = bars.firstMatch.frame
-            let tabs = app.otherElements["tabBar"]
-            let top = max(frame.minY, status.maxY + 8)
-            let bottom = min(frame.maxY, tabs.exists ? tabs.frame.minY - 8 : app.frame.maxY)
-            guard !frame.isNull, !frame.isInfinite, !frame.isEmpty,
-                  !status.isNull, !status.isInfinite, !status.isEmpty, status.intersects(app.frame),
-                  [frame.minX, frame.minY, frame.width, frame.height, top, bottom].allSatisfy(\.isFinite),
-                  frame.width > 20, bottom > top else {
-                XCTFail("The unobscured scroll viewport is unavailable")
-                throw NavigationGeometryError.unavailable
-            }
-            let viewport = CGRect(x: frame.minX, y: top, width: frame.width, height: bottom - top)
-            let target = element.frame
-            if viewport.contains(target), element.isHittable { element.tap(); return }
-            guard !target.isEmpty, target.height <= viewport.height, target.width <= viewport.width else { break }
-            let shift = max(-viewport.height / 3, min(viewport.height / 3, viewport.midY - target.midY))
-            guard shift.isFinite, abs(shift) >= 1 else { break }
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let start = origin.withOffset(CGVector(dx: viewport.minX - app.frame.minX + 8,
-                                                   dy: viewport.midY - app.frame.minY))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: shift)),
-                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        app.reveal(element)
+        let scroll = app.scrollViews.firstMatch
+        guard scroll.exists else { throw NavigationGeometryError.unavailable }
+        try tapUncovered(element, in: app, viewport: scroll.frame.intersection(app.frame))
+    }
+
+    /// Fixed Replay/sheet headers are outside the scroll content. Check their actual window,
+    /// including all occupied status regions, without trying to scroll their controls.
+    @MainActor
+    private func tapUncovered(_ element: XCUIElement, in app: XCUIApplication, viewport: CGRect? = nil) throws {
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        let window = app.windows.firstMatch.frame
+        let target = element.frame
+        var visible = viewport ?? window
+        let tabs = app.otherElements["tabBar"]
+        if tabs.exists { visible.size.height = min(visible.maxY, tabs.frame.minY) - visible.minY }
+        let status = try statusRegions(in: app)
+        guard !target.isNull, !target.isInfinite, !target.isEmpty,
+              !visible.isNull, !visible.isInfinite, !visible.isEmpty,
+              window.contains(target), visible.contains(target), element.isHittable,
+              !status.contains(where: { $0.intersects(target) }) else {
+            XCTFail("The entire navigation control must be visible and uncovered: \(element.identifier)")
+            throw NavigationGeometryError.unreachable
         }
-        XCTFail("The complete navigation target could not be reached: \(element.identifier)")
-        throw NavigationGeometryError.unreachable
+        XCTAssertGreaterThanOrEqual(target.width, 44)
+        XCTAssertGreaterThanOrEqual(target.height, 44)
+        element.tap()
+    }
+
+    /// The verified MatchOverview rule: older runtimes can expose overlapping status bars.
+    /// Collect occupied regions from every matching bar instead of assuming a unique bar.
+    @MainActor
+    private func statusRegions(in app: XCUIApplication) throws -> [CGRect] {
+        let window = app.windows.firstMatch.frame
+        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
+            .filter { $0.exists && abs($0.frame.width - window.width) <= 1 && abs($0.frame.minX - window.minX) <= 1
+                && abs($0.frame.minY - window.minY) <= 1 }
+        guard !bars.isEmpty else {
+            XCTFail("Expected a status bar matching the foreground display")
+            throw NavigationGeometryError.unavailable
+        }
+        var nodes = try bars.map { try $0.snapshot() }
+        var regions: [CGRect] = []
+        while let node = nodes.popLast() {
+            let rect = node.frame.intersection(window)
+            guard !rect.isNull, !rect.isEmpty else { continue }
+            if rect == window { nodes.append(contentsOf: node.children) }
+            else { regions.append(rect) }
+        }
+        guard !regions.isEmpty else {
+            XCTFail("The foreground display has no measurable status controls")
+            throw NavigationGeometryError.unavailable
+        }
+        return regions
     }
 
     @MainActor
