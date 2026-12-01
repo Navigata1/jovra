@@ -32,6 +32,31 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertEqual(try CanonicalJSON.encode(document), before)
     }
 
+    func testServeReturnAndPressureFollowTheFocusPlayerAndReportUnobservedRates() throws {
+        var document = try demo()
+        let a = try MatchOverviewSnapshot(document: document)
+        for i in document.players.indices { document.players[i].isSelf = i == 1 }
+        let b = try MatchOverviewSnapshot(document: document)
+        let empty = try MatchOverviewSnapshot(document: emptyMatch())
+        XCTAssertEqual(a.focus, .a)
+        XCTAssertEqual(b.focus, .b)
+        // Independently specified in spec/fixtures/sample/jon-vs-alex.stats.csv.
+        for (key, aN, aD, bN, bD) in [
+            ("servicePointsWon", 40, 60, 32, 64), ("secondServePointsWon", 12, 20, 11, 26),
+            ("returnPointsWon", 32, 64, 20, 60), ("breakPointsSaved", 3, 5, 4, 8),
+            ("breakPointsConverted", 4, 8, 2, 5)
+        ] {
+            for (snapshot, n, d) in [(a, aN, aD), (b, bN, bD)] {
+                let stat = try XCTUnwrap(snapshot.stat(key, side: snapshot.focus))
+                XCTAssertEqual(stat.value, .ratio(try Percent.ratio(n: n, d: d)), key)
+                XCTAssertEqual(stat.evidence.contributingPointIDs.count, d, key)
+            }
+            let unobserved = try XCTUnwrap(empty.stat(key, side: empty.focus))
+            XCTAssertNil(unobserved.value, key)
+            XCTAssertEqual(MatchOverviewMetricPresentation(unobserved).value, "—", key)
+        }
+    }
+
     func testHumanSetNumbersAndMetricLabelsUseKnownLiteralPresentations() throws {
         let locale = Locale(identifier: "en_US")
         XCTAssertEqual(MatchOverviewLabels.set(index: 0, locale: locale), "Set 1")
@@ -87,6 +112,9 @@ final class MatchOverviewTests: XCTestCase {
         let refreshed = try MatchOverviewSnapshot(document: corrected)
         XCTAssertEqual(refreshed.points.value, .count(2))
         XCTAssertEqual(refreshed.stat("totalPointsWon", side: .a)?.value, .ratio(try Percent.ratio(n: 1, d: 2)))
+        XCTAssertEqual(overview.stat("servicePointsWon", side: .a)?.value, .ratio(try Percent.ratio(n: 2, d: 2)))
+        XCTAssertEqual(refreshed.stat("servicePointsWon", side: .a)?.value, .ratio(try Percent.ratio(n: 1, d: 2)))
+        XCTAssertEqual(refreshed.stat("returnPointsWon", side: .b)?.value, .ratio(try Percent.ratio(n: 1, d: 2)))
         XCTAssertEqual(corrected.match?.log.count, 3)
         XCTAssertEqual(try CanonicalJSON.encode(saved), original)
         let readBack = try await store.load(document.id)

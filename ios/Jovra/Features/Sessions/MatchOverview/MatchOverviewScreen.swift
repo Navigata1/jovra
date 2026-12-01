@@ -9,6 +9,7 @@ struct MatchOverviewScreen: View {
     @Environment(\.localCaptureLibrary) private var library
     @State private var snapshot: MatchOverviewSnapshot?
     @State private var failed = false
+    @State private var showsBreakdown = false
     private struct LoadKey: Hashable { var session: SessionID; var cover: FullScreenRoute? }
 
     var body: some View {
@@ -81,7 +82,31 @@ struct MatchOverviewScreen: View {
                                 definition: localized("Points won by this side when its first serve was in, out of all such service points."))
             MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
                                 definition: localized("Reviewed points out of all played points before the match ended."))
+            Button {
+                showsBreakdown.toggle()
+            } label: {
+                Label(showsBreakdown ? localized("Hide serve and return statistics") : localized("Show serve and return statistics"),
+                      systemImage: showsBreakdown ? "chevron.up" : "chevron.down")
+            }
+            .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
+            .accessibilityIdentifier("matchOverview.breakdown")
+            if showsBreakdown { breakdown(data) }
         }
+    }
+
+    @ViewBuilder
+    private func breakdown(_ data: MatchOverviewSnapshot) -> some View {
+        sideMetric(data, "servicePointsWon", "Service points won", "Points won while serving out of all service points played.")
+        sideMetric(data, "secondServePointsWon", "Points won after a 1st-serve fault", "Points won after a first-serve fault. The denominator includes double faults.")
+        sideMetric(data, "returnPointsWon", "Return points won", "Points won while returning out of all return points played.")
+        sideMetric(data, "breakPointsSaved", "Break points saved", "Break points won while serving out of all break points faced.")
+        sideMetric(data, "breakPointsConverted", "Break points converted", "Break points won while returning out of all break point opportunities.")
+    }
+
+    private func sideMetric(_ data: MatchOverviewSnapshot, _ key: String, _ label: String.LocalizationValue,
+                            _ definition: String.LocalizationValue) -> some View {
+        MatchOverviewMetric(identifier: key, label: localized(label), stat: data.stat(key, side: data.focus),
+                            definition: localized(definition))
     }
 
     private func header(_ data: MatchOverviewSnapshot) -> some View {

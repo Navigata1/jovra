@@ -1,0 +1,177 @@
+{
+  "date": "2026-11-30",
+  "scope": "Original Processing/Vision UI Replay-control migration only",
+  "base": "447d7a0f8f01922e70a7b92ad9a6538d138439c7",
+  "testedSource": "8496ec87803cef4ad752783d82f886e54f59b3a8",
+  "sourceInputsSHA256": {
+    "ios/JovraUITests/Processing/ProcessingQueueUITests.swift": "c3fbcddbba85715c76e52bb89a24e457c96f9632a5ce09762f65173865da5343",
+    "ios/JovraUITests/Processing/VisionPipelineUITests.swift": "dcb45351efd942170e23993366117d0f247e68fa009481d706cc082229a3c45f"
+  },
+  "baselineExecutableSource": "32248e07e2c0e2c42bfbb6f5bad74278a9984d73",
+  "baselineQualification": "Both affected files are byte-identical in32248 and447; executable app product is historical0e source, not current-main runtime.",
+  "baseline": {
+    "counts": {
+      "passedTests": 0,
+      "failedTests": 3,
+      "skippedTests": 0,
+      "expectedFailures": 0
+    },
+    "cases": [
+      {
+        "nodeIdentifier": "ProcessingQueueUITests/testAnInjectedAnalysisFailureShowsRetryWhileTheVideoStillPlays()",
+        "result": "Failed",
+        "seconds": 78.923
+      },
+      {
+        "nodeIdentifier": "ProcessingQueueUITests/testStageTimelineProgressesViewSessionIsReadyBeforeAnalysisEndsAndPauseHoldsUntilResume()",
+        "result": "Failed",
+        "seconds": 67.754
+      },
+      {
+        "nodeIdentifier": "VisionPipelineUITests/testRecordingAndReplayStayUsableWhileAnalysisRuns()",
+        "result": "Failed",
+        "seconds": 128.968
+      }
+    ],
+    "device": {
+      "modelName": "iPad Pro 11-inch (M5)",
+      "osVersion": "27.2",
+      "osBuildNumber": "24B8117",
+      "architecture": "arm64",
+      "platform": "iOS Simulator"
+    },
+    "runtimeWarnings": [
+      {
+        "issueType": "Runtime Warning",
+        "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+      },
+      {
+        "issueType": "Runtime Warning",
+        "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+      },
+      {
+        "issueType": "Runtime Warning",
+        "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+      }
+    ],
+    "rawHashes": {
+      "summary.stdout": "b1cae47cb30111447b74da6d0da71306cb6d42dde644afcb5f53f5d2fd691664",
+      "tests.stdout": "f76a0a88a7c7bc928585ed228f264fdc5c4fbb59c94bad197bf8e4304fc822db",
+      "sealed-result.json": "e7dcc2092b9d75d6c9cee77cce4f6eb0d007e875d250da5f7229036e9726f835",
+      "native.log": "796566cf51d0e477728e03839d80cf35df3656824ca47737650eeba70fc02e90",
+      "exit.json": "2441246e9ac7ea5c898c676c52dac2fc0bbebde6a44e0ed5f83915b240c278fc"
+    }
+  },
+  "baselineFailureAX": [
+    {
+      "test": "ProcessingQueueUITests/testAnInjectedAnalysisFailureShowsRetryWhileTheVideoStillPlays()",
+      "sha256": "8e7a99fd3657acfcb422d9a0b56286145c40c384f5b4250826781a98ed09f974",
+      "observed": "Match replay, readoutf0, labeledPlay toggle andNext frame; no replay.error"
+    },
+    {
+      "test": "ProcessingQueueUITests/testStageTimelineProgressesViewSessionIsReadyBeforeAnalysisEndsAndPauseHoldsUntilResume()",
+      "sha256": "630b140de2c5ecc07e0e680621f70db81244c5b9d3dca7bfdb52681670227802",
+      "observed": "Match replay, readoutf0, labeledPlay toggle andNext frame; no replay.error"
+    },
+    {
+      "test": "VisionPipelineUITests/testRecordingAndReplayStayUsableWhileAnalysisRuns()",
+      "sha256": "92ceddfe78e660dc50a2199b733c4a52ec66f28d766972b7b1de0d35af65611b",
+      "observed": "Match replay, readoutf0, labeledPlay toggle andNext frame; no replay.error"
+    }
+  ],
+  "baselineFailures": "Processing lines53/85 waited for removed replay.play; Vision line114 waited for removed replay.frame, after all prior recording/analysis checks.",
+  "GREEN": {
+    "counts": {
+      "passedTests": 3,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0
+    },
+    "cases": [
+      {
+        "nodeIdentifier": "ProcessingQueueUITests/testAnInjectedAnalysisFailureShowsRetryWhileTheVideoStillPlays()",
+        "result": "Passed",
+        "seconds": 79.241
+      },
+      {
+        "nodeIdentifier": "ProcessingQueueUITests/testStageTimelineProgressesViewSessionIsReadyBeforeAnalysisEndsAndPauseHoldsUntilResume()",
+        "result": "Passed",
+        "seconds": 54.853
+      },
+      {
+        "nodeIdentifier": "VisionPipelineUITests/testRecordingAndReplayStayUsableWhileAnalysisRuns()",
+        "result": "Passed",
+        "seconds": 192.961
+      }
+    ],
+    "device": {
+      "modelName": "iPad Pro 11-inch (M5)",
+      "osVersion": "27.2",
+      "osBuildNumber": "24B8117",
+      "architecture": "arm64",
+      "platform": "iOS Simulator"
+    },
+    "runtimeWarnings": [
+      {
+        "issueType": "Runtime Warning",
+        "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+      },
+      {
+        "issueType": "Runtime Warning",
+        "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+      },
+      {
+        "issueType": "Runtime Warning",
+        "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+      }
+    ],
+    "rawHashes": {
+      "summary.stdout": "4bfce9da7e09ddb545de46cd90a1927b511e35b3b87ad929c27a8c4c317df2a2",
+      "tests.stdout": "e7557222104511cb75b8fe8489297a40be5dd2e5d6496faa021e05436a7ed4c5",
+      "sealed-result.json": "3f563afc36c040f5048a221e71114de4fe3b10050a2f74a4d54d692b59f7c629",
+      "native.log": "6992a090b4386074a5fd16709debbbed0756e1db13608b126af819ee76ff36e8",
+      "exit.json": "f3501e8945bc6fd4de8c4d652e07cfb13122996e5581d5e677289e6d24bdcab0"
+    }
+  },
+  "artifactRoles": {
+    "app": {
+      "bundleIdentifier": "com.islanddevcrew.jovra",
+      "entries": 209,
+      "treeSHA256": "8d8d8ee8321824b544ea0a2cf26c2f41683493bcc8174090da848058894e8600"
+    },
+    "runner": {
+      "bundleIdentifier": "com.islanddevcrew.jovra.uitests.xctrunner",
+      "entries": 50,
+      "treeSHA256": "9f09f820e7edd13cb4acb85c075a39cf471b247f143eba3c0729cf134b617f00"
+    },
+    "unit": {
+      "bundleIdentifier": "com.islanddevcrew.jovra.tests",
+      "entries": 42,
+      "treeSHA256": "0df06b1d361297ce74611f1360ffc1da0bb1028a32e27984edb3ebe76804f90c"
+    }
+  },
+  "selectedManifestSHA256": "301bef295be7ff4f4498ad88d8ae413608172286d9d5810d34ff20f695cb700f",
+  "buildSourceManifestSHA256": "90aef969100f552914501cc3f73b1e7aa1082d6937ef942339b563c59efe79d9",
+  "buildAndNativePostflight": "Exact source unchanged; app, runner and embedded unit trees/strict deep signatures verified pre/post; sole assigned destination and exact case IDs bound.",
+  "setupInterruption": {
+    "exit": 75,
+    "result": "Cold build interrupted before any tests to move from older image with narrow headroom to existing larger approved Composed-Sim image; no compiler/assertion failure or floor relaxation.",
+    "receiptSHA256": "e31e5143bb5a66a837a513b16d6b36839e49de24c5ef0ecea6cf8983107b6db2"
+  },
+  "handover": "Assigned iPad restoredShutdown/unpaired with fresh exact ownership/runtime receipt; released to parent.",
+  "handoverReceiptSHA256": "c948f9e3d037d634f616e0eb7f0e97173f457e405978fd5b665fb40e0ab7e50d",
+  "displayScreenshot": {
+    "file": "s07-2026-11-30-processing-replay-green.png",
+    "sha256": "d3b6a50eba04cde851caa6c0ababc7a1180fa37b4fd8fda6f7297683f9410c92",
+    "source": "XCUIScreen.main screenshot after actual paused readout0\u21921; screenshot viewed, no edit",
+    "qualification": "Visible Replay/control witness; no independently decoded-pixel/frame-code oracle or whole-screen accessibility audit."
+  },
+  "limits": [
+    "Only three selected UI journeys, not full Processing/Vision classes or full T27/T28.",
+    "Vision selected case verifies real checkpoint advancement, both output completion and resume log; its separate uninterrupted byte-reference comparison method is source-unchanged but not selected here.",
+    "Fixture progress and visionFixture analyzer only; production registry/provider/owner gates unchanged.",
+    "Automatic baseline app recordings show underlyingProcessing cover and are not represented as foregroundReplay pixel evidence; full exportedAX establishes actual controls.",
+    "No physical-device, production ML, broader accessibility or full-ticket completion claim.",
+    "Older hostedcompiler still requires fresh exact-head CI."
+  ]
+}
