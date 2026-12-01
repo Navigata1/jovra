@@ -111,6 +111,13 @@ final class MatchOverviewTests: XCTestCase {
         let corrected = try await SessionStore(root: root).load(document.id)
         let refreshed = try MatchOverviewSnapshot(document: corrected)
         XCTAssertEqual(refreshed.points.value, .count(2))
+        XCTAssertEqual(overview.stat("winners", side: .a)?.value, .count(2))
+        XCTAssertEqual(refreshed.stat("winners", side: .a)?.value, .count(1))
+        XCTAssertEqual(refreshed.stat("winners", side: .b)?.value, .count(1))
+        XCTAssertEqual(refreshed.stat("rallyLength.unknown")?.value, .count(2))
+        XCTAssertEqual(refreshed.stat("rallyLength.0-4")?.value, .count(0))
+        XCTAssertEqual(Set(try XCTUnwrap(refreshed.stat("rallyLength.unknown")).evidence.contributingPointIDs),
+                       Set([correction.id, second.id]))
         XCTAssertEqual(refreshed.stat("totalPointsWon", side: .a)?.value, .ratio(try Percent.ratio(n: 1, d: 2)))
         XCTAssertEqual(overview.stat("servicePointsWon", side: .a)?.value, .ratio(try Percent.ratio(n: 2, d: 2)))
         XCTAssertEqual(refreshed.stat("servicePointsWon", side: .a)?.value, .ratio(try Percent.ratio(n: 1, d: 2)))
@@ -125,6 +132,8 @@ final class MatchOverviewTests: XCTestCase {
         var document = try emptyMatch()
         let empty = try MatchOverviewSnapshot(document: document)
         XCTAssertNil(empty.points.value)
+        XCTAssertNil(empty.stat("rallyLength.unknown")?.value)
+        XCTAssertNil(empty.stat("winners", side: .a)?.value)
         XCTAssertNil(empty.winner)
         XCTAssertEqual(empty.match.status, .notStarted)
         document.match?.log = [.point(.init(id: UUID().uuidString, seq: 1,
