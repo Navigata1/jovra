@@ -63,6 +63,11 @@ final class VideoSurfaceTopRowTests: XCTestCase {
         try await assertHorizontalRow(width: 466, size: .accessibility5, compactSample: true)
     }
 
+    /// A 900-point component proposal, not a claim of iPad/device viewport visibility.
+    func testWideReplayCaptionChoicesKeepAHorizontalRowWhenTheyFit() async throws {
+        try await assertHorizontalRow(width: 900, size: .accessibility5, compactSample: false)
+    }
+
     func testNormalTextKeepsTheOverlayAndVideoAspectRatio() async throws {
         try await assertHorizontalRow(width: 342, size: .large, compactSample: false)
     }
