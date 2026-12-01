@@ -17,10 +17,17 @@ final class SimulatorAudioOutputTests: XCTestCase {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
         defer { player.stop(); engine.stop() }
+        print("Audio preflight: starting the output engine")
         try engine.start()
+        print("Audio preflight: output engine started")
         let played = expectation(description: "The simulator played the silent buffer through its output device")
-        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in played.fulfill() }
+        // Older AVFAudio SDKs do not annotate this callback as Sendable. It runs on the
+        // audio completion queue even though XCTest started the probe on the main actor.
+        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { @Sendable _ in
+            played.fulfill()
+        }
         player.play()
+        print("Audio preflight: waiting for the played-back buffer")
         await fulfillment(of: [played], timeout: 8)
     }
 }
