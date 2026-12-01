@@ -1,0 +1,11 @@
+# Empty metric: reserve the localized spoken representation
+
+[Issue #620](https://github.com/Navigata1/jovra/issues/620) identifies a named **No data** node in the loaded overview, separate from anonymous Replay #596. The original native element image is the intact-looking visual em dash; its 29.667 × 40.667 pt bounds are sized for that glyph rather than the longer spoken text. The description warns about larger Dynamic Type, not a proved visibly cut glyph at capture. The original formal **6/1** Navigation result remains in [draft #621](https://github.com/Navigata1/jovra/pull/621).
+
+Keep the visible dash and truthful localized **No data** on the same Text node. A hidden, AX-hidden reference measures the localized label; the visible Text frame has that room. It inherits font/color and is reused in card/detail values. No model, unknown-value policy, audit type or exclusion changes.
+
+Actual macOS SwiftUI hosting tests preserve a test-first **2 failed / 10 issues → 2 passed / 0 issues**, with unchanged assertions. Six cases use 34/68 pt fonts, a 316 pt default-label proposal, and 160/342 pt proposals for a synthetic expanded localization. At 34 pt the old dash measured 30 pt wide while the No data reference needed 123 pt. The corrected result is finite, bounded by the proposal and at least the reference's width/height. This is layout evidence, not UIKit AX, rendered-pixel, translated-product or spoken-VoiceOver evidence.
+
+Both independent review axes accepted c35ff0f6 and test-only 816bcc05. The native probe checks one card-spoken value, one actual details Text node, bounds against UIKit font measurement, real containment and actual card/detail screenshots with the original details audit. The original saved-fixture method remains unchanged. **Corrected native UI acceptance is pending**, and the first app build stopped under its 3 GiB host guard before native execution; no whole-ticket or merge claim is made. The old host-capacity interruption remains separate.
+
+The first app build exited −15 after 178.345 seconds at the required capacity floor (minimum host 2.990 GiB). Its compiler group is quiescent. No corrected native tests ran; the shared operator was released booted/mounted without lifecycle mutation. This infrastructure stop is distinct from the successful host geometry checks and the original named native failure.
