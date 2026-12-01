@@ -65,6 +65,7 @@ struct VideoLab: View {
             .ignoresSafeArea(.container, edges: .vertical)
         }
         .background(Color.jovra(.background).ignoresSafeArea())
+        .playbackSoundNotice(isPlayingWithoutSound: controller?.isPlayingWithoutSound == true)
         .task(id: source) { [requested = source] in await open(requested) }
         .onDisappear { playback.close() }
     }
