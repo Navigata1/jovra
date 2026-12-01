@@ -51,6 +51,7 @@ public final class PlaybackController {
     @ObservationIgnored private var endObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var stillRequest = 0
     @ObservationIgnored private var pendingLoopResume: Int?
+    @ObservationIgnored private var loopPositioningTask: Task<Void, Never>?
     @ObservationIgnored private var isClosed = false
     @ObservationIgnored var seekPlayer: @MainActor (AVPlayer, CMTime, CMTime) async -> Bool = { player, time, tolerance in
         await player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance)
@@ -322,8 +323,16 @@ public final class PlaybackController {
         await seek(toFrame: currentFrame + frames, precision: .exact)
     }
 
-    /// Waits for the seek queue to drain or close.
-    public func settle() async { await seeker.settled() }
+    /// Waits for the seek queue and the latest loop-position readout update, or close.
+    public func settle() async {
+        while !isClosed {
+            let generation = stillRequest
+            await seeker.settled()
+            guard !isClosed else { return }
+            await loopPositioningTask?.value
+            if stillRequest == generation, seeker.isIdle { return }
+        }
+    }
 
     // MARK: Loop
 
@@ -343,7 +352,7 @@ public final class PlaybackController {
             let generation = stillRequest
             if resume { pendingLoopResume = generation }
             seeker.submit(time(of: newLoop.start), precision: .exact)
-            Task { @MainActor in
+            loopPositioningTask = Task { @MainActor in
                 await seeker.settled()
                 guard !isClosed else { return }
                 let shouldResume = pendingLoopResume == generation
