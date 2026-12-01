@@ -1,5 +1,5 @@
 {
-  "scope": "Test-only built Navigation migration; native6/1 with named empty-metric accessibility blocker, not native green.",
+  "scope": "Test-only built Navigation migration; formal native 6 passed / 1 failed with a named empty-metric accessibility blocker.",
   "testedSource": "56a2e7864f5bd2fd63eac2d16dd5614ae5829074",
   "currentMainRebind": "29fb4e1d9da9d07a09a449ed73a175abed1e76a3",
   "base": "5a6dfec840f828b0e44a44668312d320df757952",
@@ -70,12 +70,12 @@
     "quiescent": true,
     "leftBootedMounted": true,
     "lifecycleMutation": false,
-    "keyboardPrerequisite": "Separate2/0; not transferred as feature proof."
+    "keyboardPrerequisite": "Separate 2/0 prerequisite; not transferred as feature proof."
   },
   "earlierAttempt": {
-    "result": "capacity-interrupted; incompleteXCResult",
+    "result": "Capacity-interrupted; incomplete XCResult.",
     "rawFullScreenPassSeconds": 214.258,
-    "remaining": "Push interrupted, other5notstarted",
+    "remaining": "Push interrupted; five other methods not started.",
     "nativeExit": -15,
     "ownedDeviceDeleted": true,
     "countedAsFormalAcceptance": false
