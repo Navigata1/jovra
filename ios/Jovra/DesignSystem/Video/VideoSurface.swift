@@ -211,3 +211,21 @@ struct PlayerLayerView: UIViewRepresentable {
         if view.playerLayer.player !== player { view.playerLayer.player = player }
     }
 }
+
+extension View {
+    /// Keep the native status readable even in landscape full-screen Replay.
+    func playbackSoundNotice(isPlayingWithoutSound: Bool) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            if isPlayingWithoutSound {
+                Text("Playing without sound", tableName: "DesignSystem.Video")
+                    .font(.jovraCaption)
+                    .foregroundStyle(.jovra(.textPrimary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Space.x1)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.jovra(.surface))
+                    .accessibilityIdentifier("playback.withoutSound")
+            }
+        }
+    }
+}

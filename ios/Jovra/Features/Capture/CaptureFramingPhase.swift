@@ -35,14 +35,21 @@ struct CaptureFramingPhase: View {
             .buttonStyle(JovraButtonStyle(kind: .accent, fullWidth: true))
             .disabled(coordinator.isWorking || coordinator.status?.phase != .ready)
             .accessibilityIdentifier("capture.start")
-            Label {
-                Text("No sound · Video records without microphone access", tableName: "Capture")
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "mic.slash").accessibilityHidden(true)
+            if let hasAudio = coordinator.preflight?.format.hasAudio {
+                Label {
+                    if hasAudio {
+                        Text("Video and sound", tableName: "Capture")
+                    } else {
+                        Text("Video only · Sound is off", tableName: "Capture")
+                    }
+                } icon: {
+                    Image(systemName: hasAudio ? "speaker.wave.2" : "speaker.slash")
+                        .accessibilityHidden(true)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .font(.jovraLabel)
+                .foregroundStyle(.jovra(.textSecondary))
             }
-            .font(.jovraLabel)
-            .foregroundStyle(.jovra(.textSecondary))
             if coordinator.isWorking || coordinator.status == nil {
                 ProgressView(String(localized: "Preparing your recording", table: "Capture"))
                     .tint(.jovra(.textPrimary)).foregroundStyle(.jovra(.textPrimary))
