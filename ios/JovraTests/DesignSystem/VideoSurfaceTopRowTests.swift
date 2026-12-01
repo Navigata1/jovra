@@ -15,10 +15,12 @@ final class VideoSurfaceTopRowTests: XCTestCase {
         let size = DynamicTypeSize.accessibility5
         let natural = UIHostingController(rootView: SampleBadge(size: .small, onForest: true)
             .fixedSize().environment(\.dynamicTypeSize, size))
-            .sizeThatFits(in: CGSize(width: 342, height: .greatestFiniteMagnitude))
+            .sizeThatFits(in: CGSize(width: 342, height: CGFloat.greatestFiniteMagnitude))
         XCTAssertLessThanOrEqual(natural.width, 342, "The complete word fits alone at its full text size")
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive })
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+        XCTAssertEqual(scenes.count, 1, "Require one actual foreground host scene")
+        let scene = try XCTUnwrap(scenes.count == 1 ? scenes.first : nil)
         let previous = scene.windows.first(where: \.isKeyWindow)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: SurfaceFixture(player: player, frames: frames)
@@ -67,7 +69,11 @@ private struct SurfaceFixture: View {
             ScoreboardOverlay(state: board)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.score = $0 }
         } topTrailing: {
-            SampleBadge(size: .small, onForest: true)
+            // The actual Replay client first offers the full caption, then its compact Sample badge.
+            ViewThatFits(in: .horizontal) {
+                SampleBadge.video.fixedSize(horizontal: true, vertical: false)
+                SampleBadge(size: .small, onForest: true)
+            }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.sample = $0 }
         } bottomBar: { EmptyView() }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.surface = $0 }
