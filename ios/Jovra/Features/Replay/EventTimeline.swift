@@ -18,7 +18,6 @@ struct EventTimeline: View {
     var onSelectPoint: (ReplayPoint) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .footnote) private var labelHeight: CGFloat = 18
 
     static let markerSize: CGFloat = 9
     static let currentSize: CGFloat = 20
@@ -165,21 +164,12 @@ struct EventTimeline: View {
 
     /// 0:00, a label every ten minutes (or a step that suits a short video), and the end.
     private var labels: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            ZStack(alignment: .topLeading) {
-                ForEach(tickTimes, id: \.self) { ms in
-                    let centre = x(ms, width: width)
-                    Text(verbatim: JovraFormat.clock(seconds: Double(ms) / 1_000))
-                        .fixedSize()
-                        .alignmentGuide(.leading) { dimension in
-                            let left = min(max(0, centre - dimension.width / 2), width - dimension.width)
-                            return -left
-                        }
-                }
+        TimelineTickLabelLayout(times: tickTimes, units: units, inset: Self.inset,
+                                minimumHeight: dynamicTypeSize.isAccessibilitySize ? 44 : 18) {
+            ForEach(tickTimes, id: \.self) { ms in
+                Text(verbatim: JovraFormat.clock(seconds: Double(ms) / 1_000)).fixedSize()
             }
         }
-        .frame(height: labelHeight)
         .font(.jovraCaption.monospacedDigit())
         .foregroundStyle(.jovra(.textSecondary))
         .accessibilityElement(children: .combine)
@@ -194,6 +184,32 @@ struct EventTimeline: View {
         var times = Array(stride(from: 0, to: durationMs, by: step))
         if let last = times.last, durationMs - last < step / 2, times.count > 1 { times.removeLast() }
         return times + [durationMs]
+    }
+}
+
+/// Reserve the actual endpoint text's natural height while retaining its minimum row and tick positions.
+private struct TimelineTickLabelLayout: Layout {
+    var times: [Int]
+    var units: Int
+    var inset: CGFloat
+    var minimumHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let naturalWidth = sizes.map(\.width).max() ?? 0
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? naturalWidth
+        return CGSize(width: width, height: max(minimumHeight, sizes.map(\.height).max() ?? 0))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (time, subview) in zip(times, subviews) {
+            let size = subview.sizeThatFits(.unspecified)
+            let centre = TimelineScrubInteraction.thumbCentre(frame: time, frameCount: units,
+                                                              width: bounds.width, inset: inset)
+            let left = min(max(0, centre - size.width / 2), bounds.width - size.width)
+            subview.place(at: CGPoint(x: bounds.minX + left, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(size))
+        }
     }
 }
 
