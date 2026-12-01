@@ -36,7 +36,11 @@ final class ReplayTimelineLabelLayoutTests: XCTestCase {
             !frames.timeline.isEmpty && !frames.readout.isEmpty
         }, object: nil)
         await fulfillment(of: [ready], timeout: 5)
+        defer { retainRender(window, name: name) }
         let nodes = try accessibilityNodes(window)
+        print("TIMELINE_LAYOUT_NODES", name, nodes.map {
+            "\(NSStringFromClass(type(of: $0))) id=\(identifier($0) ?? "nil") label=\($0.accessibilityLabel ?? "nil")"
+        })
         let marker = try XCTUnwrap(nodes.first { identifier($0) == "replay.timeline" })
         let readout = try XCTUnwrap(nodes.first { identifier($0) == "replay.time" })
         @MainActor func clockLabel(_ node: NSObject) -> String {
@@ -77,6 +81,9 @@ final class ReplayTimelineLabelLayoutTests: XCTestCase {
         print("TIMELINE_LABEL_MEASUREMENT", String(decoding: data, as: UTF8.self))
         let measurement = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
         measurement.name = "timeline-label-measurement-\(name)"; measurement.lifetime = .keepAlways; add(measurement)
+    }
+
+    private func retainRender(_ window: UIWindow, name: String) {
         var rendered = false
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
@@ -87,7 +94,11 @@ final class ReplayTimelineLabelLayoutTests: XCTestCase {
     }
 
     private func identifier(_ node: NSObject) -> String? {
-        (node as? UIAccessibilityIdentification)?.accessibilityIdentifier
+        if let value = (node as? UIAccessibilityIdentification)?.accessibilityIdentifier { return value }
+        if node.responds(to: NSSelectorFromString("accessibilityIdentifier")) {
+            return node.value(forKey: "accessibilityIdentifier") as? String
+        }
+        return nil
     }
 
     private func numbers(_ rect: CGRect) -> [CGFloat] { [rect.minX, rect.minY, rect.width, rect.height] }
