@@ -9,6 +9,18 @@ import Testing
 struct ClipExporterTests {
     static let catalog = MediaFixtureCatalog.repository()
 
+    @Test func aSingleDecodedFrameExportsWithItsStoredDuration() async throws {
+        let source = try Self.catalog.mediaURL(for: Self.catalog.truth(id: "frameCounter/fc-060"))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let duration = CMTime(value: 1, timescale: 60)
+        let result = try await ClipExporter.exportClip(source: source,
+            range: CMTimeRange(start: .zero, duration: duration), destination: folder.appendingPathComponent("one.mp4"))
+        #expect(result.videoFrames == 1)
+        #expect(CMTimeCompare(result.duration, duration) == 0)
+    }
+
     @Test(arguments: ["frameCounter/fc-060", "frameCounter/fc-240"])
     func decodedRangeMatchesChosenFrames(id: String) async throws {
         let truth = try Self.catalog.truth(id: id)
