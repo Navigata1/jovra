@@ -55,7 +55,7 @@
     "Hidden label is sizing-only and AX-hidden; no audit or model change."
   ],
   "pending": [
-    "Generic app build is guarded/in progress; no native correction result yet.",
+    "First generic app build stopped under 3 GiB host guard; no corrected native execution.",
     "Unchanged saved-fixture method, actual card/detail label/frame/audit/rendered screenshots.",
     "Older hosted Xcode, physical-device and spoken VoiceOver coverage."
   ],
@@ -65,6 +65,20 @@
     "01-exit.json": "99b1f3cce4d5dc0fe0b3695c92da17db306995268d293cc284177373dabd1b1f",
     "02-source.json": "92199bdf9b5514ba4dfa7f118b4de6189aa8a966b5d832de558df75b2894fd18",
     "02-green.log": "7b4835a9eb5af321f110950c5e2f3997e28f33f16e5fef3000ef44c668abac55",
-    "02-exit.json": "7f12e702819e3d97954f7e7eacbffced19be62e9f07ed9d531f1b10881b0ad0d"
+    "02-exit.json": "7f12e702819e3d97954f7e7eacbffced19be62e9f07ed9d531f1b10881b0ad0d",
+    "build-exit.json": "00b4fa0406440f7a3cd659bd27676d7493913c3327fc36766e9a716eebd91eb8",
+    "app-build-supervisor.log": "8911f96a153c2ccc043bc3ee2afe02db01efd42832ac17eee6f8ffe10567f50d",
+    "build.log": "979a371701dc1412dcbcb5ee29da8f3f6ccd39c9dff3e567670a190fcc2a06cb",
+    "ownership-release-no-native.json": "a8dfb617e9abd32af003aedf8b0f6b70f98e48c20b884951acc0bd9d72e673a8"
+  },
+  "appBuildAttempt": {
+    "source": "816bcc05e17c7f746766439c350644ce403ca799",
+    "exit": -15,
+    "guardStop": "capacity",
+    "durationSeconds": 178.3447105840023,
+    "minimumInternalBytes": 3210412032,
+    "minimumExternalBytes": 30541893632,
+    "nativeStarted": false,
+    "scope": "Capacity stop before app build completed; no compiler assertion failure or native correction result."
   }
 }
