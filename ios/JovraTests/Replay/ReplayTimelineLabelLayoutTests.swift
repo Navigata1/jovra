@@ -39,11 +39,16 @@ final class ReplayTimelineLabelLayoutTests: XCTestCase {
         let nodes = try accessibilityNodes(window)
         let marker = try XCTUnwrap(nodes.first { identifier($0) == "replay.timeline" })
         let readout = try XCTUnwrap(nodes.first { identifier($0) == "replay.time" })
-        let ticks = nodes.filter { node in
-            let label = node.accessibilityLabel ?? ""
-            return label == "0:00" || label == "0:07" || label == "0:00, 0:07"
+        func clockLabel(_ node: NSObject) -> String {
+            (node.accessibilityLabel ?? "").filter { !$0.isWhitespace }
         }
-        XCTAssertFalse(ticks.isEmpty, "Measure the actual endpoint text, not a replacement label")
+        let ticks = nodes.filter { ["0:00", "0:07", "0:00,0:07"].contains(clockLabel($0)) }
+        let labels = ticks.map(clockLabel)
+        let endpoints = Set(labels.flatMap { $0.split(separator: ",").map(String.init) })
+        XCTAssertEqual(endpoints, Set(["0:00", "0:07"]), "Both actual endpoint labels must be measured")
+        for label in Set(labels) {
+            XCTAssertEqual(labels.filter { $0 == label }.count, 1, "Endpoint text rows must be unambiguous")
+        }
         let timeline = window.convert(frames.timeline, to: nil)
         let markerRect = marker.accessibilityFrame
         let regionTop = markerRect.maxY + 4 // The actual marker row is followed by the declared 4pt gap.
