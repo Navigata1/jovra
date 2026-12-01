@@ -43,7 +43,14 @@ struct VideoSurface<TopLeading: View, TopTrailing: View, BottomBar: View>: View 
             if dynamicTypeSize.isAccessibilitySize {
                 // At the largest text sizes overlay labels would cover the picture or clip: they sit above it.
                 VStack(alignment: .leading, spacing: Space.x1) {
-                    topRow
+                    ViewThatFits(in: .horizontal) {
+                        topRow.fixedSize(horizontal: true, vertical: false)
+                        // Keep the score and Sample wording at their full text sizes when a row cannot fit.
+                        VStack(alignment: .leading, spacing: Space.x1) {
+                            topLeading()
+                            topTrailing()
+                        }
+                    }
                     surface
                 }
             } else {
