@@ -136,16 +136,23 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
                 if camera.isWhiteBalanceModeSupported(.locked) { camera.whiteBalanceMode = .locked }
                 camera.unlockForConfiguration()
             }
-            session.startRunning()
-            guard session.isRunning, let clock = session.synchronizationClock else {
-                throw CaptureError.sourceFailed("Camera synchronization clock unavailable")
+            // System interruption/reset notifications can arrive synchronously
+            // while startRunning returns. Listen before starting, but keep
+            // sample delivery disabled until the recording boundary is known.
+            lock.withLock {
+                self.onSample = nil
+                timeline = nil
+                self.onFailure = onFailure
             }
-            let boundary = CMClockGetTime(clock)
-            guard boundary.isNumeric else { throw CaptureError.sourceFailed("Invalid camera synchronization time") }
+            session.startRunning()
+            let boundary = session.synchronizationClock.map { CMClockGetTime($0) }
+            guard session.isRunning, let boundary, boundary.isNumeric else {
+                lock.withLock { self.onFailure = nil }
+                throw CaptureError.sourceFailed("Camera synchronization time unavailable")
+            }
             lock.withLock {
                 timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: sessionTime)
                 self.onSample = onSample
-                self.onFailure = onFailure
             }
         }
     }
