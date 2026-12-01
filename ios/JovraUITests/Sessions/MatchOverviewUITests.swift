@@ -80,6 +80,50 @@ final class MatchOverviewUITests: XCTestCase {
     }
 
     @MainActor
+    func testPointEndingsAndRallyLengthsInSavedMatch() throws {
+        let app = XCUIApplication.jovra { $0.appearance = .light; $0.demo = .sample; $0.startRoute = "sessions" }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        let overview = app.buttons["library.overview.\(demoID)"]
+        try reveal(overview, in: app)
+        overview.tap()
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        let endings = app.buttons["matchOverview.endings"]
+        XCTAssertTrue(endings.waitForExistence(timeout: 10), "A saved match must offer its point-ending breakdown")
+        try reveal(endings, in: app)
+        endings.tap()
+        // These independent counts are specified in jon-vs-alex.stats.csv, including the unknown rally bucket.
+        func check(_ key: String, _ title: String, _ count: Int) throws {
+            let metric = app.buttons["matchOverview.metric.\(key)"]
+            try reveal(metric, in: app)
+            let separators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ","))
+            let words = metric.label.components(separatedBy: separators).filter { !$0.isEmpty }
+            let expected = title.components(separatedBy: " ") + [String(count)]
+            XCTAssertEqual(Array(words.prefix(expected.count)), expected, metric.label)
+            XCTAssertTrue(metric.label.contains("Sample"), metric.label)
+        }
+        try check("aces", "Aces", 4)
+        try check("doubleFaults", "Double faults", 3)
+        try check("serviceWinners", "Service winners", 3)
+        try check("winners", "Winners", 23)
+        try check("forcedErrors", "Forced errors", 10)
+        try check("unforcedErrors", "Unforced errors", 14)
+        let rallies = app.buttons["matchOverview.rallies"]
+        try reveal(rallies, in: app)
+        rallies.tap()
+        try check("rallyLength.0-4", "0–4 strokes", 104)
+        try check("rallyLength.5-8", "5–8 strokes", 19)
+        try check("rallyLength.9+", "9 or more strokes", 1)
+        try check("rallyLength.unknown", "Unknown rally length", 0)
+        let unknown = app.buttons["matchOverview.metric.rallyLength.unknown"]
+        unknown.tap()
+        let details = app.scrollViews["matchOverview.metricDetails"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        XCTAssertTrue(details.staticTexts["Played points without a recorded rally length."].exists)
+    }
+
+    @MainActor
     func testServiceReturnAndBreakPointFractionsInSavedMatch() throws {
         let app = XCUIApplication.jovra { $0.appearance = .light; $0.demo = .sample; $0.startRoute = "sessions" }
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
