@@ -4,6 +4,27 @@ import JovraCore
 
 public enum CaptureSourceFailure: Error, Equatable, Sendable { case interrupted, mediaServicesReset }
 
+/// Maps capture-clock presentation times onto a single recording segment.
+struct CameraSampleTimeline {
+    let recordingBoundary: CMTime
+    let segmentStart: CMTime
+    private var firstVideo: CMTime?
+
+    init(recordingBoundary: CMTime, segmentStart: CMTime) {
+        self.recordingBoundary = recordingBoundary
+        self.segmentStart = segmentStart
+    }
+
+    mutating func offset(for timestamp: CMTime, mediaType: AVMediaType) -> CMTime? {
+        // Delivery can lag capture. A frame from the preview must never define
+        // recording zero, even if its delegate callback arrives after Record.
+        guard timestamp.isNumeric, CMTimeCompare(timestamp, recordingBoundary) >= 0 else { return nil }
+        if firstVideo == nil, mediaType == .video { firstVideo = timestamp }
+        guard let firstVideo, CMTimeCompare(timestamp, firstVideo) >= 0 else { return nil }
+        return CMTimeSubtract(segmentStart, firstVideo)
+    }
+}
+
 /// Device adapter for the same sample-buffer writer as the fixture camera. Lens/locks and real-time
 /// endurance remain UNVERIFIED until the physical-device gate; compilation alone is not capture evidence.
 public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutputSampleBufferDelegate,
@@ -17,8 +38,7 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
     private var cameraDevice: AVCaptureDevice?
     private var onSample: (@Sendable (CaptureSample) throws -> Void)?
     private var onFailure: (@Sendable (any Error) -> Void)?
-    private var sampleOrigin: CMTime?
-    private var sessionStart = CMTime.zero
+    private var timeline: CameraSampleTimeline?
     private var lastPreset: CapturePreset?
     private var lastMicrophone = SessionRecordingMicrophone.notRequested
     private var resetRequired = false
@@ -116,8 +136,17 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
                 if camera.isWhiteBalanceModeSupported(.locked) { camera.whiteBalanceMode = .locked }
                 camera.unlockForConfiguration()
             }
-            lock.withLock { self.onSample = onSample; self.onFailure = onFailure; sampleOrigin = nil; sessionStart = sessionTime }
             session.startRunning()
+            guard session.isRunning, let clock = session.synchronizationClock else {
+                throw CaptureError.sourceFailed("Camera synchronization clock unavailable")
+            }
+            let boundary = CMClockGetTime(clock)
+            guard boundary.isNumeric else { throw CaptureError.sourceFailed("Invalid camera synchronization time") }
+            lock.withLock {
+                timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: sessionTime)
+                self.onSample = onSample
+                self.onFailure = onFailure
+            }
         }
     }
     public func stop() async {
@@ -127,10 +156,9 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
     public func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let mediaType: AVMediaType = output is AVCaptureVideoDataOutput ? .video : .audio
         let mapping = lock.withLock { () -> (CMTime, (@Sendable (CaptureSample) throws -> Void))? in
-            guard let onSample else { return nil }
-            if sampleOrigin == nil, mediaType == .video { sampleOrigin = CMSampleBufferGetPresentationTimeStamp(sampleBuffer) }
-            guard let sampleOrigin else { return nil }
-            return (CMTimeSubtract(sessionStart, sampleOrigin), onSample)
+            let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            guard let onSample, let offset = timeline?.offset(for: timestamp, mediaType: mediaType) else { return nil }
+            return (offset, onSample)
         }
         guard let (offset, handler) = mapping else { return }
         do {
