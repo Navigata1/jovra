@@ -159,7 +159,8 @@ final class PlaybackCoreUITests: XCTestCase {
 
     @MainActor
     func testSpaceTogglesPlaybackAndRightArrowStepsOneFrame() throws {
-        let app = launchLab("fc-240")
+        // The two-second counter can finish while XCTest delivers its second Space.
+        let app = launchLab("sample")
         let play = element(app, "transport.playPause")
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         XCTAssertTrue(waitForReadout(app, frame: 0))
@@ -170,9 +171,19 @@ final class PlaybackCoreUITests: XCTestCase {
         XCTAssertTrue(play.wait(for: \.label, toEqual: "Play", timeout: 3))
         let paused = try XCTUnwrap(readoutFrame(app))
         app.typeKey(.rightArrow, modifierFlags: [])
-        XCTAssertTrue(waitForReadout(app, frame: min(paused + 1, 479)), "→ stepped one frame from \(paused): \(readout(app))")
+        XCTAssertTrue(waitForReadout(app, frame: paused + 1), "→ stepped one frame from \(paused): \(readout(app))")
         app.typeKey(.leftArrow, modifierFlags: [])
         XCTAssertTrue(waitForReadout(app, frame: paused), "← stepped back to \(paused): \(readout(app))")
+    }
+
+    @MainActor
+    func testKeyboardArrowsStepIndividualFramesAt240FPS() throws {
+        let app = launchLab("fc-240")
+        XCTAssertTrue(waitForReadout(app, frame: 0))
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertTrue(waitForReadout(app, frame: 1))
+        app.typeKey(.leftArrow, modifierFlags: [])
+        XCTAssertTrue(waitForReadout(app, frame: 0))
     }
 
     // MARK: Rate, loop and hold-to-repeat
