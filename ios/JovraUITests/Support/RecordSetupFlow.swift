@@ -29,11 +29,18 @@ extension XCUIApplication {
     /// Replaces a text field's contents (the remembered setup may already hold a name).
     @MainActor
     func replaceText(in field: XCUIElement, with text: String) {
-        field.tap()
-        let current = (field.value as? String) ?? ""
-        let placeholder = field.placeholderValue ?? ""
-        let deletes = current == placeholder ? 0 : current.count
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: deletes) + text + "\n")
+        let value = field.value as? String ?? ""
+        if value.isEmpty || value == field.placeholderValue {
+            field.tap()
+        } else {
+            // UIKit selects the entire single-line entry on a triple tap.
+            field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+            typeText(XCUIKeyboardKey.delete.rawValue)
+            let remaining = field.value as? String ?? ""
+            XCTAssertTrue(remaining.isEmpty || remaining == field.placeholderValue,
+                          "The previous setup value was not fully selected and cleared")
+        }
+        typeText(text + "\n")
     }
 
     /// Opens the players sheet from the Record tab and fills the names in play; returns with the sheet open.

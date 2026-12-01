@@ -52,6 +52,65 @@ final class SessionSetupUITests: XCTestCase {
     // MARK: Acceptance
 
     @MainActor
+    func testReplacingRememberedNamesAndTitleAfterRelaunch() throws {
+        let oldName = "Returning Tournament Player"
+        let oldOpponent = "Returning Tournament Opponent"
+        let oldTitle = "Evening tournament match on the eastern baseline court"
+        let title = "Final " + UUID().uuidString.prefix(8)
+        let app = launch(environment: ["JOVRA_ROUTE_PROBE": "1"])
+        app.buttons["record.mode.singlesMatch"].tap()
+        app.fillPlayers(["me": oldName, "opponent": oldOpponent], sessionName: oldTitle)
+        app.finishSheet()
+        app.terminate()
+        app.launchEnvironment["JOVRA_SETUP_RESET"] = "0"
+        app.launch()
+        XCTAssertTrue(app.heading("Set up your session").waitForExistence(timeout: 8))
+
+        let players = app.buttons["record.players"]
+        app.reveal(players)
+        players.tap()
+        let sheet = app.otherElements["sheet.container"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        for (id, expected) in [("players.me.name", oldName), ("players.opponent.name", oldOpponent),
+                               ("players.sessionName", oldTitle)] {
+            let field = app.textFields[id]
+            app.reveal(field, in: sheet.scrollViews.firstMatch)
+            XCTAssertEqual(field.value as? String, expected, id)
+        }
+        app.finishSheet()
+        app.fillPlayers(["me": "Mia", "opponent": "Lee"], sessionName: title)
+        app.finishSheet()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.heading("Set up your session").waitForExistence(timeout: 8))
+        let check = app.buttons["record.checkCameraPosition"]
+        app.reveal(check)
+        check.tap()
+        let setup = try XCTUnwrap(try routePayload(app)["sessionSetup"] as? [String: Any])
+        XCTAssertEqual((setup["me"] as? [String: Any])?["name"] as? String, "Mia")
+        XCTAssertEqual((setup["opponent"] as? [String: Any])?["name"] as? String, "Lee")
+        XCTAssertEqual(setup["sessionName"] as? String, title)
+
+        XCTAssertTrue(app.buttons["capture.start"].waitForExistence(timeout: 10))
+        app.buttons["capture.start"].tap()
+        let confirmed = app.staticTexts["capture.confirmedTime"]
+        XCTAssertTrue(confirmed.waitForExistence(timeout: 12))
+        let mediaSaved = NSPredicate { _, _ in
+            let seconds = confirmed.label.split(separator: ":").last.flatMap { Int($0) }
+            return (seconds ?? 0) >= 2
+        }
+        let savedTime = XCTNSPredicateExpectation(predicate: mediaSaved, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [savedTime], timeout: 12), .completed)
+        app.buttons["capture.stop"].tap()
+        app.buttons.matching(identifier: "capture.confirmStop").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["capture.saved"].waitForExistence(timeout: 20))
+        app.terminate()
+        app.launch()
+        app.buttons["tab.sessions"].tap()
+        openSavedSession(named: title, in: app)
+    }
+
+    @MainActor
     func testCheckCameraPositionPresentsCaptureWhosePayloadIsTheChosenSetup() throws {
         let app = launch(environment: ["JOVRA_ROUTE_PROBE": "1"])
         app.buttons["record.mode.singlesMatch"].tap()
