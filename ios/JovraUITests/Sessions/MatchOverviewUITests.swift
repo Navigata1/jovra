@@ -118,25 +118,47 @@ final class MatchOverviewUITests: XCTestCase {
         }
     }
 
+    /// SpringBoard exposes both displays on an unfolded device. Its active status bar can
+    /// span the window while its visible controls occupy only a corner inside that window.
+    @MainActor
+    private func statusBottom(in app: XCUIApplication) throws -> CGFloat {
+        let window = app.windows.firstMatch.frame
+        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
+            .filter { $0.exists && abs($0.frame.width - window.width) <= 1 && abs($0.frame.minX - window.minX) <= 1
+                && abs($0.frame.minY - window.minY) <= 1 }
+        guard bars.count == 1 else {
+            XCTFail("Expected one status bar matching the foreground display")
+            throw SetupError.unsafeViewport
+        }
+        var nodes = [try bars[0].snapshot()]
+        var bottom = window.minY
+        while let node = nodes.popLast() {
+            let rect = node.frame.intersection(window)
+            guard !rect.isNull, !rect.isEmpty else { continue }
+            if rect == window {
+                nodes.append(contentsOf: node.children)
+            } else {
+                bottom = max(bottom, rect.maxY)
+            }
+        }
+        guard bottom.isFinite, bottom > window.minY, bottom < window.maxY else {
+            XCTFail("The foreground display has no measurable status controls")
+            throw SetupError.unsafeViewport
+        }
+        return bottom
+    }
+
     /// A bounded measured pan in the blank screen gutter. No partial/covered target or coordinate tap fallback.
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroller: XCUIElement? = nil) throws {
         let scroll = scroller ?? app.scrollViews.firstMatch
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
-        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
-            .filter { $0.exists && $0.frame.intersects(app.frame) && !$0.frame.isEmpty }
-        guard bars.count == 1 else { XCTFail("Expected one actual foreground status bar"); throw SetupError.unsafeViewport }
-        let statusBar = bars[0]
+        let systemBottom = try statusBottom(in: app)
         for _ in 0..<16 {
             var viewport = scroll.frame.intersection(app.frame)
             let tabs = app.otherElements["tabBar"]
             if scroller == nil, tabs.exists { viewport.size.height = min(viewport.maxY, tabs.frame.minY) - viewport.minY }
-            let status = statusBar.frame
-            guard statusBar.exists, status.maxY.isFinite, status.height > 0,
-                  status.minY <= app.frame.minY + 1, status.maxY < app.frame.maxY else {
-                XCTFail("The actual status bar has no usable frame"); throw SetupError.unsafeViewport
-            }
-            let top = max(viewport.minY, status.maxY)
+            let top = max(viewport.minY, systemBottom)
             viewport = CGRect(x: viewport.minX, y: top, width: viewport.width, height: max(0, viewport.maxY - top))
             let clear = viewport.insetBy(dx: 8, dy: 8)
             guard clear.height.isFinite, clear.width.isFinite, clear.height >= 44, clear.width >= 44 else {
