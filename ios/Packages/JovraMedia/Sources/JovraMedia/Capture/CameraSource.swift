@@ -53,15 +53,6 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
             let size = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
             return size.width == preset.width && size.height == preset.height && $0.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= fps && fps <= $0.maxFrameRate }
         }) else { throw CaptureError.unsupportedPreset }
-        try camera.lockForConfiguration()
-        defer { camera.unlockForConfiguration() }
-        camera.activeFormat = format
-        let interval = CMTime(value: Int64(preset.frameRate.den), timescale: Int32(preset.frameRate.num))
-        camera.activeVideoMinFrameDuration = interval; camera.activeVideoMaxFrameDuration = interval
-        if camera.isFocusModeSupported(.continuousAutoFocus) { camera.focusMode = .continuousAutoFocus }
-        if camera.isExposureModeSupported(.continuousAutoExposure) { camera.exposureMode = .continuousAutoExposure }
-        if camera.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { camera.whiteBalanceMode = .continuousAutoWhiteBalance }
-        cameraDevice = camera
         let input = try AVCaptureDeviceInput(device: camera)
         guard session.canAddInput(input) else { throw CaptureError.unsupportedPreset }; session.addInput(input)
         let video = AVCaptureVideoDataOutput()
@@ -83,6 +74,17 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
             let audio = AVCaptureAudioDataOutput(); audio.setSampleBufferDelegate(self, queue: samples)
             if session.canAddOutput(audio) { session.addOutput(audio); audioPresent = true }
         }
+        // Adding an input can negotiate the session's default cadence. Pin the selected
+        // device format only after all inputs and outputs have joined the session.
+        try camera.lockForConfiguration()
+        defer { camera.unlockForConfiguration() }
+        camera.activeFormat = format
+        let interval = CMTime(value: Int64(preset.frameRate.den), timescale: Int32(preset.frameRate.num))
+        camera.activeVideoMinFrameDuration = interval; camera.activeVideoMaxFrameDuration = interval
+        if camera.isFocusModeSupported(.continuousAutoFocus) { camera.focusMode = .continuousAutoFocus }
+        if camera.isExposureModeSupported(.continuousAutoExposure) { camera.exposureMode = .continuousAutoExposure }
+        if camera.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { camera.whiteBalanceMode = .continuousAutoWhiteBalance }
+        cameraDevice = camera
         lastPreset = preset; lastMicrophone = microphone; resetRequired = false
         observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
             self?.lock.withLock { self?.onFailure }?(CaptureSourceFailure.interrupted)

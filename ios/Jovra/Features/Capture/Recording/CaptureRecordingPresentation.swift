@@ -88,6 +88,15 @@ enum CaptureRecordingCopy {
         }
     }
 
+    static func savedState(_ recording: SessionRecording) -> String {
+        guard recording.mediaAvailable, !recording.segments.isEmpty,
+              recording.segments.allSatisfy(\.finalized) else {
+            return String(localized: "Partially saved. Some video could not be verified.", table: "Capture")
+        }
+        return recording.gaps.isEmpty
+            ? String(localized: "Saved in one piece. Nothing is missing.", table: "Capture")
+            : String(localized: "Saved with gaps. Everything outside these gaps is in your video.", table: "Capture")
+    }
     static let savedOnDevice = String(localized: "Video saved on this iPhone", table: "Capture")
     static let savingFirstSeconds = String(localized: "Saving the first seconds on this iPhone", table: "Capture")
 
