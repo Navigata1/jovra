@@ -57,7 +57,7 @@ final class SessionLibraryUITests: XCTestCase {
                         "the card states the bytes the recording uses: \(recorded.label)")
         attachScreenshot(app, name: "s08-light-walking-skeleton")
         recorded.tap()
-        XCTAssertTrue(app.heading("Smart replay").waitForExistence(timeout: 10), "opening the session presents replay")
+        XCTAssertTrue(app.heading("Match replay").waitForExistence(timeout: 10), "opening the session presents replay")
         attachScreenshot(app, name: "walking-skeleton-replay")
     }
 
@@ -85,8 +85,16 @@ final class SessionLibraryUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)], timeout: 10), .completed)
         XCTAssertTrue(card(app, containing: "Fixture recording").waitForExistence(timeout: 60))
         openSavedSession(named: "Fixture recording", in: app)
-        XCTAssertTrue(app.buttons["replay.play"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["replay.frame"].exists)
+        XCTAssertTrue(app.heading("Match replay").waitForExistence(timeout: 10))
+        let toggle = app.buttons["transport.playPause"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15))
+        revealReplayControl(toggle, in: app)
+        XCTAssertEqual(toggle.label, "Play", "Opening a saved recording stays paused")
+        assertReplayFrame(0, in: app)
+        let next = app.buttons["transport.nextFrame"]
+        revealReplayControl(next, in: app)
+        next.tap()
+        assertReplayFrame(1, in: app)
     }
 
     /// A session with video on this iPhone shows its poster frame (the fixture camera records 16:9). At AX5 the

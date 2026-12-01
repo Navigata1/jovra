@@ -69,13 +69,13 @@ final class PartialRecoveryRelaunchUITests: XCTestCase {
         }
         XCTAssertTrue(row.isHittable)
         row.tap()
-        XCTAssertTrue(app.heading("Smart replay").waitForExistence(timeout: 10))
-        let frame = app.staticTexts["replay.frame"]
-        XCTAssertTrue(frame.waitForExistence(timeout: 20))
-        XCTAssertTrue(frame.label.hasPrefix("f 0 ·"))
-        app.buttons["replay.frame.next"].tap()
-        let nextFrame = NSPredicate { _, _ in frame.label.hasPrefix("f 1 ·") }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: nextFrame, object: nil)], timeout: 10), .completed)
+        XCTAssertTrue(app.heading("Match replay").waitForExistence(timeout: 10))
+        let next = app.buttons["transport.nextFrame"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20))
+        revealReplayControl(next, in: app)
+        assertReplayFrame(0, in: app, timeout: 20)
+        next.tap()
+        assertReplayFrame(1, in: app)
         XCTAssertFalse(app.staticTexts["replay.error"].exists)
     }
 
