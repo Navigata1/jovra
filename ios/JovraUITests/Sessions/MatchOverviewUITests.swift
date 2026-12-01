@@ -136,11 +136,13 @@ final class MatchOverviewUITests: XCTestCase {
         let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
             .filter { $0.exists && abs($0.frame.width - window.width) <= 1 && abs($0.frame.minX - window.minX) <= 1
                 && abs($0.frame.minY - window.minY) <= 1 }
-        guard bars.count == 1 else {
-            XCTFail("Expected one status bar matching the foreground display")
+        guard !bars.isEmpty else {
+            XCTFail("Expected a status bar matching the foreground display")
             throw SetupError.unsafeViewport
         }
-        var nodes = [try bars[0].snapshot()]
+        // Older runtimes can expose overlapping status bars for the same window.
+        // Treat controls from every matching bar as occupied when measuring a target.
+        var nodes = try bars.map { try $0.snapshot() }
         var regions: [CGRect] = []
         while let node = nodes.popLast() {
             let rect = node.frame.intersection(window)
