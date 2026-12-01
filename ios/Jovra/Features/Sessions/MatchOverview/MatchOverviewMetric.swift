@@ -61,7 +61,7 @@ struct MatchOverviewMetric: View {
     private var presentation: MatchOverviewMetricPresentation { .init(stat) }
     @ViewBuilder private var value: some View {
         if presentation.value == "—" {
-            Text(verbatim: "—").accessibilityLabel(Text("No data", tableName: "Sessions.MatchOverview"))
+            MatchOverviewNoDataValue()
         } else { Text(verbatim: presentation.value) }
     }
 
