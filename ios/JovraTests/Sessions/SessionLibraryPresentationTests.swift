@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 import JovraCore
 import Testing
@@ -7,6 +8,10 @@ import Testing
 /// strings are the screen spec's own copy, written out by hand.
 @Suite("Session library presentation")
 struct SessionLibraryPresentationTests {
+    @MainActor private var deviceName: String {
+        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+    }
+
     private static let day = Date(timeIntervalSince1970: 1_791_331_200) // 2026-10-07T00:00:00Z
 
     private func entry(_ id: String = "s1", title: String = "Jon vs Alex", kind: SessionDocumentSessionKind = .match,
@@ -85,13 +90,14 @@ struct SessionLibraryPresentationTests {
     }
 
     @Test("the card reads as one sentence with every facet named")
+    @MainActor
     func accessibilitySummary() {
         let card = SessionCardPresentation(entry(archive: .queued, bytes: .init(originals: 1_200_000_000, cache: 0, exports: 0)),
                                            calendar: .gregorianUTC, now: Self.day, locale: Locale(identifier: "en_US"))
         #expect(card.metadata == "Oct 7 · 54 min · Singles")
-        #expect(card.storage == "1.2 GB on this iPhone")
+        #expect(card.storage == "1.2 GB on this \(deviceName)")
         #expect(card.accessibilityLabel ==
-                "Jon vs Alex, Sample, Oct 7 · 54 min · Singles. Video: On device. Analysis: Not analyzed. Review: Not reviewed. Backup: Queued for backup. Only on this iPhone. 1.2 GB on this iPhone")
+                "Jon vs Alex, Sample, Oct 7 · 54 min · Singles. Video: On device. Analysis: Not analyzed. Review: Not reviewed. Backup: Queued for backup. Only on this \(deviceName). 1.2 GB on this \(deviceName)")
     }
 
     @Test("a recording under a minute states its seconds, never “0 min”")
@@ -122,13 +128,14 @@ struct SessionLibraryPresentationTests {
     // MARK: Permanent deletion
 
     @Test("the purge dialog names the original, the analysis, local copies and a verified Drive copy")
+    @MainActor
     func purgeWithVerifiedDriveCopy() {
         let scope = PurgeScope(entry(analysis: .done, review: .complete, archive: .backedUp, copy: .original,
                                      bytes: .init(originals: 1_200_000_000, cache: 30_000_000, exports: 10_000_000), exports: 2),
                                locale: Locale(identifier: "en_US"))
         #expect(scope.title == "Delete “Jon vs Alex” permanently?")
         #expect(scope.message == """
-            This removes from this iPhone:
+            This removes from this \(deviceName):
             • The original video (1.2 GB)
             • Its analysis, points and review
             • 2 local copies and cached files (40 MB)
@@ -139,11 +146,12 @@ struct SessionLibraryPresentationTests {
     }
 
     @Test("without a verified Drive copy the dialog says this is the only copy")
+    @MainActor
     func purgeWithoutDriveCopy() {
         let scope = PurgeScope(entry(archive: .uploading, bytes: .init(originals: 500_000_000, cache: 0, exports: 0)),
                                locale: Locale(identifier: "en_US"))
         #expect(scope.message == """
-            This removes from this iPhone:
+            This removes from this \(deviceName):
             • The original video (500 MB)
             • Its analysis, points and review
             • No local copies
@@ -163,16 +171,17 @@ struct SessionLibraryPresentationTests {
     }
 
     @Test("with measured zero bytes and no Drive copy, the dialog says no copy of the original exists")
+    @MainActor
     func purgeWithoutAnyOriginal() {
         let bytes = SessionBytes(originals: 0, cache: 0, exports: 0)
         let scope = PurgeScope(entry(archive: .localOnly, bytes: bytes), locale: Locale(identifier: "en_US"))
         #expect(scope.message == """
-            This removes from this iPhone:
-            • No original video is on this iPhone
+            This removes from this \(deviceName):
+            • No original video is on this \(deviceName)
             • Its analysis, points and review
             • No local copies
 
-            Google Drive: no verified copy. No copy of the original video exists on this iPhone or in Google Drive.
+            Google Drive: no verified copy. No copy of the original video exists on this \(deviceName) or in Google Drive.
             This can't be undone.
             """)
         #expect(!scope.message.contains("This is the only copy"), "never claims an original that is not stored")
@@ -182,11 +191,12 @@ struct SessionLibraryPresentationTests {
         (SessionArchiveStateCopy.original, "Google Drive: a verified copy of the original is kept."),
         (.rallyOnlyCopy, "Google Drive: only a rallies-only copy is kept. The full original video is not."),
     ])
+    @MainActor
     func purgeWithoutLocalOriginalButBackedUp(copy: SessionArchiveStateCopy, line: String) {
         let scope = PurgeScope(entry(original: .archiveOnly, archive: .backedUp, copy: copy,
                                      bytes: .init(originals: 0, cache: 0, exports: 0)),
                                locale: Locale(identifier: "en_US"))
-        #expect(scope.message.contains("• No original video is on this iPhone"))
+        #expect(scope.message.contains("• No original video is on this \(deviceName)"))
         #expect(scope.message.contains(line))
     }
 
