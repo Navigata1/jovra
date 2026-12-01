@@ -10,6 +10,8 @@ struct MatchOverviewScreen: View {
     @State private var snapshot: MatchOverviewSnapshot?
     @State private var failed = false
     @State private var showsBreakdown = false
+    @State private var showsEndings = false
+    @State private var showsRallies = false
     private struct LoadKey: Hashable { var session: SessionID; var cover: FullScreenRoute? }
 
     var body: some View {
@@ -82,16 +84,47 @@ struct MatchOverviewScreen: View {
                                 definition: localized("Points won by this side when its first serve was in, out of all such service points."))
             MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
                                 definition: localized("Reviewed points out of all played points before the match ended."))
-            Button {
-                showsBreakdown.toggle()
-            } label: {
-                Label(showsBreakdown ? localized("Hide serve and return statistics") : localized("Show serve and return statistics"),
-                      systemImage: showsBreakdown ? "chevron.up" : "chevron.down")
-            }
-            .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
-            .accessibilityIdentifier("matchOverview.breakdown")
+            toggle($showsBreakdown, id: "breakdown", show: "Show serve and return statistics", hide: "Hide serve and return statistics")
             if showsBreakdown { breakdown(data) }
+            toggle($showsEndings, id: "endings", show: "Show point endings", hide: "Hide point endings")
+            if showsEndings { endings(data) }
+            toggle($showsRallies, id: "rallies", show: "Show rally lengths", hide: "Hide rally lengths")
+            if showsRallies { rallies(data) }
         }
+    }
+
+    private func toggle(_ expanded: Binding<Bool>, id: String,
+                        show: String.LocalizationValue, hide: String.LocalizationValue) -> some View {
+        Button { expanded.wrappedValue.toggle() } label: {
+            Label(localized(expanded.wrappedValue ? hide : show),
+                  systemImage: expanded.wrappedValue ? "chevron.up" : "chevron.down")
+        }
+        .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
+        .accessibilityIdentifier("matchOverview.\(id)")
+    }
+
+    @ViewBuilder
+    private func endings(_ data: MatchOverviewSnapshot) -> some View {
+        sideMetric(data, "aces", "Aces", "Service points recorded as aces for this side.")
+        sideMetric(data, "doubleFaults", "Double faults", "Service points recorded as double faults for this side.")
+        sideMetric(data, "serviceWinners", "Service winners", "Service points recorded as service winners for this side.")
+        sideMetric(data, "winners", "Winners", "Points this side won with a recorded winner, excluding aces and service winners.")
+        sideMetric(data, "forcedErrors", "Forced errors", "Points this side lost with a recorded forced error.")
+        sideMetric(data, "unforcedErrors", "Unforced errors", "Points this side lost with a recorded unforced error.")
+    }
+
+    @ViewBuilder
+    private func rallies(_ data: MatchOverviewSnapshot) -> some View {
+        Text(localized("Rally lengths for both sides")).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+        Text(localized("Rally length counts the serve and excludes the final error.")).font(.jovraBody)
+        MatchOverviewMetric(identifier: "rallyLength.0-4", label: localized("0–4 strokes"),
+                            stat: data.stat("rallyLength.0-4"), definition: localized("Played points with a recorded rally length of zero to four strokes."))
+        MatchOverviewMetric(identifier: "rallyLength.5-8", label: localized("5–8 strokes"),
+                            stat: data.stat("rallyLength.5-8"), definition: localized("Played points with a recorded rally length of five to eight strokes."))
+        MatchOverviewMetric(identifier: "rallyLength.9+", label: localized("9 or more strokes"),
+                            stat: data.stat("rallyLength.9+"), definition: localized("Played points with a recorded rally length of at least nine strokes."))
+        MatchOverviewMetric(identifier: "rallyLength.unknown", label: localized("Unknown rally length"),
+                            stat: data.stat("rallyLength.unknown"), definition: localized("Played points without a recorded rally length."))
     }
 
     @ViewBuilder
