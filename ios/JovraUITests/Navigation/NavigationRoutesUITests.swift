@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// T07: every destination of the navigation model, visited through the launch harness
 /// (`-startRoute <launch name>`). Unbuilt destinations name their ticket; built destinations show
@@ -246,6 +247,52 @@ final class NavigationRoutesUITests: XCTestCase {
         try tapUncovered(app.buttons["matchOverview.back"], in: app)
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Navigation keeps the saved fixture")
+    }
+
+    /// Keep the visual dash while checking real card/detail speech and localized label bounds.
+    @MainActor
+    func testNoDataMetricKeepsOneSpokenLabelAndDetailsBounds() throws {
+        let app = XCUIApplication.jovra(contentSize: .large) {
+            $0.appearance = .light
+            $0.library = .fresh
+            $0.recordFixtureSessionSeconds = 1
+            $0.startRoute = "sessions"
+        }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertEqual(rows.count, 1)
+        let session = String(rows.firstMatch.identifier.dropFirst("library.session.".count))
+        try tapVisible(app.buttons["library.overview.\(session)"], in: app)
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        let metric = app.buttons["matchOverview.metric.points"]
+        XCTAssertTrue(metric.waitForExistence(timeout: 10))
+        XCTAssertEqual(metric.label.components(separatedBy: "No data").count - 1, 1)
+        XCTAssertFalse(metric.label.contains("—"), "The spoken value is availability, not punctuation")
+        try tapVisible(metric, in: app)
+        let details = app.scrollViews["matchOverview.metricDetails"]
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        let noData = details.staticTexts.matching(NSPredicate(format: "label == %@", "No data"))
+        XCTAssertTrue(noData.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(noData.count, 1, "The sizing-only label must not create a second AX entry")
+        let value = noData.firstMatch
+        let traits = UITraitCollection(preferredContentSizeCategory: .large)
+        let size = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: traits).pointSize
+        let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .bold)
+        let spokenSize = ("No data" as NSString).size(withAttributes: [.font: font])
+        XCTAssertGreaterThanOrEqual(value.frame.width, spokenSize.width - 1)
+        XCTAssertGreaterThanOrEqual(value.frame.height, font.lineHeight - 1)
+        XCTAssertTrue(details.frame.intersection(app.frame).contains(value.frame))
+        XCTAssertFalse(try statusRegions(in: app).contains { $0.intersects(value.frame) })
+        let image = XCTAttachment(screenshot: details.screenshot())
+        image.name = "t22-no-data-details"
+        image.lifetime = .keepAlways
+        add(image)
+        try auditScreen(app, scrollIdentifier: "matchOverview.metricDetails")
+        try tapUncovered(app.buttons["matchOverview.metricDetails.close"], in: app)
+        XCTAssertTrue(details.waitForNonExistence(timeout: 5))
     }
 
     // MARK: Evidence: one of each kind in light, dark and AX5
