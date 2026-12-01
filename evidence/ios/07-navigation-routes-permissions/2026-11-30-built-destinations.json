@@ -1,0 +1,106 @@
+{
+  "scope": "Test-only built Navigation migration; native6/1 with named empty-metric accessibility blocker, not native green.",
+  "testedSource": "56a2e7864f5bd2fd63eac2d16dd5614ae5829074",
+  "currentMainRebind": "29fb4e1d9da9d07a09a449ed73a175abed1e76a3",
+  "base": "5a6dfec840f828b0e44a44668312d320df757952",
+  "rebindScope": "Navigation file exact56; product/packages exact current base. No runtime transfer.",
+  "baseline": {
+    "actualRuntimeSource": "c1abfa0bcd583cafcb2d529cca41053692d4dcf1",
+    "implementationBase": "2825621ffa2bbfb450674e855e27ad689e2dd73c",
+    "beforeFileGitBlob": "94d5004253a1ba18545a5ecc3e7b03c910d52f40",
+    "cases": {
+      "testEveryFullScreenRouteHasACloseControlAndHidesTheTabs": [
+        {
+          "line": 3417048,
+          "text": "ios/JovraUITests/Navigation/NavigationRoutesUITests.swift:78: error: -[JovraUITests.NavigationRoutesUITests testEveryFullScreenRouteHasACloseControlAndHidesTheTabs] : XCTAssertTrue failed - replay shows “Smart replay”"
+        },
+        {
+          "line": 3417094,
+          "text": "Test Case '-[JovraUITests.NavigationRoutesUITests testEveryFullScreenRouteHasACloseControlAndHidesTheTabs]' failed (66.914 seconds)."
+        }
+      ],
+      "testRepresentativePlaceholdersInLightDarkAndAX5": [
+        {
+          "line": 3735804,
+          "text": "ios/JovraUITests/Navigation/NavigationRoutesUITests.swift:192: error: -[JovraUITests.NavigationRoutesUITests testRepresentativePlaceholdersInLightDarkAndAX5] : XCTAssertTrue failed - replay shows “Smart replay”"
+        },
+        {
+          "line": 3735850,
+          "text": "Test Case '-[JovraUITests.NavigationRoutesUITests testRepresentativePlaceholdersInLightDarkAndAX5]' failed (53.570 seconds)."
+        }
+      ]
+    },
+    "separatePassingAggregates": [
+      "Test Case '-[JovraUITests.NavigationRoutesUITests testEveryPushKeepsTheTabsAndGoesBack]' passed (393.224 seconds).",
+      "Test Case '-[JovraUITests.NavigationRoutesUITests testEverySheetHasACloseControlAndNamesItsTicket]' passed (284.126 seconds)."
+    ],
+    "scope": "Preserved actual running-suite method outcomes; whole unfiltered suite remains unfinished. Only file-source equivalence is claimed to current base, not runtime transfer."
+  },
+  "native": {
+    "result": "Failed",
+    "passedTests": 6,
+    "failedTests": 1,
+    "skippedTests": 0,
+    "expectedFailures": 0,
+    "totalTestCount": 7
+  },
+  "runtime": {
+    "model": "iPhone 17 Pro",
+    "os": "iOS 27.2",
+    "build": "24B8117",
+    "media": "One-second fixture-camera save, Sample. No real footage/user library."
+  },
+  "failure": {
+    "method": "testStoredFixtureOpensBuiltReplayOverviewAndExport",
+    "issue": "Text clipped",
+    "element": "No data",
+    "framePoints": [
+      36,
+      625.6666666666665,
+      29.666666666666657,
+      40.66666666666674
+    ],
+    "context": "Loaded Match overview; saved Replay identity and its full audit passed. Watch/Export not reached.",
+    "capturedPixels": "Element image is an intact-looking em dash. Description warns of larger Dynamic Type, not an attributed cut glyph at capture.",
+    "followup": "https://github.com/Navigata1/jovra/issues/620",
+    "distinctFrom": "Anonymous Replay#596"
+  },
+  "operator": {
+    "sharedExternalAPFS": true,
+    "quiescent": true,
+    "leftBootedMounted": true,
+    "lifecycleMutation": false,
+    "keyboardPrerequisite": "Separate2/0; not transferred as feature proof."
+  },
+  "earlierAttempt": {
+    "result": "capacity-interrupted; incompleteXCResult",
+    "rawFullScreenPassSeconds": 214.258,
+    "remaining": "Push interrupted, other5notstarted",
+    "nativeExit": -15,
+    "ownedDeviceDeleted": true,
+    "countedAsFormalAcceptance": false
+  },
+  "limits": [
+    "Watch/export path not completed.",
+    "No export, frame advancement/decoded-pixel, physical-device or spoken-VoiceOver claim.",
+    "Original audit types/assertions retained.",
+    "Fresh hostedCI still required."
+  ],
+  "hashes": {
+    "summary.stdout": "491e324845574fdeddde14f35c1fee0bfbb84adcb8b843a701c0992cbca7fbfa",
+    "tests.stdout": "3418bb2fcaed472f8caa033135444374726494fe97ac3ae9f6e671370aebc36b",
+    "native.log": "0b05d4d1f1b5191d6fa1ccdbc0a14727db3b3db99416081804caadedc13bf7ab",
+    "native-status.json": "7a8822a4eb259765e6e4358b0978f8251c269ae0d2f874f061888b11b438e283",
+    "outcome.json": "629096e770c9450a9145fe62862a1673c046453c0b68cdaf38720d0e735641d6",
+    "ownership-release.json": "a3a4b540b7fc865a9cf336bcc69d26b1022f4aec64a9fdebbf1fcf34286a35ce",
+    "activities.json": "8db911057a42ab67602f62785dbaebda09115b576609235b0ab7517bda6200ef",
+    "EA481956-3CAB-47FE-9222-06F5492D7EA3.txt": "e01dcee805c8f6056948572e757953a799fe6d2a6a1a3e671e2e6fc81490eb46",
+    "source-inputs.json": "4b9663e3e32d2172c132093cbf75eb21ae682f231391f676a747174d147a53cc",
+    "products-tree.json": "6e32dc76d8d6f9b80b2fb75c823a0f78befaf858de7a6f967dfe7c097c935bc3",
+    "build-exit.json": "c053f7005362a32d77142243c7add2aca457256fad5d5c4f791d9a63fb0e1a9a"
+  },
+  "images": {
+    "2026-11-30-no-data-element-red.png": "9e5a655679fdb9779804dea2610304bc66251dfa57cfd4c9caafb7b5fcd16e8a",
+    "2026-11-30-no-data-overview-red.png": "cebd9a23e799f8306db16c8f5f09b75beb03108b9b5aa6481cd659333e26ff25"
+  }
+}
