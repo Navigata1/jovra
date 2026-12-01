@@ -89,7 +89,15 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         let nextItem = try XCTUnwrap(model.fallbackPlayer?.currentItem)
         let nextLoaded = try await nextItem.asset.loadMediaSelectionGroup(for: .legible)
         let nextGroup = try XCTUnwrap(nextLoaded)
+        let expectedOption = try XCTUnwrap(nextGroup.options.first)
+        print("CAPTION_ACK before immediate assertion: status=\(nextItem.status.rawValue) selected=\(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup) == expectedOption)")
         XCTAssertNotNil(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup), "On preference survives an uncaptioned video")
+        let published = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup) == expectedOption
+        }, object: nil)
+        await fulfillment(of: [published], timeout: 5)
+        print("CAPTION_ACK after bounded observation: status=\(nextItem.status.rawValue) selected=\(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup) == expectedOption)")
+        XCTAssertEqual(nextItem.currentMediaSelection.selectedMediaOption(in: nextGroup), expectedOption)
 
         gate.arm()
         let staleOff = model.setCaptionsEnabled(false)
