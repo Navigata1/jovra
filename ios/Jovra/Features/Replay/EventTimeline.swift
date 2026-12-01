@@ -18,6 +18,7 @@ struct EventTimeline: View {
     var onSelectPoint: (ReplayPoint) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .footnote) private var labelHeight: CGFloat = 18
 
     static let markerSize: CGFloat = 9
     static let currentSize: CGFloat = 20
@@ -183,8 +184,6 @@ struct EventTimeline: View {
         .foregroundStyle(.jovra(.textSecondary))
         .accessibilityElement(children: .combine)
     }
-
-    private var labelHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? 44 : 18 }
 
     private var tickTimes: [Int] {
         guard durationMs > 0 else { return [0] }
