@@ -48,9 +48,17 @@ final class DoublesMatchOverviewTests: XCTestCase {
         let sameNames = try MatchOverviewSnapshot(document: document)
         XCTAssertEqual(sameNames.doublesServers.map(\.id), ["ann", "amy", "ben", "bob"])
         XCTAssertEqual(sameNames.doublesServers.map(\.displayName),
-                       ["Ann (you)", "Ann (Team A, player 2)", "Ann (Team B, player 1)", "Bob"])
+                       ["Team A, player 1 · Ann (you)", "Team A, player 2 · Ann",
+                        "Team B, player 1 · Ann", "Team B, player 2 · Bob"])
         XCTAssertEqual(sameNames.stat("firstServeIn", server: "ann")?.value, ann.value)
         XCTAssertNil(sameNames.stat("firstServeIn", server: "amy")?.value)
         XCTAssertEqual(sameNames.stat("firstServeIn", server: "ben")?.value, ben.value)
+
+        // A player's actual name can itself look exactly like a generated qualifier.
+        let opponent = try XCTUnwrap(document.players.firstIndex { $0.id == "ben" })
+        document.players[opponent].displayName = "Ann (you)"
+        let qualifiedNames = try MatchOverviewSnapshot(document: document).doublesServers.map(\.displayName)
+        XCTAssertEqual(Set(qualifiedNames).count, 4)
+        XCTAssertEqual(qualifiedNames[2], "Team B, player 1 · Ann (you)")
     }
 }

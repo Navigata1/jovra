@@ -57,19 +57,17 @@ struct MatchOverviewSnapshot: Sendable {
             player.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
                 .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
         }
-        let names = Dictionary(grouping: sideA + sideB, by: nameKey)
+        let roster = sideA + sideB
+        let needsPositions = Set(roster.map(nameKey)).count < roster.count
         func options(_ players: [SessionPlayer], side: Side) -> [DoublesServer] {
             players.enumerated().map { index, player in
                 let name = player.displayName
-                let label: String
-                if names[nameKey(player)]?.count == 1 { label = name }
-                else if player.isSelf {
-                    label = String(localized: "\(name) (you)", table: "Sessions.MatchOverview")
-                } else if side == .a {
-                    label = String(localized: "\(name) (Team A, player \(index + 1))", table: "Sessions.MatchOverview")
-                } else {
-                    label = String(localized: "\(name) (Team B, player \(index + 1))", table: "Sessions.MatchOverview")
-                }
+                guard needsPositions else { return DoublesServer(id: player.id, displayName: name) }
+                let person = player.isSelf ? String(localized: "\(name) (you)", table: "Sessions.MatchOverview") : name
+                // Put the unique team position first. A player's name can itself contain "(you)" or a position.
+                let label = side == .a
+                    ? String(localized: "Team A, player \(index + 1) · \(person)", table: "Sessions.MatchOverview")
+                    : String(localized: "Team B, player \(index + 1) · \(person)", table: "Sessions.MatchOverview")
                 return DoublesServer(id: player.id, displayName: label)
             }
         }
