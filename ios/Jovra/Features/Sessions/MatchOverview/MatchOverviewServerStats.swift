@@ -33,7 +33,7 @@ struct MatchOverviewServerStats: View {
     }
 
     private func metric(_ key: String, _ label: String.LocalizationValue, _ definition: String.LocalizationValue,
-                        _ player: SessionPlayer) -> some View {
+                        _ player: MatchOverviewSnapshot.DoublesServer) -> some View {
         MatchOverviewMetric(identifier: "server.\(player.id).\(key)",
                             label: String(localized: label, table: "Sessions.MatchOverview"),
                             stat: snapshot.stat(key, server: player.id),

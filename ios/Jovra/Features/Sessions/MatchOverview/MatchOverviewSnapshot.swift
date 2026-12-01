@@ -15,7 +15,11 @@ struct MatchOverviewSnapshot: Sendable {
     let matchDurationMs: Int?
     let videoDurationMs: Int?
     let points: DerivedStat
-    let doublesServers: [SessionPlayer]
+    struct DoublesServer: Sendable {
+        let id: String
+        let displayName: String
+    }
+    let doublesServers: [DoublesServer]
     private let lines: [StatLine]
 
     init(document: SessionDocument) throws {
@@ -35,7 +39,7 @@ struct MatchOverviewSnapshot: Sendable {
         let sideB = players(document.sides?.B ?? [])
         sideNames = [.a: sideA.map(\.displayName).joined(separator: " / "),
                      .b: sideB.map(\.displayName).joined(separator: " / ")]
-        doublesServers = timeline.match.doubles ? sideA + sideB : []
+        doublesServers = timeline.match.doubles ? Self.serverOptions(sideA: sideA, sideB: sideB) : []
         let selfID = document.players.first(where: \.isSelf)?.id
         focus = selfID.map { document.sides?.B.contains($0) == true } == true ? .b : .a
         match = timeline.match
@@ -45,6 +49,31 @@ struct MatchOverviewSnapshot: Sendable {
         points = try StatsEngine.stat(.points, in: timeline, sample: isSample)
         lines = try StatsEngine.lines(timeline, sample: isSample)
         try Task.checkCancellation()
+    }
+
+    /// The saved roster order distinguishes teammates when they share a name.
+    private static func serverOptions(sideA: [SessionPlayer], sideB: [SessionPlayer]) -> [DoublesServer] {
+        func nameKey(_ player: SessionPlayer) -> String {
+            player.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        }
+        let names = Dictionary(grouping: sideA + sideB, by: nameKey)
+        func options(_ players: [SessionPlayer], side: Side) -> [DoublesServer] {
+            players.enumerated().map { index, player in
+                let name = player.displayName
+                let label: String
+                if names[nameKey(player)]?.count == 1 { label = name }
+                else if player.isSelf {
+                    label = String(localized: "\(name) (you)", table: "Sessions.MatchOverview")
+                } else if side == .a {
+                    label = String(localized: "\(name) (Team A, player \(index + 1))", table: "Sessions.MatchOverview")
+                } else {
+                    label = String(localized: "\(name) (Team B, player \(index + 1))", table: "Sessions.MatchOverview")
+                }
+                return DoublesServer(id: player.id, displayName: label)
+            }
+        }
+        return options(sideA, side: .a) + options(sideB, side: .b)
     }
 
     /// A provisional or unfinished fold never earns a WIN label.

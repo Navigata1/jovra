@@ -40,5 +40,17 @@ final class DoublesMatchOverviewTests: XCTestCase {
         XCTAssertTrue(Set(ann.evidence.contributingPointIDs).isDisjoint(with: ben.evidence.contributingPointIDs))
         XCTAssertNil(saved.stat("firstServeIn", server: "amy")?.value)
         XCTAssertNil(saved.stat("firstServeIn", server: "bob")?.value)
+
+        // Separate the identical names of two teammates and an opponent, keeping the engine's player IDs.
+        for index in document.players.indices where document.players[index].id != "bob" {
+            document.players[index].displayName = "Ann"
+        }
+        let sameNames = try MatchOverviewSnapshot(document: document)
+        XCTAssertEqual(sameNames.doublesServers.map(\.id), ["ann", "amy", "ben", "bob"])
+        XCTAssertEqual(sameNames.doublesServers.map(\.displayName),
+                       ["Ann (you)", "Ann (Team A, player 2)", "Ann (Team B, player 1)", "Bob"])
+        XCTAssertEqual(sameNames.stat("firstServeIn", server: "ann")?.value, ann.value)
+        XCTAssertNil(sameNames.stat("firstServeIn", server: "amy")?.value)
+        XCTAssertEqual(sameNames.stat("firstServeIn", server: "ben")?.value, ben.value)
     }
 }

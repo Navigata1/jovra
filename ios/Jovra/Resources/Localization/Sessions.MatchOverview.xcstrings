@@ -1,6 +1,39 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ (Team A, player %lld)": {
+      "comment": "Server picker qualifier for doubles players with the same name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Team A, player %lld)"
+          }
+        }
+      }
+    },
+    "%@ (Team B, player %lld)": {
+      "comment": "Server picker qualifier for doubles players with the same name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Team B, player %lld)"
+          }
+        }
+      }
+    },
+    "%@ (you)": {
+      "comment": "Server picker qualifier for doubles players with the same name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (you)"
+          }
+        }
+      }
+    },
     "%@ of %@": {
       "localizations": {
         "en": {
