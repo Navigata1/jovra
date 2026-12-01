@@ -33,3 +33,26 @@ import Testing
     let later = CMTime(value: 1501, timescale: 60)
     #expect(timeline.offset(for: later, mediaType: .audio) == offset)
 }
+
+@Test func interruptionDuringCameraStartupReachesTheRecording() async throws {
+    let source = CameraSource()
+    try await confirmation(expectedCount: 1) { observed in
+        try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
+            #expect(error as? CaptureSourceFailure == .interrupted)
+            observed()
+        }) {
+            source.reportFailure(CaptureSourceFailure.interrupted)
+            return .zero
+        }
+    }
+}
+
+@Test func failedCameraStartupReleasesTheFailureHandler() async {
+    let source = CameraSource()
+    await confirmation(expectedCount: 0) { unexpected in
+        #expect(throws: CaptureError.self) {
+            try source.beginDelivery(at: .zero, onSample: { _ in }, onFailure: { _ in unexpected() }) { nil }
+        }
+        source.reportFailure(CaptureSourceFailure.interrupted)
+    }
+}

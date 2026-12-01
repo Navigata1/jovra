@@ -107,7 +107,7 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
         cameraDevice = camera
         lastPreset = preset; lastMicrophone = microphone; resetRequired = false
         observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
-            self?.lock.withLock { self?.onFailure }?(CaptureSourceFailure.interrupted)
+            self?.reportFailure(CaptureSourceFailure.interrupted)
         })
         observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] notification in
             guard let self else { return }
@@ -120,8 +120,8 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
             #endif
             if didReset {
                 self.control.async { self.resetRequired = true }
-                self.lock.withLock { self.onFailure }?(CaptureSourceFailure.mediaServicesReset)
-            } else { self.lock.withLock { self.onFailure }?(error ?? CaptureError.sourceFailed("Camera runtime failure")) }
+                self.reportFailure(CaptureSourceFailure.mediaServicesReset)
+            } else { self.reportFailure(error ?? CaptureError.sourceFailed("Camera runtime failure")) }
         })
         return CaptureSourceFormat(width: preset.width, height: preset.height, frameRate: preset.frameRate, hasAudio: audioPresent)
     }
@@ -136,26 +136,37 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
                 if camera.isWhiteBalanceModeSupported(.locked) { camera.whiteBalanceMode = .locked }
                 camera.unlockForConfiguration()
             }
-            // System interruption/reset notifications can arrive synchronously
-            // while startRunning returns. Listen before starting, but keep
-            // sample delivery disabled until the recording boundary is known.
-            lock.withLock {
-                self.onSample = nil
-                timeline = nil
-                self.onFailure = onFailure
-            }
-            session.startRunning()
-            let boundary = session.synchronizationClock.map { CMClockGetTime($0) }
-            guard session.isRunning, let boundary, boundary.isNumeric else {
-                lock.withLock { self.onFailure = nil }
-                throw CaptureError.sourceFailed("Camera synchronization time unavailable")
-            }
-            lock.withLock {
-                timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: sessionTime)
-                self.onSample = onSample
+            try beginDelivery(at: sessionTime, onSample: onSample, onFailure: onFailure) {
+                session.startRunning()
+                guard session.isRunning, let clock = session.synchronizationClock else { return nil }
+                return CMClockGetTime(clock)
             }
         }
     }
+
+    /// Register interruption delivery while samples are still gated. A system
+    /// notification may arrive synchronously as startRunning brings the camera up.
+    func beginDelivery(at sessionTime: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
+                       onFailure: @escaping @Sendable (any Error) -> Void, startSession: () -> CMTime?) throws {
+        lock.withLock {
+            self.onSample = nil
+            timeline = nil
+            self.onFailure = onFailure
+        }
+        guard let boundary = startSession(), boundary.isNumeric else {
+            lock.withLock { self.onFailure = nil }
+            throw CaptureError.sourceFailed("Camera synchronization time unavailable")
+        }
+        lock.withLock {
+            timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: sessionTime)
+            self.onSample = onSample
+        }
+    }
+
+    func reportFailure(_ error: any Error) {
+        lock.withLock { onFailure }?(error)
+    }
+
     public func stop() async {
         control.sync { session.stopRunning() }
         lock.withLock { onSample = nil; onFailure = nil }
@@ -172,6 +183,6 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
             let retimed = try retimeCaptureSample(sampleBuffer, offset: offset)
             guard CMTimeCompare(CMSampleBufferGetPresentationTimeStamp(retimed), .zero) >= 0 else { return }
             try handler(CaptureSample(buffer: retimed, mediaType: mediaType))
-        } catch { lock.withLock { onFailure }?(error) }
+        } catch { reportFailure(error) }
     }
 }
