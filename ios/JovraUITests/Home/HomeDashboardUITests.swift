@@ -239,6 +239,20 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "home-light-no-match-yet")
     }
 
+    @MainActor
+    func testViewAllHasOneAccessibleButtonAndOpensSessions() {
+        let app = launch(appearance: .system, scenario: "practiceOnly")
+        let buttons = app.buttons.matching(identifier: "home.viewAll")
+        let button = buttons.firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        XCTAssertEqual(buttons.count, 1)
+        XCTAssertEqual(button.label, "View all")
+        XCTAssertTrue(scrollTo(button, in: app))
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        button.tap()
+        XCTAssertTrue(app.buttons["tab.sessions"].waitForSelection())
+    }
+
     // MARK: Next steps
 
     @MainActor

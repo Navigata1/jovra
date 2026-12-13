@@ -85,13 +85,14 @@ struct HomeView: View {
         HomeStatTiles(overview: overview, windowCaption: caption)
         VStack(alignment: .leading, spacing: Space.x1 + Space.half) {
             HomeSectionHeader(title: String(localized: "Latest session", table: "Home", comment: "Section header")) {
+                // A custom LabelStyle here created an extra anonymous contrast finding in
+                // system light. Keep the visible title and the button's spoken name identical.
+                let viewAll = Text("View all", tableName: "Home", comment: "Opens the session library")
                 Button { router.select(.sessions) } label: {
-                    Label {
-                        Text("View all", tableName: "Home", comment: "Opens the session library")
-                    } icon: {
+                    HStack(spacing: Space.x1) {
+                        viewAll
                         Image(systemName: "chevron.right").imageScale(.small)
                     }
-                    .labelStyle(TrailingIconLabelStyle())
                     .font(.jovraLabel)
                     .foregroundStyle(.jovra(.textPrimary))
                     .fixedSize(horizontal: false, vertical: true)
@@ -99,6 +100,7 @@ struct HomeView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(viewAll)
                 .accessibilityIdentifier("home.viewAll")
             }
             HomeLatestSessionCard(latest: overview.latest, thumbnail: model.thumbnail) {
