@@ -8,6 +8,17 @@ import AppKit
 @testable import Jovra
 
 struct MatchOverviewNoDataValueTests {
+    @Test @MainActor
+    func pairedTilesNeedRegularWidthAndHeightAndStandardText() {
+        let pairs = MatchOverviewScreen.pairsMetrics
+        #expect(pairs(.regular, .regular, .large) == true)
+        #expect(pairs(.regular, .compact, .large) == false)
+        #expect(pairs(.compact, .regular, .large) == false)
+        #expect(pairs(.regular, .regular, .accessibility1) == false)
+        #expect(pairs(.regular, .regular, .accessibility5) == false)
+        #expect(pairs(nil, nil, .large) == false)
+    }
+
     @MainActor private func measure<V: View>(_ view: V, width: CGFloat) -> CGSize {
         #if canImport(UIKit)
         let host = UIHostingController(rootView: view)

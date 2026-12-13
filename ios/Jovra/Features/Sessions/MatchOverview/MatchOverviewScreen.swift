@@ -6,6 +6,7 @@ struct MatchOverviewScreen: View {
     var session: SessionID
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.verticalSizeClass) private var heightClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppRouter.self) private var router
     @Environment(\.localCaptureLibrary) private var library
@@ -61,7 +62,23 @@ struct MatchOverviewScreen: View {
         }
     }
 
+    /// Wide landscape phones can report regular width but still need a single column.
+    static func pairsMetrics(width: UserInterfaceSizeClass?, height: UserInterfaceSizeClass?,
+                             text: DynamicTypeSize) -> Bool {
+        width == .regular && height == .regular && !text.isAccessibilitySize
+    }
+
     private func overview(_ data: MatchOverviewSnapshot) -> some View {
+        let paired = Self.pairsMetrics(width: widthClass, height: heightClass, text: typeSize)
+        let columns = paired ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x3))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
+        return columns {
+            summary(data, includesStory: paired)
+            statistics(data, paired: paired)
+        }
+    }
+
+    private func summary(_ data: MatchOverviewSnapshot, includesStory: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.x3) {
             header(data)
             Button(String(localized: "Watch match", table: "Sessions.MatchOverview")) {
@@ -76,9 +93,24 @@ struct MatchOverviewScreen: View {
                 .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
                 .accessibilityIdentifier("matchOverview.review")
             }
+            if includesStory { story(data) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func story(_ data: MatchOverviewSnapshot) -> some View {
+        if !data.momentum.series.isEmpty {
+            MatchMomentumCard(snapshot: data) { id in
+                router.present(.replay(.init(session: session, point: id, filter: .all)))
+            }
+        }
+    }
+
+    private func statistics(_ data: MatchOverviewSnapshot, paired: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.x3) {
             Text(String(localized: "Statistics for \(data.sideNames[data.focus] ?? "")", table: "Sessions.MatchOverview"))
                 .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
-            let pair = widthClass == .regular && !typeSize.isAccessibilitySize
+            let pair = paired
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x2))
                 : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
             pair {
@@ -99,11 +131,7 @@ struct MatchOverviewScreen: View {
                 MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
                                     definition: localized("Reviewed points out of all played points before the match ended."))
             }
-            if !data.momentum.series.isEmpty {
-                MatchMomentumCard(snapshot: data) { id in
-                    router.present(.replay(.init(session: session, point: id, filter: .all)))
-                }
-            }
+            if !paired { story(data) }
             toggle($showsBreakdown, id: "breakdown", show: "Show serve and return statistics", hide: "Hide serve and return statistics")
             if showsBreakdown { breakdown(data) }
             if !data.doublesServers.isEmpty {
@@ -115,6 +143,7 @@ struct MatchOverviewScreen: View {
             toggle($showsRallies, id: "rallies", show: "Show rally lengths", hide: "Hide rally lengths")
             if showsRallies { rallies(data) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func toggle(_ expanded: Binding<Bool>, id: String,

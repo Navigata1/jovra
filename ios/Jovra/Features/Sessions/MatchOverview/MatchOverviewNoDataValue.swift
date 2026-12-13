@@ -12,7 +12,6 @@ struct MatchOverviewNoDataValue: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .contentShape(.accessibility, Rectangle().inset(by: -2))
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(label)

@@ -21,10 +21,13 @@ struct MatchOverviewMetric: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: HitTarget.minimum, alignment: .leading)
             .jovraCard()
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("matchOverview.metric.\(identifier)")
         .accessibilityElement(children: .combine)
+        // The combined control must include the metric title, not just the spoken value.
+        .contentShape(.accessibility, Rectangle())
         .accessibilityHint(Text("Shows the fraction, definition and source", tableName: "Sessions.MatchOverview"))
         .sheet(isPresented: $showingDetails) {
             VStack(spacing: 0) {
@@ -41,6 +44,7 @@ struct MatchOverviewMetric: View {
                         Text(label).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("screen.title")
                         value.font(.jovraMetricLarge)
+                            .contentShape(.accessibility, Rectangle().inset(by: -2))
                         if let fraction = presentation.fraction { Text(verbatim: fraction) }
                         Text(definition).font(.jovraBody)
                             .fixedSize(horizontal: false, vertical: true)

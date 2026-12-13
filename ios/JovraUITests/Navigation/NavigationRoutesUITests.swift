@@ -276,6 +276,11 @@ final class NavigationRoutesUITests: XCTestCase {
         XCTAssertEqual(metric.label.components(separatedBy: "No data").count - 1, 1)
         XCTAssertFalse(metric.label.contains("—"), "The spoken value is availability, not punctuation")
         app.reveal(metric)
+        let categoryTraits = UITraitCollection(preferredContentSizeCategory: category)
+        let titleHeight = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: categoryTraits).lineHeight
+        let valueHeight = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: categoryTraits).lineHeight
+        XCTAssertGreaterThanOrEqual(metric.frame.height + 1, titleHeight + valueHeight,
+                                    "The combined metric button must include both its title and its value")
         if UIDevice.current.userInterfaceIdiom == .pad, app.frame.width >= 768 {
             let next = app.buttons["matchOverview.metric.pointsWon"]
             XCTAssertTrue(next.waitForExistence(timeout: 5))
