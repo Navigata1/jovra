@@ -10,8 +10,8 @@ seeds only and a seed never appears in both splits:
   frames (``cameraMoves``).
 * ``serves`` - 12 serves per clip from behind the baseline, contact and bounce on whole frames, with true
   average contact-to-bounce speeds.
-* ``noNudge`` - 15-minute low-resolution (320 x 180) rallies with a camera that never moves: 2 h in all,
-  the denominator for camera-moved false alarms per hour.
+* ``noNudge`` - 15-minute low-resolution (320 x 180) rallies with a camera that never moves: 1 h for tuning
+  and 2 h held out for hit and camera-movement false alarms per hour (T34, T35).
 
 ``manifest()`` writes ``spec/benchmarks/corpus/manifest.json``: the clips by split, and the totals.
 Corpus clips are never shown in the app, so they carry no burned-in label; their ground truth says
@@ -36,7 +36,7 @@ KINDS = {
     "neighbourCourtClicks": ({"tuning": (101, 102), "heldOut": (201, 202)}, 640, 360, 30, 60),
     "cameraNudges": ({"tuning": (111, 112), "heldOut": (211, 212)}, 640, 360, 30, 60),
     "serves": ({"tuning": (121, 122), "heldOut": (221, 222)}, 640, 360, 60, 60),
-    "noNudge": ({"tuning": (131, 132, 133, 134), "heldOut": (231, 232, 233, 234)}, 320, 180, 30, 900),
+    "noNudge": ({"tuning": (131, 132, 133, 134), "heldOut": (231, 232, 233, 234, 235, 236, 237, 238)}, 320, 180, 30, 900),
 }
 
 
