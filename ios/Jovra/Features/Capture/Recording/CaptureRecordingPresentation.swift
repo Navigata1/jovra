@@ -178,9 +178,26 @@ enum CaptureRecordingCopy {
         String(localized: "Recording stopped at \(clock(interruption.startMs))\u{00A0}— Resume?", table: "Capture")
     }
 
-    static func interruptionMessage(_ interruption: CaptureInterruption) -> String {
-        let time = clock(interruption.startMs)
-        return switch interruption.reason {
+    struct InterruptionFeedback {
+        let message: String
+        let announcement: String
+        let confirmation: String?
+    }
+
+    /// Stop time is a clock reading. Only a confirmed checkpoint can justify a save claim.
+    static func feedback(_ interruption: CaptureInterruption, savedThroughMs: Int?, hasGaps: Bool) -> InterruptionFeedback {
+        guard let saved = savedThroughMs, saved > 0 else {
+            let empty = stopFailureMessage(.saveFailed, savedThroughMs: nil)
+            return InterruptionFeedback(message: empty, announcement: empty, confirmation: nil)
+        }
+        let time = clock(saved)
+        let confirmation = interruption.segmentFinalized
+            ? String(localized: "Segment saved · Saved through \(time)", table: "Capture") : nil
+        guard interruption.segmentFinalized, !hasGaps, saved >= interruption.startMs else {
+            let last = String(localized: "Recording interrupted. The last confirmed video ends at \(time).", table: "Capture")
+            return InterruptionFeedback(message: last, announcement: last, confirmation: confirmation)
+        }
+        let message: String = switch interruption.reason {
         case .thermal: String(localized: "Your phone got too hot. Everything up to \(time) is saved.", table: "Capture")
         case .backgrounded: String(localized: "JOVRA left the screen, so the camera stopped. Everything up to \(time) is saved.", table: "Capture")
         case .lowStorage: String(localized: "This iPhone ran out of space. Everything up to \(time) is saved.", table: "Capture")
@@ -188,16 +205,8 @@ enum CaptureRecordingCopy {
         case .interruption, .userPaused, .other:
             String(localized: "Something else needed the camera, such as a call, Siri or an alarm. Everything up to \(time) is saved.", table: "Capture")
         }
-    }
-
-    /// The toast after a segment closes on an interruption (user story 97).
-    static func segmentSaved(_ milliseconds: Int) -> String {
-        String(localized: "Segment saved · Saved through \(clock(milliseconds))", table: "Capture")
-    }
-
-    /// Spoken politely when an interruption stops the camera.
-    static func interruptedAnnouncement(_ interruption: CaptureInterruption) -> String {
-        String(localized: "Recording interrupted. Everything up to \(clock(interruption.startMs)) is saved.", table: "Capture")
+        let spoken = String(localized: "Recording interrupted. Everything up to \(time) is saved.", table: "Capture")
+        return InterruptionFeedback(message: message, announcement: spoken, confirmation: confirmation)
     }
 
     /// A recovery report names "originals/segment-0.mp4"; the player reads "Part 1".

@@ -109,13 +109,36 @@ final class CaptureRecordingPresentationTests: XCTestCase {
                        "a crash gap with no proven length is not drawn as an empty range")
         XCTAssertEqual(CaptureRecordingCopy.gap(SessionGap(startMs: 7_200, endMs: 7_900, reason: .other)), "Stopped at 0:07 · not saved",
                        "a gap shorter than the clock can show is not drawn as 0:07–0:07")
-        let interruption = CaptureInterruption(startMs: at4112, reason: .interruption)
+        let interruption = CaptureInterruption(startMs: at4112, reason: .interruption, segmentFinalized: true)
+        let feedback = CaptureRecordingCopy.feedback(interruption, savedThroughMs: at4112, hasGaps: false)
         XCTAssertEqual(CaptureRecordingCopy.interruptionTitle(interruption), "Recording stopped at 41:12\u{00A0}— Resume?")
-        XCTAssertEqual(CaptureRecordingCopy.interruptionMessage(interruption),
+        XCTAssertEqual(feedback.message,
                        "Something else needed the camera, such as a call, Siri or an alarm. Everything up to 41:12 is saved.")
-        XCTAssertEqual(CaptureRecordingCopy.segmentSaved(at4112), "Segment saved · Saved through 41:12")
-        XCTAssertEqual(CaptureRecordingCopy.interruptedAnnouncement(interruption),
+        XCTAssertEqual(feedback.confirmation, "Segment saved · Saved through 41:12")
+        XCTAssertEqual(feedback.announcement,
                        "Recording interrupted. Everything up to 41:12 is saved.")
+    }
+
+    func testUnconfirmedInterruptionNeverReportsTheStopTimeAsSaved() {
+        let empty = CaptureInterruption(startMs: 9000, reason: .cameraError)
+        for saved in [nil, 0] as [Int?] {
+            let feedback = CaptureRecordingCopy.feedback(empty, savedThroughMs: saved, hasGaps: true)
+            XCTAssertFalse(feedback.message.contains("0:09"))
+            XCTAssertTrue(feedback.message.contains("Nothing from this recording was confirmed"))
+            XCTAssertEqual(feedback.message, feedback.announcement)
+            XCTAssertNil(feedback.confirmation)
+        }
+        for saved in [4000, 9000] {
+            let partial = CaptureRecordingCopy.feedback(empty, savedThroughMs: saved, hasGaps: false)
+            XCTAssertTrue(partial.message.contains(saved == 4000 ? "0:04" : "0:09"))
+            XCTAssertEqual(partial.message, partial.announcement)
+            XCTAssertNil(partial.confirmation)
+        }
+        let good = CaptureInterruption(startMs: 9000, reason: .cameraError, segmentFinalized: true)
+        let gapped = CaptureRecordingCopy.feedback(good, savedThroughMs: 9000, hasGaps: true)
+        XCTAssertEqual(gapped.confirmation, "Segment saved · Saved through 0:09")
+        XCTAssertFalse(gapped.message.contains("Everything"))
+        XCTAssertFalse(gapped.announcement.contains("Everything"))
     }
 
     func testEveryGapReasonHasItsOwnWords() {

@@ -203,9 +203,10 @@ struct CaptureScreen: View {
                 identifier: "capture.deleteSheet")
         case .interruption:
             if let interruption = coordinator?.status?.interruption {
+                let feedback = feedback(for: interruption)
                 CaptureDecisionSheet(
                     symbol: "pause.circle", title: CaptureRecordingCopy.interruptionTitle(interruption),
-                    message: CaptureRecordingCopy.interruptionMessage(interruption),
+                    message: feedback.message,
                     primary: .init(title: String(localized: "Resume recording", table: "Capture"), identifier: "capture.interruption.resume") {
                         sheet = nil; perform { try await coordinator?.resume() }
                     },
@@ -213,8 +214,10 @@ struct CaptureScreen: View {
                         sheet = nil; stop()
                     },
                     identifier: "capture.interruptionSheet") {
-                    StatusPill(text: CaptureRecordingCopy.segmentSaved(savedThroughMs ?? interruption.startMs), tone: .positive)
-                        .accessibilityIdentifier("capture.segmentSaved")
+                    if let confirmation = feedback.confirmation {
+                        StatusPill(text: confirmation, tone: .positive)
+                            .accessibilityIdentifier("capture.segmentSaved")
+                    }
                     CaptureGapList(gaps: coordinator?.status?.gaps ?? [], ink: .textSecondary)
                 }
             }
@@ -304,16 +307,16 @@ struct CaptureScreen: View {
         } catch { failed = true }
     }
 
-    /// The segment closed: VoiceOver hears it politely and the sheet confirms "Segment saved" before asking
-    /// to resume. A toast would sit unreadable behind the sheet, so the confirmation lives in it.
-    private func interrupted(_ interruption: CaptureInterruption) {
-        toasts.dismiss()
-        PoliteAnnouncer().announce(CaptureRecordingCopy.interruptedAnnouncement(interruption))
-        if sheet == nil { sheet = .interruption }
+    private func feedback(for interruption: CaptureInterruption) -> CaptureRecordingCopy.InterruptionFeedback {
+        let state = coordinator?.status.map { CaptureRecordingState($0) }
+        return CaptureRecordingCopy.feedback(interruption, savedThroughMs: state?.savedThroughMs,
+                                             hasGaps: state?.gaps.isEmpty != true)
     }
 
-    private var savedThroughMs: Int? {
-        coordinator?.status?.savedThrough.map { Int($0.value * 1000 / Int64(max(1, $0.timescale))) }
+    private func interrupted(_ interruption: CaptureInterruption) {
+        toasts.dismiss()
+        PoliteAnnouncer().announce(feedback(for: interruption).announcement)
+        if sheet == nil { sheet = .interruption }
     }
 
     private func stop() {

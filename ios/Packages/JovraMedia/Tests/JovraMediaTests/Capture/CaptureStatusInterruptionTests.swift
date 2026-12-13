@@ -34,7 +34,7 @@ private func fixtureURL() throws -> URL {
 
     let interrupted = engine.status
     #expect(interrupted.phase == .paused)
-    #expect(interrupted.interruption == CaptureInterruption(startMs: 3000, reason: .interruption))
+    #expect(interrupted.interruption == CaptureInterruption(startMs: 3000, reason: .interruption, segmentFinalized: true))
     #expect(interrupted.gaps.isEmpty, "A pending interruption is not a recorded gap until the player resumes or stops")
 
     clock.advance(by: CMTimeSubtract(CMTime(value: 20, timescale: 1), clock.now()))
@@ -348,6 +348,7 @@ func emptyInterruptionRetriesJournalWithdrawal(resume: Bool) async throws {
     await #expect(throws: CaptureJournalError.self) { try await engine.resume() }
     await #expect(throws: CaptureJournalError.self) { try await engine.stop() }
     #expect(engine.status.phase == .paused)
+    #expect(engine.status.interruption?.segmentFinalized == false)
     #expect(engine.status.savedThrough == nil)
     try files.removeItem(at: wal)
     try files.moveItem(at: copy, to: wal)

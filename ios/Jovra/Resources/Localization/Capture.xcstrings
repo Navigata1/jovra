@@ -540,6 +540,17 @@
         }
       }
     },
+    "Recording interrupted. The last confirmed video ends at %@.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording interrupted. The last confirmed video ends at %@."
+          }
+        }
+      }
+    },
     "Recording recovered": {
       "comment": "Capture route (T17)",
       "localizations": {
