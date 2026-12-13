@@ -39,9 +39,14 @@ struct MatchOverviewMetric: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.x2) {
                         Text(label).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("screen.title")
                         value.font(.jovraMetricLarge)
                         if let fraction = presentation.fraction { Text(verbatim: fraction) }
                         Text(definition).font(.jovraBody)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, Space.half)
+                            .contentShape(.accessibility, Rectangle())
                         if let stat, stat.value != nil {
                             Text(String(localized: "Based on \(JovraFormat.count(stat.evidence.contributingPointIDs.count)) points", table: "Sessions.MatchOverview"))
                         }
@@ -52,7 +57,7 @@ struct MatchOverviewMetric: View {
                 }
                 .accessibilityIdentifier("matchOverview.metricDetails")
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(Color.jovra(.surface))
         }
@@ -61,7 +66,7 @@ struct MatchOverviewMetric: View {
     private var presentation: MatchOverviewMetricPresentation { .init(stat) }
     @ViewBuilder private var value: some View {
         if presentation.value == "—" {
-            Text(verbatim: "—").accessibilityLabel(Text("No data", tableName: "Sessions.MatchOverview"))
+            MatchOverviewNoDataValue()
         } else { Text(verbatim: presentation.value) }
     }
 

@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// T07: every destination of the navigation model, visited through the launch harness
 /// (`-startRoute <launch name>`). Unbuilt destinations name their ticket; built destinations show
@@ -174,25 +175,7 @@ final class NavigationRoutesUITests: XCTestCase {
     /// through one actual fixture-camera save and the same Library actions a player uses.
     @MainActor
     func testStoredFixtureOpensBuiltReplayOverviewAndExport() throws {
-        let app = XCUIApplication.jovra {
-            $0.appearance = .light
-            $0.library = .fresh
-            $0.recordFixtureSessionSeconds = 1
-            $0.startRoute = "sessions"
-        }
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-        defer { app.terminate() }
-        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
-        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.'"))
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "The public fixture recorder must finish saving")
-        XCTAssertEqual(rows.count, 1, "The fixture has its own fresh library")
-        let row = rows.firstMatch
-        XCTAssertTrue(row.label.contains("Fixture recording"), row.label)
-        XCTAssertTrue(row.label.contains("Sample"), "Synthetic recordings stay labelled")
-        let prefix = "library.session."
-        let sessionID = String(row.identifier.dropFirst(prefix.count))
-        XCTAssertFalse(sessionID.isEmpty)
+        let (app, row, sessionID) = storedFixture(size: nil)
 
         // The default Library action remains Replay, and its exact saved session is observable.
         try tapVisible(row, in: app)
@@ -246,6 +229,89 @@ final class NavigationRoutesUITests: XCTestCase {
         try tapUncovered(app.buttons["matchOverview.back"], in: app)
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Navigation keeps the saved fixture")
+    }
+
+    @MainActor
+    private func storedFixture(size: ContentSize?) -> (XCUIApplication, XCUIElement, String) {
+        let app = XCUIApplication.jovra(contentSize: size) {
+            $0.appearance = .light
+            $0.library = .fresh
+            $0.recordFixtureSessionSeconds = 1
+            $0.startRoute = "sessions"
+        }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        addTeardownBlock { @MainActor in app.terminate() }
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 10))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "The public fixture recorder must finish saving")
+        XCTAssertEqual(rows.count, 1, "The fixture has its own fresh library")
+        let row = rows.firstMatch
+        XCTAssertTrue(row.label.contains("Fixture recording"), row.label)
+        XCTAssertTrue(row.label.contains("Sample"), "Synthetic recordings stay labelled")
+        let prefix = "library.session."
+        let sessionID = String(row.identifier.dropFirst(prefix.count))
+        XCTAssertFalse(sessionID.isEmpty)
+        return (app, row, sessionID)
+    }
+
+    /// Keep the visual dash while checking real card/detail speech and localized label bounds.
+    @MainActor
+    func testNoDataMetricKeepsOneSpokenLabelAndDetailsBounds() throws {
+        try checkPointsDetails(size: .large, category: .large, suffix: "")
+    }
+
+    @MainActor
+    func testPointsDefinitionRemainsReadableAtAX5() throws {
+        try checkPointsDetails(size: .accessibility5, category: .accessibilityExtraExtraExtraLarge, suffix: "-ax5")
+    }
+
+    @MainActor
+    private func checkPointsDetails(size: ContentSize, category: UIContentSizeCategory, suffix: String) throws {
+        let (app, _, session) = storedFixture(size: size)
+        try tapVisible(app.buttons["library.overview.\(session)"], in: app)
+        XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
+        let metric = app.buttons["matchOverview.metric.points"]
+        XCTAssertTrue(metric.waitForExistence(timeout: 10))
+        XCTAssertEqual(metric.label.components(separatedBy: "No data").count - 1, 1)
+        XCTAssertFalse(metric.label.contains("—"), "The spoken value is availability, not punctuation")
+        app.reveal(metric)
+        attachScreenshot(app, name: "t22-no-data-card" + suffix)
+        try tapVisible(metric, in: app)
+        let details = app.scrollViews["matchOverview.metricDetails"]
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        let noData = details.staticTexts.matching(NSPredicate(format: "label == %@", "No data"))
+        XCTAssertTrue(noData.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(noData.count, 1, "The sizing-only label must not create a second AX entry")
+        let value = noData.firstMatch
+        let traits = UITraitCollection(preferredContentSizeCategory: category)
+        let pointSize = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: traits).pointSize
+        let font = UIFont.monospacedDigitSystemFont(ofSize: pointSize, weight: .bold)
+        let spokenSize = ("No data" as NSString).size(withAttributes: [.font: font])
+        XCTAssertGreaterThanOrEqual(value.frame.width, spokenSize.width - 1)
+        XCTAssertGreaterThanOrEqual(value.frame.height, font.lineHeight - 1)
+        XCTAssertTrue(details.frame.intersection(app.frame).contains(value.frame))
+        XCTAssertFalse(try statusRegions(in: app).contains { $0.intersects(value.frame) })
+        let expected = "Scoring points with a known winner, excluding points after the match ended."
+        let definition = details.staticTexts[expected]
+        XCTAssertTrue(definition.waitForExistence(timeout: 5))
+        XCTAssertEqual(definition.label, expected)
+        let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let bounds = definition.frame
+        XCTAssertGreaterThan(bounds.width, 0)
+        XCTAssertLessThanOrEqual(bounds.width, details.frame.width)
+        let text = (expected as NSString).boundingRect(
+            with: CGSize(width: bounds.width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: body], context: nil)
+        XCTAssertGreaterThanOrEqual(bounds.height + 1, text.height, "The complete Points definition fits at the requested size")
+        XCTAssertFalse(bounds.intersects(value.frame))
+        let image = XCTAttachment(screenshot: details.screenshot())
+        image.name = "t22-no-data-details" + suffix
+        image.lifetime = .keepAlways
+        add(image)
+        try auditScreen(app, scrollIdentifier: "matchOverview.metricDetails")
+        try tapUncovered(app.buttons["matchOverview.metricDetails.close"], in: app)
+        XCTAssertTrue(details.waitForNonExistence(timeout: 5))
     }
 
     // MARK: Evidence: one of each kind in light, dark and AX5
