@@ -243,8 +243,9 @@ private final class WriterStartFault: @unchecked Sendable {
     }
 }
 
-@Test(.timeLimit(.minutes(1)), arguments: [false, true])
-func resumeAfterWriterFailsWithAnOpenFile(preserve: Bool) async throws {
+@Test(.timeLimit(.minutes(1)), arguments: ["empty", "bytes", "dangling"])
+func resumeAfterWriterFailsWithAnOpenFile(leftover: String) async throws {
+    let preserve = leftover == "bytes"
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = folder.appendingPathComponent("originals/segment-0.mp4")
@@ -257,6 +258,9 @@ func resumeAfterWriterFailsWithAnOpenFile(preserve: Bool) async throws {
     try await engine.start(sessionID: "failed-writer", folder: folder)
     for await status in engine.statuses where status.phase == .paused { break }
     #expect(FileManager.default.fileExists(atPath: url.path) == preserve)
+    if leftover == "dangling" {
+        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: "missing.mp4")
+    }
     clock.advance(by: CMTime(value: 5, timescale: 1))
     try await engine.resume()
     try await camera.waitUntilFinished()
@@ -265,6 +269,9 @@ func resumeAfterWriterFailsWithAnOpenFile(preserve: Bool) async throws {
     #expect(saved.gaps == [.init(startMs: 0, endMs: 5000, reason: .cameraError)])
     let resumed = try #require(saved.segments.first)
     #expect(try await decodeCaptureToEnd(folder.appendingPathComponent(resumed.file.path)).videoFrames == 30)
+    if leftover == "dangling" {
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: url.path) == "missing.mp4")
+    }
     if preserve {
         #expect(resumed.file.path != "originals/segment-0.mp4")
         #expect(try Data(contentsOf: url) == Data("preserve".utf8))

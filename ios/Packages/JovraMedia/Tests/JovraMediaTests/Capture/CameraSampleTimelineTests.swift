@@ -37,7 +37,7 @@ import Testing
 @Test func interruptionDuringCameraStartupReachesTheRecording() async throws {
     let source = CameraSource()
     try await confirmation(expectedCount: 1) { observed in
-        try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
+        _ = try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
             #expect(error as? CaptureSourceFailure == .interrupted)
             observed()
         }) {
@@ -94,13 +94,27 @@ func delayedFirstPicturePreservesPostBoundaryElapsedTime(start: Int) throws {
 @Test func notificationsFromReplacedSessionsCannotInterruptTheCurrentSession() async throws {
     let source = CameraSource()
     let obsolete = source.replaceObservation()
-    let current = source.replaceObservation()
     try await confirmation(expectedCount: 1) { observed in
-        try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
+        let current = try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
             #expect(error as? CaptureSourceFailure == .interrupted)
             observed()
         }) { .zero }
         source.reportFailure(CaptureSourceFailure.mediaServicesReset, from: obsolete)
         source.reportFailure(CaptureSourceFailure.interrupted, from: current)
+    }
+}
+
+@Test func aResumeOnTheSameCameraDiscardsEarlierNotifications() async throws {
+    let source = CameraSource()
+    let session = source.previewSession
+    let old = try source.beginDelivery(at: .zero, onSample: { _ in }, onFailure: { _ in }) { .zero }
+    await source.stop()
+    try await confirmation(expectedCount: 1) { observed in
+        try source.beginDelivery(at: .zero, onSample: { _ in }, onFailure: { error in
+            #expect(error as? CaptureSourceFailure == .interrupted)
+            observed()
+        }) { .zero }
+        source.reportFailure(CaptureSourceFailure.mediaServicesReset, from: old)
+        NotificationCenter.default.post(name: AVCaptureSession.wasInterruptedNotification, object: session)
     }
 }

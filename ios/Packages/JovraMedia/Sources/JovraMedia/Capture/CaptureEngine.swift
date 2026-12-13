@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import Foundation
+import Darwin
 import JovraCore
 
 public enum CapturePhase: String, Sendable { case idle, ready, recording, pausing, paused, stopping, stopped }
@@ -315,8 +316,9 @@ public final class CaptureEngine: @unchecked Sendable {
         var path = "originals/segment-\(index).mp4"
         // An empty attempt can leave bytes behind before AVAssetWriter reports failure.
         // Preserve them. Journal a fresh path before accepting samples on Resume.
+        var existing = stat()
         if gap != nil, let folder = sessionFolder,
-           FileManager.default.fileExists(atPath: folder.appendingPathComponent(path).path) {
+           lstat(folder.appendingPathComponent(path).path, &existing) == 0 {
             path = "originals/segment-\(index)-\(attempt.uuidString.lowercased()).mp4"
         }
         let segment = SessionSegment(id: "segment-\(index)", index: index,

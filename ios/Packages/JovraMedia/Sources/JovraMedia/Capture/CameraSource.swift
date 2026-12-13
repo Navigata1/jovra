@@ -70,8 +70,6 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
     private func configure(preset: CapturePreset, microphone: SessionRecordingMicrophone) throws -> CaptureSourceFormat {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { throw CaptureError.sourceFailed("Camera permission is required") }
         guard !session.isRunning else { throw CaptureError.invalidState }
-        for observer in observers { NotificationCenter.default.removeObserver(observer) }; observers.removeAll()
-        let generation = replaceObservation()
         session = AVCaptureSession()
         session.beginConfiguration()
         defer { session.commitConfiguration() }
@@ -120,23 +118,7 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
         if camera.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { camera.whiteBalanceMode = .continuousAutoWhiteBalance }
         cameraDevice = camera
         lastPreset = preset; lastMicrophone = microphone; resetRequired = false
-        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
-            self?.reportFailure(CaptureSourceFailure.interrupted, from: generation)
-        })
-        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] notification in
-            guard let self else { return }
-            let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
-            #if os(iOS)
-            if error?.code == .mediaServicesWereReset {
-                self.control.async {
-                    if self.lock.withLock({ self.observation == generation }) { self.resetRequired = true }
-                }
-                self.reportFailure(CaptureSourceFailure.mediaServicesReset, from: generation)
-                return
-            }
-            #endif
-            self.reportFailure(error ?? CaptureError.sourceFailed("Camera runtime failure"), from: generation)
-        })
+        _ = replaceObservation()
         return CaptureSourceFormat(width: preset.width, height: preset.height, frameRate: preset.frameRate, hasAudio: audioPresent)
     }
     public func start(at sessionTime: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
@@ -167,8 +149,10 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
 
     /// Register interruption delivery while samples are still gated. A system
     /// notification may arrive synchronously as startRunning brings the camera up.
+    @discardableResult
     func beginDelivery(at sessionTime: CMTime, requested: CMTime? = nil, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
-                       onFailure: @escaping @Sendable (any Error) -> Void, startSession: () -> CMTime?) throws {
+                       onFailure: @escaping @Sendable (any Error) -> Void, startSession: () -> CMTime?) throws -> UUID {
+        let generation = replaceObservation()
         lock.withLock {
             self.onSample = nil
             timeline = nil
@@ -187,10 +171,35 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
                                             frameDuration: CMTime(value: Int64(rate.den), timescale: Int32(rate.num)))
             self.onSample = onSample
         }
+        return generation
     }
 
+    // Called on the control queue for preview setup and every recording attempt,
+    // including a Resume that keeps the same AVCaptureSession.
+    @discardableResult
     func replaceObservation() -> UUID {
-        lock.withLock { observation = UUID(); return observation }
+        let generation = UUID()
+        lock.withLock { observation = generation }
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers.removeAll()
+        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
+            self?.reportFailure(CaptureSourceFailure.interrupted, from: generation)
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] notification in
+            guard let self else { return }
+            let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
+            #if os(iOS)
+            if error?.code == .mediaServicesWereReset {
+                self.control.async {
+                    if self.lock.withLock({ self.observation == generation }) { self.resetRequired = true }
+                }
+                self.reportFailure(CaptureSourceFailure.mediaServicesReset, from: generation)
+                return
+            }
+            #endif
+            self.reportFailure(error ?? CaptureError.sourceFailed("Camera runtime failure"), from: generation)
+        })
+        return generation
     }
     func reportFailure(_ error: any Error, from generation: UUID? = nil) {
         // removeObserver cannot recall a notification already in flight.
