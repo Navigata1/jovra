@@ -14,16 +14,23 @@ final class CaptureRecordingPresentationTests: XCTestCase {
         var part = SessionSegment(id: "first", index: 0, file: .init(path: "originals/first.mp4"),
                                   startMs: 0, durationMs: 5267, frameRate: .init(num: 60, den: 1),
                                   width: 1920, height: 1080, codec: .h264, hasAudio: false, finalized: false)
+        part.file.bytes = 4096
         var recording = SessionRecording(mode: .camera, segments: [part],
                                          gaps: [.init(startMs: 5267, endMs: 8000, reason: .interruption)],
                                          microphone: .denied, mediaAvailable: true)
         XCTAssertEqual(CaptureRecordingCopy.savedState(recording),
-                       "Nothing from this recording was confirmed as saved on this iPhone.")
+                       "JOVRA recorded video but couldn’t verify the finished file.")
         recording.captureEvents = [.init(tMs: 8000, kind: .lowStorageStop)]
         XCTAssertEqual(CaptureRecordingCopy.automaticStopReason(recording), "Storage full.")
         XCTAssertFalse(CaptureRecordingCopy.verified(recording))
         XCTAssertEqual(CaptureRecordingCopy.stopAnnouncement(recording),
-                       "Storage full. Nothing from this recording was confirmed as saved on this iPhone.")
+                       "Storage full. JOVRA recorded video but couldn’t verify the finished file.")
+        var empty = recording
+        empty.segments[0].durationMs = 0
+        empty.segments[0].file.bytes = nil
+        empty.mediaAvailable = false
+        XCTAssertEqual(CaptureRecordingCopy.savedState(empty),
+                       "Nothing from this recording was confirmed as saved on this iPhone.")
         var second = part
         second.id = "second"
         second.file = .init(path: "originals/second.mp4")

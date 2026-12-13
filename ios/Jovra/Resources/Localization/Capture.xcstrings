@@ -188,17 +188,6 @@
         }
       }
     },
-    "Everything up to %@ is saved.": {
-      "comment": "Capture route (T17)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everything up to %@ is saved."
-          }
-        }
-      }
-    },
     "Finish session": {
       "comment": "Capture route (T17)",
       "localizations": {
@@ -283,6 +272,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "JOVRA left the screen, so the camera stopped. %@"
+          }
+        }
+      }
+    },
+    "JOVRA recorded video but couldn’t verify the finished file.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JOVRA recorded video but couldn’t verify the finished file."
           }
         }
       }
@@ -569,6 +569,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recording interrupted. Everything up to %@ is saved."
+          }
+        }
+      }
+    },
+    "Everything up to %@ is saved.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything up to %@ is saved."
+          }
+        }
+      }
+    },
+    "Storage full.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage full."
+          }
+        }
+      }
+    },
+    "The last confirmed video ends at %@.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last confirmed video ends at %@."
           }
         }
       }
@@ -924,17 +957,6 @@
         }
       }
     },
-    "Storage full.": {
-      "comment": "Capture route (T17)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Storage full."
-          }
-        }
-      }
-    },
     "Storage full. Everything up to %@ is saved.": {
       "comment": "Capture route (T17)",
       "localizations": {
@@ -953,17 +975,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The camera stopped working. %@"
-          }
-        }
-      }
-    },
-    "The last confirmed video ends at %@.": {
-      "comment": "Capture route (T17)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The last confirmed video ends at %@."
           }
         }
       }

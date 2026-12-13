@@ -94,8 +94,13 @@ enum CaptureRecordingCopy {
     }
 
     static func savedState(_ recording: SessionRecording) -> String {
-        guard recording.mediaAvailable, recording.segments.contains(where: { $0.finalized && $0.durationMs > 0 }) else {
+        guard recording.mediaAvailable, recording.segments.contains(where: { $0.durationMs > 0 }) else {
             return stopFailureMessage(.saveFailed, savedThroughMs: nil)
+        }
+        // A durable checkpoint precedes final verification. It proves progress,
+        // but it does not promise that the closed file will play.
+        guard recording.segments.contains(where: { $0.finalized && $0.durationMs > 0 }) else {
+            return String(localized: "JOVRA recorded video but couldn’t verify the finished file.", table: "Capture")
         }
         guard verified(recording) else {
             return String(localized: "Partially saved. Some video could not be verified.", table: "Capture")
