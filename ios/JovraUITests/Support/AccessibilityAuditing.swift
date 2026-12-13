@@ -122,22 +122,30 @@ extension XCTestCase {
     /// `pageTop` is where a full-screen page without a tab bar stops scrolling under its status-bar
     /// backdrop (the component gallery passes it); content above it is clipped, not shown.
     func auditScreen(_ app: XCUIApplication, for types: XCUIAccessibilityAuditType = .all, scrollIdentifier: String? = nil,
-                     pageTop: CGFloat? = nil, allowUnplacedContrastUnderTabBar: Bool = false,
+                     scrollAnchor: String? = nil, pageTop: CGFloat? = nil, allowUnplacedContrastUnderTabBar: Bool = false,
                      allowUnattributedCropContrast: Bool = false, retryTimedOutAudit: Bool = true) throws {
         // On a tab screen the lockup is the first row, Space.x1 (8 pt) below the status-bar backdrop.
         let lockup = app.descendants(matching: .any).matching(identifier: "brand.lockup").firstMatch
-        let onTabScreen = scrollIdentifier == nil && app.otherElements["tabBar"].exists && lockup.exists
+        let foreground = scrollIdentifier != nil || scrollAnchor != nil
+        let onTabScreen = !foreground && app.otherElements["tabBar"].exists && lockup.exists
         let visibleTop = onTabScreen ? lockup.frame.minY - 8 : (pageTop ?? 0)
-        let scrollView = scrollIdentifier.map { app.scrollViews[$0] } ?? app.scrollViews.firstMatch
-        if let scrollIdentifier, !scrollView.exists {
-            XCTFail("Requested foreground scroll view is missing: " + scrollIdentifier); return
+        let scrollView: XCUIElement
+        let title: XCUIElement
+        if let scrollAnchor {
+            // Capture has separate preview and status panes. Neither owns a screen.title.
+            let panes = app.scrollViews.containing(.any, identifier: scrollAnchor)
+            guard panes.count == 1 else { return XCTFail("Expected one pane containing " + scrollAnchor) }
+            scrollView = panes.firstMatch
+            title = scrollView.descendants(matching: .any).matching(identifier: scrollAnchor).firstMatch
+        } else {
+            scrollView = scrollIdentifier.map { app.scrollViews[$0] } ?? app.scrollViews.firstMatch
+            title = scrollIdentifier == nil ? app.staticTexts.matching(identifier: "screen.title").firstMatch
+                : scrollView.staticTexts.matching(identifier: "screen.title").firstMatch
         }
-        let title = scrollIdentifier == nil ? app.staticTexts.matching(identifier: "screen.title").firstMatch
-            : scrollView.staticTexts.matching(identifier: "screen.title").firstMatch
-        if scrollIdentifier != nil, !title.exists {
-            XCTFail("Requested foreground scroll title is missing"); return
+        if foreground, !scrollView.exists || !title.exists {
+            XCTFail("Missing foreground scroll view or marker: " + (scrollAnchor ?? scrollIdentifier ?? "")); return
         }
-        try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, foregroundModal: scrollIdentifier != nil,
+        try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, foregroundModal: foreground,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
                                    retryTimedOutAudit: retryTimedOutAudit)
@@ -146,18 +154,18 @@ extension XCTestCase {
         // scrolls `step` slow swipes down; it stops once another swipe no longer moves the page.
         var previousTitleY = title.frame.minY
         for step in 1...AccessibilityAudit.maximumSteps {
-            scrollToTop(scrollView, foregroundTitle: scrollIdentifier == nil ? nil : title)
+            scrollToTop(scrollView, foregroundTitle: foreground ? title : nil)
             for _ in 0..<step { scrollView.swipeUp(velocity: .slow) }
             waitForScrollingToSettle(title)
             let titleY = title.frame.minY
             guard abs(titleY - previousTitleY) > 1 else { break }
             previousTitleY = titleY
-            try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, foregroundModal: scrollIdentifier != nil,
+            try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, foregroundModal: foreground,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
                                    retryTimedOutAudit: retryTimedOutAudit)
         }
-        scrollToTop(scrollView, foregroundTitle: scrollIdentifier == nil ? nil : title)
+        scrollToTop(scrollView, foregroundTitle: foreground ? title : nil)
     }
 
     @MainActor

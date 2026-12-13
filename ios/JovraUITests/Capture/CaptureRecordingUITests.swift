@@ -165,7 +165,7 @@ final class CaptureRecordingUITests: XCTestCase {
         XCTAssertTrue(retry.isHittable)
         XCTAssertTrue(app.buttons["capture.close"].isHittable)
         attachScreenshot(app, name: "s06-dark-delete-failed")
-        try auditScreen(app)
+        try auditStoppedPanes(app)
 
         try parked.restore()
         retry.tap()
@@ -188,6 +188,13 @@ final class CaptureRecordingUITests: XCTestCase {
         waitForSheetToSettle()
         confirm.tap()
         return parked
+    }
+
+    @MainActor
+    private func auditStoppedPanes(_ app: XCUIApplication) throws {
+        XCTAssertFalse(app.heading("Home").exists)
+        try auditScreen(app, scrollAnchor: "capture.recPill")
+        try auditScreen(app, scrollAnchor: "capture.stoppedBanner")
     }
 
     /// The stopped state says it is stopped, says what is still on the iPhone, and has a way out.
@@ -214,7 +221,7 @@ final class CaptureRecordingUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(close.frame.height, 44)
             Thread.sleep(forTimeInterval: 1)
             shot(app, "s06-\(name)\(orientation.isLandscape ? "-landscape" : "")-save-failed")
-            try auditScreen(app)
+            try auditStoppedPanes(app)
         }
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["capture.close"].waitForExistence(timeout: 5))
