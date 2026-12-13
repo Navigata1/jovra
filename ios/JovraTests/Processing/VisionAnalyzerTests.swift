@@ -29,6 +29,42 @@ final class VisionAnalyzerTests: XCTestCase {
                       "production registers no analyzer until a V ticket passes its gate")
     }
 
+    /// Direct assignment intentionally bypasses the argument parser.
+    @MainActor
+    func testProcessingOverridesAreConfinedToDebugBuilds() throws {
+        let library = try LocalCaptureLibrary(root: root)
+        for mode in LaunchConfiguration.ProcessingAnalyzer.allCases {
+            var launch = LaunchConfiguration()
+            launch.processingAnalyzer = mode
+            let registered = AnalyzerRegistry.registered(for: launch, library: .ready(library))
+            #if DEBUG
+            XCTAssertEqual(registered.map(\.capabilityID), [mode == .visionFixture ? "fixture.vision" : "fixture.processing"])
+            #else
+            XCTAssertFalse(registered.contains { $0.capabilityID.hasPrefix("fixture.") })
+            #endif
+        }
+
+        for device in LaunchConfiguration.ProcessingDevice.allCases {
+            var launch = LaunchConfiguration()
+            launch.processingDevice = device
+            let monitor = ProcessingConditionsMonitor(launch: launch)
+            monitor.refresh()
+            #if DEBUG
+            switch device {
+            case .lowPowerOnBattery:
+                XCTAssertTrue(monitor.conditions.lowPowerMode)
+                XCTAssertFalse(monitor.conditions.externalPower)
+            case .tooWarm:
+                XCTAssertEqual(monitor.conditions.thermal, .serious)
+            }
+            #else
+            let live = ProcessingConditionsMonitor(launch: LaunchConfiguration())
+            live.refresh()
+            XCTAssertEqual(monitor.conditions, live.conditions)
+            #endif
+        }
+    }
+
     func testASessionWithNoSavedRecordingFailsInsteadOfAnalysingNothing() async throws {
         let library = try LocalCaptureLibrary(root: root)
         let session = try await library.createCapture(Self.seed, mode: .simulatorFixture)
