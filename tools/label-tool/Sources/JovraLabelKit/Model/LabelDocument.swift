@@ -82,13 +82,13 @@ public struct LabelDocument: Hashable, Sendable {
         case because(String)
     }
 
-    public func markingHit(at time: RationalTime, player: BenchmarkLabels.Player) throws -> LabelDocument {
+    public func markingHit(at time: RationalTime, player: BenchmarkLabels.Player, confirming sound: RationalTime? = nil) throws -> LabelDocument {
         guard !labels.hits.contains(where: { $0.time == time && $0.player == player }) else {
             throw Refusal.because("This frame already has a hit by the \(player.rawValue) player.")
         }
         var copy = self
         let hits = (labels.hits + [.init(time: time, player: player)]).sorted { ($0.time, $0.player.rawValue) < ($1.time, $1.player.rawValue) }
-        copy.labels = labels.replacing(hits: hits, hitCandidates: .some(deciding(.confirmed, near: time, from: .pending)))
+        copy.labels = labels.replacing(hits: hits, hitCandidates: .some(deciding(.confirmed, near: sound ?? time, from: .pending)))
         return copy
     }
 

@@ -103,6 +103,7 @@ public final class LabelWindowController: NSObject, NSWindowDelegate {
         window.contentView = hosting
         window.delegate = self
         window.center()
+        session.askAboutEdits = Self.askAboutEdits
         session.onOpenRequested = { [weak self] in self?.chooseRecording() }
     }
 
@@ -133,22 +134,27 @@ public final class LabelWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    private(set) var didClose = false
+
+    public func windowWillClose(_ notification: Notification) {
+        didClose = true
+    }
+
     public func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard session.isDirty else { return true }
+        session.canLeaveRecording()
+    }
+
+    private static func askAboutEdits() -> LabelSession.UnsavedDecision {
         let alert = NSAlert()
-        alert.messageText = "Save your labels before closing?"
+        alert.messageText = "Save changes to your labels?"
         alert.informativeText = "Labels you marked since the last save will be lost if you do not save them."
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Don't Save")
         alert.addButton(withTitle: "Cancel")
         switch alert.runModal() {
-        case .alertFirstButtonReturn: return session.save()
-        case .alertSecondButtonReturn: return true
-        default: return false
+        case .alertFirstButtonReturn: return .save
+        case .alertSecondButtonReturn: return .discard
+        default: return .cancel
         }
-    }
-
-    public func windowWillClose(_ notification: Notification) {
-        NSApp.terminate(nil)
     }
 }

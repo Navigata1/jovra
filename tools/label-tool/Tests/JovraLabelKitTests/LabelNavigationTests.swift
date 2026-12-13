@@ -31,6 +31,18 @@ final class LabelNavigationTests: LabelWindowTestCase {
         try await Task.sleep(nanoseconds: 300_000_000)
     }
 
+    func testOneScrubBurstPresentsTheLatestFrameWithoutPlayingTheBacklog() async throws {
+        try await openSample(findCandidates: false)
+        // The main actor cannot begin a seek until this burst has finished.
+        for frame: Int64 in 1...100 {
+            session.seek(to: SampleVideo.frame(frame * 10))
+        }
+        try await wait("first scrubbed picture", timeout: 5) { self.session.displayedTime != SampleVideo.frame(0) }
+        XCTAssertEqual(session.displayedTime, SampleVideo.frame(1000), "An obsolete drag destination was displayed")
+        await session.seekSettled()
+        try await wait("final frame", timeout: 5) { self.session.displayedTime == SampleVideo.frame(1000) }
+    }
+
     // MARK: Next and previous label
 
     func testNextAndPreviousLabelReachEveryLabelWhenFrameTimesAreNotWholeNinetyKilohertzTicks() async throws {
@@ -145,6 +157,31 @@ final class LabelNavigationTests: LabelWindowTestCase {
     }
 
     // MARK: Next and previous candidate
+
+    func testDecisionsUseTheReachedSoundWhenAnotherIsCloserToTheFrameStart() async throws {
+        let shape = SyntheticClip.thirtyFramesPerSecond
+        let movie = try await write(shape, named: "neighbors.mov")
+        try await open(movie, findCandidates: false)
+        let initial = try XCTUnwrap(session.document)
+        let target = try XCTUnwrap(session.labelsURL)
+        let times = [995, 1027, 2000].map { RationalTime(value: Int64($0), timescale: 1000) }
+        let seeded = initial.offering(candidates: times, method: "synthetic")
+        try seeded.stored.encoded().write(to: target)
+        for key: Character in ["h", "j", "r"] {
+            try await open(movie, findCandidates: false)
+            press("n")
+            press("n")
+            if key == "j" { press("n"); press("p") }
+            await session.seekSettled()
+            try await wait("second sound on frame 30") { self.session.displayedTime == shape.frame(30) }
+            press(key)
+            XCTAssertEqual(session.labels?.hitCandidates?.items.map(\.decision),
+                           [.pending, key == "r" ? .rejected : .confirmed, .pending])
+            if key != "r" {
+                XCTAssertEqual(session.labels?.hits.first?.time, shape.frame(30), "Hits stay on the actual picture")
+            }
+        }
+    }
 
     func testNextCandidateMovesOnWhenTheSoundStartsLateInItsFrame() async throws {
         let shape = SyntheticClip.thirtyFramesPerSecond

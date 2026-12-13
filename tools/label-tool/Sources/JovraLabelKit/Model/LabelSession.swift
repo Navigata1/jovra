@@ -78,11 +78,25 @@ public final class LabelSession {
     /// Called for `LabelCommand.open`: the app shows its open panel.
     @ObservationIgnored public var onOpenRequested: (() -> Void)?
 
+    enum UnsavedDecision { case save, discard, cancel }
+    @ObservationIgnored var askAboutEdits: () -> UnsavedDecision = { .cancel }
+
+    /// The picker, Finder, close button and Quit all leave through the same save gate.
+    func canLeaveRecording() -> Bool {
+        guard isDirty else { return true }
+        switch askAboutEdits() {
+        case .save: return save()
+        case .discard: return true
+        case .cancel: return false
+        }
+    }
+
     @ObservationIgnored public let configuration: Configuration
     @ObservationIgnored private let player: FramePlayer
     @ObservationIgnored private var undoStack: [LabelDocument] = []
     @ObservationIgnored private var redoStack: [LabelDocument] = []
     @ObservationIgnored private var candidateTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingSeek: CMTime?
     @ObservationIgnored private var seekTask: Task<Void, Never>?
     @ObservationIgnored private var videoURL: URL?
     /// The label or candidate the last `.`, `,`, `N` or `P` went to. The next press goes on from it, not from
@@ -115,8 +129,15 @@ public final class LabelSession {
     /// Opens a recording: fingerprints it, loads its label file if one exists (or starts an empty one with
     /// the hash-fixed split), shows the first frame, and starts looking for hit candidates in the background.
     public func open(video url: URL) async {
+        if case .opening = phase { return }
+        guard canLeaveRecording() else { return }
         candidateTask?.cancel()
+        seekTask?.cancel()
+        seekTask = nil
+        pendingSeek = nil
         player.stop()
+        videoURL = nil
+        labelsURL = nil
         document = nil
         selection = nil
         placement = nil
@@ -148,8 +169,11 @@ public final class LabelSession {
             displayedTime = RationalTime(value: 0, timescale: 1)
             phase = .ready
             let counts = loaded.counts
+            let hits = counts.hits == 1 ? "1 hit" : "\(counts.hits) hits"
+            let bounces = counts.bounces == 1 ? "1 bounce" : "\(counts.bounces) bounces"
+            let rallies = counts.rallies == 1 ? "1 rally" : "\(counts.rallies) rallies"
             notice = Notice(kind: .info, text: existed
-                ? "Opened with \(counts.hits) hits, \(counts.bounces) bounces and \(counts.rallies) rallies already labelled."
+                ? "Opened with \(hits), \(bounces) and \(rallies) already labelled."
                 : "New label file. Step with the arrow keys and mark with one key each; the keys are listed on the right.")
             if loaded.hitCandidates == nil, configuration.findCandidates {
                 findCandidates(in: url, hasAudio: fingerprint.hasAudio)
@@ -214,6 +238,7 @@ public final class LabelSession {
                 }
             } catch is CancellationError {
             } catch {
+                guard !Task.isCancelled, self?.videoURL == url else { return }
                 self?.candidateSearch = .failed(error.localizedDescription)
             }
         }
@@ -251,7 +276,8 @@ public final class LabelSession {
             player.setRate(rate)
             notice = Notice(kind: .info, text: "Playback speed \(Self.rateText(rate)).")
         case .markHit(let player):
-            edit("Hit, \(player.rawValue) player, at \(time.clock). Press 1 to 6 for the stroke type.") { try $0.markingHit(at: time, player: player) }
+            guard let sound = decisionTime(in: document) else { return }
+            edit("Hit, \(player.rawValue) player, at \(time.clock). Press 1 to 6 for the stroke type.") { try $0.markingHit(at: time, player: player, confirming: sound) }
                 .ifDone { self.selection = .hit(time: time, player: player) }
         case .setStroke(let stroke):
             guard case .hit(let hitTime, let player) = selection else {
@@ -297,7 +323,8 @@ public final class LabelSession {
         case .nextCandidate, .previousCandidate:
             jumpToCandidate(forward: command == .nextCandidate)
         case .rejectCandidate:
-            edit("Candidate rejected.") { try $0.rejectingCandidate(near: time) }
+            guard let sound = decisionTime(in: document) else { return }
+            edit("Candidate rejected.") { try $0.rejectingCandidate(near: sound) }
                 .ifDone { self.jumpToCandidate(forward: true, quietly: true) }
         case .nextLabel, .previousLabel:
             jumpToLabel(forward: command == .nextLabel)
@@ -361,7 +388,14 @@ public final class LabelSession {
         guard let document, let labelsURL else { return false }
         do {
             try FileManager.default.createDirectory(at: labelsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try document.stored.encoded().write(to: labelsURL, options: .atomic)
+            let stored = document.stored
+            try stored.encoded().write(to: labelsURL, options: .atomic)
+            // The format only permits an unfinished rally at the end. Persist every other
+            // edit, but never tell the window it is safe to discard the pending start.
+            if let start = document.openRallyStart, stored.rallies.last?.start != start {
+                notice = Notice(kind: .warning, text: "Other labels saved. Finish the rally at \(start.clock) with ] before leaving.")
+                return false
+            }
             isDirty = false
             lastSaved = Date()
             notice = Notice(kind: .info, text: "Saved \(labelsURL.lastPathComponent).")
@@ -434,6 +468,21 @@ public final class LabelSession {
             .ifDone { if let position = self.document?.cameraPosition(at: time) { self.selection = .cameraPosition(from: position.from) } }
     }
 
+    /// N/P identify a sound, while the hit stays on the displayed frame. An adjacent
+    /// sound can be closer to the start of that frame than the one we navigated to.
+    private func decisionTime(in document: LabelDocument) -> RationalTime? {
+        guard case .candidate(let sound) = walk, !isPlaying else { return displayedTime }
+        guard document.pendingCandidate(near: sound)?.time == sound else {
+            notice = Notice(kind: .info, text: "Already decided. Press N or P to choose another candidate.")
+            return nil
+        }
+        guard displayedTime <= sound, sound.seconds - displayedTime.seconds <= LabelDocument.candidateReach else {
+            notice = Notice(kind: .warning, text: "Wait for the selected candidate’s frame or step to a frame manually.")
+            return nil
+        }
+        return sound
+    }
+
     private func jumpToCandidate(forward: Bool, quietly: Bool = false) {
         guard let document else { return }
         let pending = (document.labels.hitCandidates?.items ?? []).filter { $0.decision == .pending }
@@ -485,11 +534,16 @@ public final class LabelSession {
     private func go(to time: RationalTime) {
         let start = RationalTime(value: 0, timescale: 1)
         let end = document?.labels.recording.duration ?? start
-        let target = Self.mediaTime(min(max(time, start), end))
-        let previous = seekTask
-        seekTask = Task { [player] in
-            await previous?.value
-            await player.seek(to: target)
+        // Only the current seek and the latest destination matter while the slider moves.
+        pendingSeek = Self.mediaTime(min(max(time, start), end))
+        guard seekTask == nil else { return }
+        seekTask = Task { [weak self, player] in
+            while !Task.isCancelled, let target = self?.pendingSeek {
+                self?.pendingSeek = nil
+                await player.seek(to: target)
+            }
+            // A cancelled worker belongs to the previous movie.
+            if !Task.isCancelled { self?.seekTask = nil }
         }
     }
 

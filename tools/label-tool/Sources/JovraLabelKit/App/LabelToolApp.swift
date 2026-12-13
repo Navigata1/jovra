@@ -54,6 +54,12 @@ public final class LabelToolAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A closed window has already resolved its changes in windowShouldClose.
+        guard let controller, !controller.didClose else { return .terminateNow }
+        return controller.session.canLeaveRecording() ? .terminateNow : .terminateCancel
+    }
+
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     public func application(_ sender: NSApplication, openFile filename: String) -> Bool {
