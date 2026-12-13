@@ -1,5 +1,5 @@
 {
-  "at" : "2026-11-09T22:15:40Z",
+  "at" : "2026-12-13T06:38:11Z",
   "band" : "synthetic",
   "capabilityId" : null,
   "clips" : [
@@ -1927,7 +1927,7 @@
           ]
         }
       ],
-      "rendererSourceHash" : "2811f465811e97797fc8109e30380b47db353c6f17c521fcda040e64984409d0",
+      "rendererSourceHash" : "40d84f9fb87cdb63712e50ce4b26e86d55facfd11161845db019cf877d2ef730",
       "seed" : 221,
       "split" : "heldOut",
       "truthEventsSha256" : "699ab757b22a770bd590bbc8135af73869c7b9c2eb85b5114ed7961100a4efa9",
@@ -3857,7 +3857,7 @@
           ]
         }
       ],
-      "rendererSourceHash" : "2811f465811e97797fc8109e30380b47db353c6f17c521fcda040e64984409d0",
+      "rendererSourceHash" : "40d84f9fb87cdb63712e50ce4b26e86d55facfd11161845db019cf877d2ef730",
       "seed" : 222,
       "split" : "heldOut",
       "truthEventsSha256" : "699ab757b22a770bd590bbc8135af73869c7b9c2eb85b5114ed7961100a4efa9",

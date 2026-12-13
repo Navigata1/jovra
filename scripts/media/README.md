@@ -14,9 +14,8 @@ python3 scripts/media/render.py --force    # re-encode everything, even what the
 
 It needs ffmpeg with libx264, libx265 and ffv1 (`brew install ffmpeg`, `apt-get install ffmpeg`) and
 Python 3.10+ standard library only. Clips render in parallel (`--jobs N`, default the CPU count up to 8). The
-T10 sets take about 15 s and 1 MB; the T11 sample set (the 54:00 match) and the corpus (2 h of no-nudge
-footage) take about 6 minutes cold on the build Mac and about 110 MB of cache. Render only what you need with
-`--set NAME`.
+T10 sets take about 15 s and 1 MB. The 54:00 sample match and three hours of no-nudge footage take several
+minutes to render. Render only what you need with `--set NAME`.
 
 ## Sets
 
@@ -27,7 +26,7 @@ footage) take about 6 minutes cold on the build Mac and about 110 MB of cache. R
 | `import` | HEVC and H.264; 24, 29.97, 30, 60 and 240 fps; variable frame rate (nominal 30 fps at timescale 30000 with a 749-tick frame, like the Android originals); HLG HDR (HEVC Main 10, BT.2020); iPhone-style portrait (90-degree track matrix) and native portrait pixels; FFV1 in QuickTime (unsupported); a byte-identical duplicate pair | import (T26), media library probe (T08) |
 | `harness` | the court scene from seed 11 (tuning) and seed 23 (held out), 10 s each, hit clicks with exact onsets | the benchmark harness self-test |
 | `sample` | One H.264 + AAC file per entry of `spec/fixtures/sample/media-manifest.json` (11), with exactly its file name, duration, frame rate and size: the 54:00 Jon vs Alex match (640x360, 60 fps), the Oct 4 behind-baseline practice with 12 serves of known speed (720p), the Sep 28 Compare serve clip, the Oct 2 side-on forehands (540p, 240 fps) and 20 s clips for the other sessions | demo content (T09), Serve Lab, Stroke Lab, Compare; bundled into the app |
-| `corpus` | 20 benchmark clips by tuning (1xx) and held-out (2xx) seeds: neighbouring-court clicks, 1-degree camera nudges, 12-serve clips, and 8 x 15 min of 320x180 no-nudge footage (2 h) | estimator tuning and gating (T32-T35, T43) |
+| `corpus` | 24 benchmark clips by tuning (1xx) and held-out (2xx) seeds: neighbouring-court clicks, 1-degree camera nudges, 12-serve clips, and 12 × 15 min of 320×180 no-nudge footage (1 h tuning, 2 h held out) | estimator tuning and gating (T32-T35, T43) |
 
 ## Sample media and the benchmark corpus (T11)
 
@@ -52,7 +51,7 @@ proves it (CI re-renders on Ubuntu and must match the Mac's committed hash).
 - **Budget.** The sample set must stay within 60 MB (`BUDGET_BYTES`; currently about 43 MB, full 54:00
   mode, so no excerpt is needed). `render.py` prints the set size and fails over budget.
 - **Corpus manifest.** `render.py` writes `spec/benchmarks/corpus/manifest.json`
-  (`benchmark-corpus.schema.json`): clips by split, and the no-nudge total (at least 2 h).
+  (`benchmark-corpus.schema.json`): clips by split, and at least 2 h of no-nudge footage in the held-out split alone.
   `validate.py` checks it against the corpus ground truth.
 - **Signatures.** These scenes keep every large area between luma 80 and 110 so moving players and the ball
   never move a cell's level. Their per-frame signature is therefore constant: the decoded-frame hash pins the
