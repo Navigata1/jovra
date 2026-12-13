@@ -81,6 +81,27 @@ struct MatchOverviewScreen: View {
     private func summary(_ data: MatchOverviewSnapshot, paired: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.x3) {
             header(data)
+            if !paired { statisticsHeading(data) }
+            let pair = paired
+                ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x2))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
+            pair {
+                MatchOverviewMetric(identifier: "points", label: localized("Points"), stat: data.points,
+                                    definition: localized("Scoring points with a known winner, excluding points after the match ended."))
+                MatchOverviewMetric(identifier: "pointsWon",
+                                    label: MatchOverviewLabels.headline(localized("Points won"), for: data, paired: paired),
+                                    stat: data.stat("totalPointsWon", side: data.focus),
+                                    definition: localized("Points won by this side out of all scoring points with a known winner."))
+            }
+            pair {
+                MatchOverviewMetric(identifier: "firstServes",
+                                    label: MatchOverviewLabels.headline(localized("First serves"), for: data, paired: paired),
+                                    stat: data.stat("firstServeIn", side: data.focus),
+                                    definition: localized("First serves in out of service points with known serve results."))
+                MatchOverviewMetric(identifier: "shots", label: localized("Shots"), stat: data.stat("shots.total"),
+                                    definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
+            }
+            story(data)
             Button(String(localized: "Watch match", table: "Sessions.MatchOverview")) {
                 router.present(.replay(.init(session: session, point: nil, filter: .all)))
             }
@@ -93,23 +114,6 @@ struct MatchOverviewScreen: View {
                 .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
                 .accessibilityIdentifier("matchOverview.review")
             }
-            if !paired { statisticsHeading(data) }
-            let pair = paired
-                ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x2))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
-            pair {
-                MatchOverviewMetric(identifier: "points", label: localized("Points"), stat: data.points,
-                                    definition: localized("Scoring points with a known winner, excluding points after the match ended."))
-                MatchOverviewMetric(identifier: "pointsWon", label: localized("Points won"), stat: data.stat("totalPointsWon", side: data.focus),
-                                    definition: localized("Points won by this side out of all scoring points with a known winner."))
-            }
-            pair {
-                MatchOverviewMetric(identifier: "firstServes", label: localized("First serves"), stat: data.stat("firstServeIn", side: data.focus),
-                                    definition: localized("First serves in out of service points with known serve results."))
-                MatchOverviewMetric(identifier: "shots", label: localized("Shots"), stat: data.stat("shots.total"),
-                                    definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
-            }
-            if paired { story(data) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -134,7 +138,6 @@ struct MatchOverviewScreen: View {
                                 definition: localized("Points won by this side when its first serve was in, out of all such service points."))
             MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
                                 definition: localized("Reviewed points out of all played points before the match ended."))
-            if !paired { story(data) }
             toggle($showsBreakdown, id: "breakdown", show: "Show serve and return statistics", hide: "Hide serve and return statistics")
             if showsBreakdown { breakdown(data) }
             if !data.doublesServers.isEmpty {

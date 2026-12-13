@@ -81,6 +81,9 @@ final class MatchOverviewUITests: XCTestCase {
         try reveal(table, in: app)
         let chart = app.descendants(matching: .any)["matchOverview.momentum.chart"]
         XCTAssertTrue(chart.exists)
+        let watch = app.buttons["matchOverview.watch"]
+        XCTAssertTrue(watch.exists)
+        XCTAssertLessThanOrEqual(table.frame.maxY, watch.frame.minY, "Match story precedes Watch match")
         XCTAssertTrue(app.staticTexts["8 need review"].exists)
         attachScreenshot(app, name: "s09-\(variant)-match-story")
         table.tap()

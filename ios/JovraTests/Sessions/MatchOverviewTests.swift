@@ -241,6 +241,8 @@ final class MatchOverviewTests: XCTestCase {
         for i in sample.players.indices { sample.players[i].isSelf = i == 1 }
         let sideB = try MatchOverviewSnapshot(document: sample)
         XCTAssertEqual(sideB.focus, .b)
+        XCTAssertEqual(MatchOverviewLabels.headline("Points won", for: sideB, paired: true), "Alex: Points won")
+        XCTAssertEqual(MatchOverviewLabels.headline("Points won", for: sideB, paired: false), "Points won")
         XCTAssertEqual(sideB.stat("totalPointsWon", side: sideB.focus)?.value, .ratio(try Percent.ratio(n: 52, d: 124)))
         document.match = nil
         XCTAssertThrowsError(try MatchOverviewSnapshot(document: document))

@@ -295,7 +295,14 @@ final class NavigationRoutesUITests: XCTestCase {
                 let more = app.buttons["matchOverview.breakdown"].frame
                 XCTAssertEqual(firstFrame.minX, watch.minX, accuracy: 1)
                 XCTAssertEqual(nextFrame.maxX, watch.maxX, accuracy: 1)
-                XCTAssertLessThanOrEqual(watch.maxY, firstFrame.minY)
+                let shots = app.buttons["matchOverview.metric.shots"]
+                let serves = app.buttons["matchOverview.metric.firstServes"]
+                XCTAssertTrue(shots.exists && serves.exists)
+                XCTAssertGreaterThanOrEqual(serves.frame.minY, firstFrame.maxY)
+                XCTAssertGreaterThanOrEqual(shots.frame.minY, nextFrame.maxY)
+                XCTAssertLessThanOrEqual(max(serves.frame.maxY, shots.frame.maxY), watch.minY)
+                XCTAssertTrue(next.label.contains("Jon"), next.label)
+                XCTAssertTrue(serves.label.contains("Jon"), serves.label)
                 XCTAssertLessThan(nextFrame.maxX, more.minX)
             }
         }
