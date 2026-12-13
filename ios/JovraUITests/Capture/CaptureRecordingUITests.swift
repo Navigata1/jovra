@@ -472,6 +472,10 @@ final class CaptureRecordingUITests: XCTestCase {
             #if targetEnvironment(simulator)
             if UIDevice.current.userInterfaceIdiom == .pad {
                 XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Exercise the iPad software keyboard")
+                // During presentation the final AX frames can precede the rendered keyboard.
+                waitForScrollingToSettle(keyboard)
+                XCTAssertTrue(keyboard.keys.firstMatch.isHittable)
+                XCTAssertTrue(done.isHittable)
                 attachScreenshot(app, name: "capture-ipad-title-keyboard")
             }
             #endif
