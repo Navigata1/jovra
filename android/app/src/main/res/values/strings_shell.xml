@@ -6,5 +6,25 @@
     <string name="shell_record">Record</string>
     <string name="shell_insights">Insights</string>
     <string name="shell_profile">Profile</string>
-    <string name="shell_placeholder">This section is coming soon.</string>
+    <string name="practice_home">Serve practice</string>
+    <string name="practice_log">Log a serve</string>
+    <string name="practice_history">Practice history</string>
+    <string name="practice_accuracy">Serve accuracy</string>
+    <string name="practice_profile">Practice settings</string>
+    <string name="practice_start">Start practice</string>
+    <string name="practice_resume">Resume practice</string>
+    <string name="practice_manual">Manual · Enter each serve on the Record tab.</string>
+    <string name="practice_local">Saved on this phone · No account required</string>
+    <string name="practice_summary">%1$d of %2$d in · %3$d%%</string>
+    <string name="practice_empty">No serves logged yet</string>
+    <string name="practice_none">Finish a practice to see it here.</string>
+    <string name="practice_in">In</string>
+    <string name="practice_fault">Fault</string>
+    <string name="practice_undo">Undo</string>
+    <string name="practice_finish">Finish practice</string>
+    <string name="practice_all">All practices · Manual</string>
+    <string name="practice_number">Practice %1$d</string>
+    <string name="practice_left">Left-handed</string>
+    <string name="practice_right">Right-handed</string>
+    <string name="practice_error">Could not save. Try again.</string>
 </resources>
