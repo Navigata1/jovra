@@ -34,6 +34,17 @@
         }
       }
     },
+    "Battery almost empty.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Battery almost empty."
+          }
+        }
+      }
+    },
     "Battery almost empty. Everything up to %@ is saved.": {
       "comment": "Capture route (T17)",
       "localizations": {
@@ -177,6 +188,17 @@
         }
       }
     },
+    "Everything up to %@ is saved.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything up to %@ is saved."
+          }
+        }
+      }
+    },
     "Finish session": {
       "comment": "Capture route (T17)",
       "localizations": {
@@ -272,6 +294,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "JOVRA stopped while recording. Everything it could play back to the end is saved in your library."
+          }
+        }
+      }
+    },
+    "JOVRA will try to save the recording on this iPhone.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JOVRA will try to save the recording on this iPhone."
           }
         }
       }
@@ -536,28 +569,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recording interrupted. Everything up to %@ is saved."
-          }
-        }
-      }
-    },
-    "Everything up to %@ is saved.": {
-      "comment": "Capture route (T17)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everything up to %@ is saved."
-          }
-        }
-      }
-    },
-    "The last confirmed video ends at %@.": {
-      "comment": "Capture route (T17)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The last confirmed video ends at %@."
           }
         }
       }
@@ -913,6 +924,17 @@
         }
       }
     },
+    "Storage full.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage full."
+          }
+        }
+      }
+    },
     "Storage full. Everything up to %@ is saved.": {
       "comment": "Capture route (T17)",
       "localizations": {
@@ -931,6 +953,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The camera stopped working. %@"
+          }
+        }
+      }
+    },
+    "The last confirmed video ends at %@.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last confirmed video ends at %@."
           }
         }
       }
@@ -1063,17 +1096,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your phone got too hot. %@"
-          }
-        }
-      }
-    },
-    "Your video is saved on this iPhone.": {
-      "comment": "Capture route (T17)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your video is saved on this iPhone."
           }
         }
       }

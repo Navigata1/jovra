@@ -78,7 +78,7 @@ struct CaptureScreen: View {
         }
         .onChange(of: coordinator?.savedRecording) { _, saved in
             guard let saved else { return }
-            PoliteAnnouncer().announce(CaptureRecordingCopy.automaticStopReason(saved) ?? CaptureRecordingCopy.savedAnnouncement)
+            PoliteAnnouncer().announce(CaptureRecordingCopy.stopAnnouncement(saved))
         }
         .onChange(of: stopFailure) { _, failure in
             if let failure { toasts.dismiss(); PoliteAnnouncer().announce(CaptureRecordingCopy.stopFailureAnnouncement(failure)) }
@@ -185,7 +185,7 @@ struct CaptureScreen: View {
         case .stopConfirmation:
             CaptureDecisionSheet(
                 symbol: "stop.circle", title: String(localized: "Stop recording?", table: "Capture"),
-                message: String(localized: "Your video is saved on this iPhone.", table: "Capture"),
+                message: String(localized: "JOVRA will try to save the recording on this iPhone.", table: "Capture"),
                 primary: .init(title: String(localized: "Stop and save", table: "Capture"), identifier: "capture.confirmStop") {
                     sheet = nil; stop()
                 },

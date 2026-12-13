@@ -17,10 +17,33 @@ final class CaptureRecordingPresentationTests: XCTestCase {
         var recording = SessionRecording(mode: .camera, segments: [part],
                                          gaps: [.init(startMs: 5267, endMs: 8000, reason: .interruption)],
                                          microphone: .denied, mediaAvailable: true)
+        XCTAssertEqual(CaptureRecordingCopy.savedState(recording),
+                       "Nothing from this recording was confirmed as saved on this iPhone.")
+        recording.captureEvents = [.init(tMs: 8000, kind: .lowStorageStop)]
+        XCTAssertEqual(CaptureRecordingCopy.automaticStopReason(recording), "Storage full.")
+        XCTAssertFalse(CaptureRecordingCopy.verified(recording))
+        XCTAssertEqual(CaptureRecordingCopy.stopAnnouncement(recording),
+                       "Storage full. Nothing from this recording was confirmed as saved on this iPhone.")
+        var second = part
+        second.id = "second"
+        second.file = .init(path: "originals/second.mp4")
+        second.index = 1
+        second.startMs = 8000
+        second.finalized = true
+        recording.segments.append(second)
         XCTAssertEqual(CaptureRecordingCopy.savedState(recording), "Partially saved. Some video could not be verified.")
+        recording.captureEvents = [.init(tMs: 13267, kind: .lowBatteryStop)]
+        XCTAssertEqual(CaptureRecordingCopy.automaticStopReason(recording), "Battery almost empty.")
+        XCTAssertEqual(CaptureRecordingCopy.stopAnnouncement(recording),
+                       "Battery almost empty. Partially saved. Some video could not be verified.")
         part.finalized = true
         recording.segments = [part]
         XCTAssertTrue(CaptureRecordingCopy.savedState(recording).hasPrefix("Saved with gaps"))
+        XCTAssertTrue(CaptureRecordingCopy.verified(recording))
+        XCTAssertTrue(CaptureRecordingCopy.stopAnnouncement(recording).hasPrefix("Battery almost empty. Saved with gaps"))
+        recording.gaps = []
+        recording.captureEvents = []
+        XCTAssertEqual(CaptureRecordingCopy.stopAnnouncement(recording), "Recording stopped. Video saved on this iPhone.")
     }
 
     func testTheRecTimerCountsRecordedVideoAndLeavesGapsOut() {
@@ -83,8 +106,11 @@ final class CaptureRecordingPresentationTests: XCTestCase {
 
     func testAnAutomaticStopIsExplainedOnlyFromStoredCaptureEvents() {
         func recording(_ events: [SessionCaptureEvent]?) -> SessionRecording {
-            SessionRecording(mode: .simulatorFixture, durationMs: at4112, segments: [], gaps: [], microphone: .notRequested,
-                             mediaAvailable: true, captureEvents: events)
+            let part = SessionSegment(id: "first", index: 0, file: .init(path: "originals/first.mp4"),
+                                      startMs: 0, durationMs: at4112, frameRate: .init(num: 60, den: 1),
+                                      width: 1920, height: 1080, codec: .h264, hasAudio: false, finalized: true)
+            return SessionRecording(mode: .simulatorFixture, durationMs: at4112, segments: [part], gaps: [],
+                                    microphone: .notRequested, mediaAvailable: true, captureEvents: events)
         }
         XCTAssertNil(CaptureRecordingCopy.automaticStopReason(recording(nil)), "the player's own Stop needs no reason")
         XCTAssertNil(CaptureRecordingCopy.automaticStopReason(recording([.init(tMs: 10, kind: .courtModeOn)])))

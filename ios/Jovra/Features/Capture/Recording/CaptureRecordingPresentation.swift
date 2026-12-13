@@ -88,9 +88,16 @@ enum CaptureRecordingCopy {
         }
     }
 
+    static func verified(_ recording: SessionRecording) -> Bool {
+        recording.mediaAvailable && !recording.segments.isEmpty
+            && recording.segments.allSatisfy { $0.finalized && $0.durationMs > 0 }
+    }
+
     static func savedState(_ recording: SessionRecording) -> String {
-        guard recording.mediaAvailable, !recording.segments.isEmpty,
-              recording.segments.allSatisfy(\.finalized) else {
+        guard recording.mediaAvailable, recording.segments.contains(where: { $0.finalized && $0.durationMs > 0 }) else {
+            return stopFailureMessage(.saveFailed, savedThroughMs: nil)
+        }
+        guard verified(recording) else {
             return String(localized: "Partially saved. Some video could not be verified.", table: "Capture")
         }
         return recording.gaps.isEmpty
@@ -143,6 +150,11 @@ enum CaptureRecordingCopy {
     /// (screen spec S06, Low storage and Low battery); nil when the player stopped it.
     static func automaticStopReason(_ recording: SessionRecording) -> String? {
         guard let kind = recording.captureEvents?.last(where: { $0.kind == .lowStorageStop || $0.kind == .lowBatteryStop })?.kind else { return nil }
+        guard verified(recording), recording.gaps.isEmpty else {
+            return kind == .lowStorageStop
+                ? String(localized: "Storage full.", table: "Capture")
+                : String(localized: "Battery almost empty.", table: "Capture")
+        }
         let end = clock(recording.durationMs ?? recording.segments.map { $0.startMs + $0.durationMs }.max() ?? 0)
         return kind == .lowStorageStop
             ? String(localized: "Storage full. Everything up to \(end) is saved.", table: "Capture")
@@ -223,6 +235,12 @@ enum CaptureRecordingCopy {
         return String(localized: "Part \(index + 1)", table: "Capture")
     }
 
-    static let savedAnnouncement = String(localized: "Recording stopped. Video saved on this iPhone.", table: "Capture")
+    static func stopAnnouncement(_ recording: SessionRecording) -> String {
+        let reason = automaticStopReason(recording)
+        if verified(recording), recording.gaps.isEmpty { return reason ?? savedAnnouncement }
+        return [reason, savedState(recording)].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private static let savedAnnouncement = String(localized: "Recording stopped. Video saved on this iPhone.", table: "Capture")
     static let deletedAnnouncement = String(localized: "Recording deleted from this iPhone.", table: "Capture")
 }
