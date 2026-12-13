@@ -39,6 +39,25 @@ final class MatchOverviewTests: XCTestCase {
 
     #if !SWIFT_PACKAGE
     @MainActor
+    func testMatchStoryPreservesScoringButOnlyLinksTimedRalliesToTheirEffectiveEvent() throws {
+        var document = try demo()
+        let penalty = UUID().uuidString, original = UUID().uuidString, correction = UUID().uuidString
+        document.match?.log = [
+            .penalty(.init(id: penalty, seq: 1, kind: .point, player: document.players[1].id)),
+            .point(.init(id: original, seq: 2, tStartMs: 1000, tEndMs: 2000,
+                         reviewed: outcome(.a), reviewState: .reviewed)),
+            .point(.init(id: UUID().uuidString, seq: 3, reviewed: outcome(.a), reviewState: .reviewed)),
+            .point(.init(id: correction, seq: 4, supersedes: original, tStartMs: 1000, tEndMs: 2000,
+                         reviewed: outcome(.b), reviewState: .reviewed))
+        ]
+        let story = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        XCTAssertEqual(story.rows.map(\.balance), [1, 0, 1])
+        XCTAssertEqual(story.rows.map(\.point), ["Penalty point 1", "Point 1", "Point 2"])
+        let links: [String?] = story.rows.map(\.pointID)
+        XCTAssertEqual(links, [nil, correction, nil])
+    }
+
+    @MainActor
     func testMatchStoryFollowsPlayerAndAudioGraphSharesEveryDenominator() throws {
         var document = try demo()
         let first = MatchMomentum(try MatchOverviewSnapshot(document: document))

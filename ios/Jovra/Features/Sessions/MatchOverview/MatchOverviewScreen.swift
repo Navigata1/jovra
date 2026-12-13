@@ -86,7 +86,9 @@ struct MatchOverviewScreen: View {
             MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
                                 definition: localized("Reviewed points out of all played points before the match ended."))
             if !data.momentum.series.isEmpty {
-                MatchMomentumCard(snapshot: data)
+                MatchMomentumCard(snapshot: data) { id in
+                    router.present(.replay(.init(session: session, point: PointID(rawValue: id), filter: .all)))
+                }
             }
             toggle($showsBreakdown, id: "breakdown", show: "Show serve and return statistics", hide: "Hide serve and return statistics")
             if showsBreakdown { breakdown(data) }

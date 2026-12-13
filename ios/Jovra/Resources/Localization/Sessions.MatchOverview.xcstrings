@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Penalty point %lld": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Penalty point %lld"}}}},
+    "%@ · Replay unavailable": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ · Replay unavailable"}}}},
+    "Open this point in Replay": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Open this point in Replay"}}}},
     "Team A, player %lld · %@": {
       "comment": "Server picker qualifier for doubles players with the same name",
       "localizations": {
