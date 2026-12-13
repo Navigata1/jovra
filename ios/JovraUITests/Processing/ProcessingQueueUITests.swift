@@ -100,7 +100,7 @@ final class ProcessingQueueUITests: XCTestCase {
         XCTAssertTrue(waitFor(analysis, toStartWith: "Failed", timeout: 30))
         XCTAssertTrue(app.buttons["processing.retry"].exists)
         XCTAssertTrue(value(of: stage("prepareReplay", in: app)).hasPrefix("Done"))
-        try auditScreen(app, scrollIdentifier: "processing.scroll")
+        try auditScreen(app, scrollIdentifier: "processing.scroll", bottomMarker: "processing.status.wifi")
         let view = app.buttons["processing.viewSession"]
         for _ in 0..<6 where !view.isHittable { app.swipeUp() }
         XCTAssertTrue(view.isHittable)
