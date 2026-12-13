@@ -10,6 +10,20 @@ extension CaptureActivity {
     static let app = CaptureActivity()
 }
 
+/// Registration is owned by the main-actor monitor. These cancellation APIs are
+/// thread-safe, including when the last reference is released off the main actor.
+private final class ProcessingSubscriptions {
+    var notifications: [NSObjectProtocol] = []
+    var capture: UUID?
+    let path = NWPathMonitor()
+
+    deinit {
+        path.cancel()
+        if let capture { CaptureActivity.app.removeObserver(capture) }
+        for token in notifications { NotificationCenter.default.removeObserver(token) }
+    }
+}
+
 /// Reads what the processing queue needs to know about the device (capture activity, heat, power,
 /// Low Power Mode, the archive and Wi-Fi) and reports every change on the main actor.
 @MainActor
@@ -22,9 +36,7 @@ final class ProcessingConditionsMonitor {
     private let archiveState: LaunchConfiguration.ArchiveState?
     private let injectedDevice: LaunchConfiguration.ProcessingDevice?
     private var onWiFi = false
-    private var observers: [NSObjectProtocol] = []
-    private var captureObserver: UUID?
-    private let path = NWPathMonitor()
+    private let subscriptions = ProcessingSubscriptions()
     /// The path monitor's queue name (an identifier, never shown).
     private static let pathQueueName = "com.islanddevcrew.jovra.processing.path"
 
@@ -36,32 +48,32 @@ final class ProcessingConditionsMonitor {
     }
 
     func start() {
-        guard observers.isEmpty else { return }
+        guard subscriptions.notifications.isEmpty else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true
         let center = NotificationCenter.default
         for name in [ProcessInfo.thermalStateDidChangeNotification, Notification.Name.NSProcessInfoPowerStateDidChange,
                      UIDevice.batteryStateDidChangeNotification] {
-            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            subscriptions.notifications.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.refresh() }
             })
         }
-        observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+        subscriptions.notifications.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.onBackground?(true) }
         })
-        observers.append(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+        subscriptions.notifications.append(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.onBackground?(false) }
         })
-        captureObserver = CaptureActivity.app.observe { _ in
+        subscriptions.capture = CaptureActivity.app.observe { [weak self] _ in
             Task { @MainActor [weak self] in self?.refresh() }
         }
-        path.pathUpdateHandler = { [weak self] update in
+        subscriptions.path.pathUpdateHandler = { [weak self] update in
             let wifi = update.status == .satisfied && update.usesInterfaceType(.wifi)
             Task { @MainActor [weak self] in
                 self?.onWiFi = wifi
                 self?.refresh()
             }
         }
-        path.start(queue: DispatchQueue(label: Self.pathQueueName))
+        subscriptions.path.start(queue: DispatchQueue(label: Self.pathQueueName))
         refresh()
     }
 
