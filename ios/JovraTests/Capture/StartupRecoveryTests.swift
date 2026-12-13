@@ -97,6 +97,23 @@ final class StartupRecoveryTests: XCTestCase {
         let repeated = try await third.load(id)
         XCTAssertEqual(repeated, recovered)
         XCTAssertEqual(try Data(contentsOf: receipt), receiptBytes)
+
+        // The previous launch ended after adoption, before it ever opened the queue.
+        async let firstOpen = third.processing()
+        async let concurrentOpen = third.processing()
+        let (queue, other) = try await (firstOpen, concurrentOpen)
+        XCTAssertTrue(queue === other)
+        let job = await queue.job(id.rawValue)
+        XCTAssertEqual(job?.originalSaved, true)
+        XCTAssertEqual(job?.prepareReplay.status, .queued)
+        XCTAssertEqual(job?.analyze.status, .queued)
+        let refused = await queue.job(unfinishedID.rawValue)
+        XCTAssertNil(refused, "A refused journal cannot become processing work")
+        let queued = try await third.load(id)
+        XCTAssertEqual(queued.analysis?.state, .queued)
+        XCTAssertEqual(queued.review, before.review)
+        XCTAssertEqual(queued.recording, recovered.recording)
+        XCTAssertEqual(try Data(contentsOf: movieURL), movie)
     }
 
     @MainActor
@@ -136,6 +153,12 @@ final class StartupRecoveryTests: XCTestCase {
         let playableBytes = try Data(contentsOf: playable)
 
         let reopened = try LocalCaptureLibrary(root: root)
+        // The scheduler can arrive before the root view asks for its recovery report.
+        let queue = try await reopened.processing()
+        let job = await queue.job(id.rawValue)
+        XCTAssertEqual(job?.originalSaved, true)
+        XCTAssertEqual(job?.prepareReplay.status, .queued)
+        XCTAssertEqual(job?.analyze.status, .queued)
         let summary = await reopened.reconcileAtStartup()
         XCTAssertEqual(summary.partiallyRecovered, 1)
         XCTAssertEqual([summary.recovered, summary.refused], [0, 0])
@@ -163,6 +186,8 @@ final class StartupRecoveryTests: XCTestCase {
         let third = try LocalCaptureLibrary(root: root)
         let repeatSummary = await third.reconcileAtStartup()
         XCTAssertEqual(repeatSummary, .init(), "An unchanged partial recovery must not announce again")
+        let persisted = try await third.processing().job(id.rawValue)
+        XCTAssertEqual(persisted, job)
         let repeated = try await third.load(id)
         XCTAssertEqual(repeated, recovered)
         XCTAssertEqual(try urls.map { try Data(contentsOf: $0) }, bytes)

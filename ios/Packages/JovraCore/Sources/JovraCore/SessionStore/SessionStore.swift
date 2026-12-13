@@ -185,9 +185,10 @@ public actor SessionStore {
         try persistCapture(recording, marks: marks, original: original, for: id)
     }
 
-    public func needsCaptureRecovery(_ id: String) throws -> Bool { canReconcileCapture(try load(id)) }
+    public func needsCaptureRecovery(_ id: String) throws -> Bool { Self.canReconcileCapture(try load(id)) }
 
-    private func canReconcileCapture(_ document: SessionDocument) -> Bool {
+    /// Evaluate the same eligibility rule on a snapshot already read by the startup scanner.
+    public static func canReconcileCapture(_ document: SessionDocument) -> Bool {
         switch document.original?.state {
         case .recording, .recovering, .partial:
             return document.recording.mode == .camera || document.recording.mode == .simulatorFixture
@@ -202,7 +203,7 @@ public actor SessionStore {
                                          original: SessionOriginalState, for id: String,
                                          verifyOriginals: @Sendable (URL) throws -> Void) throws -> Bool {
         let document = try load(id)
-        guard canReconcileCapture(document) else { return false }
+        guard Self.canReconcileCapture(document) else { return false }
         guard document.recording.mode == recording.mode, recording.mediaAvailable,
               !recording.segments.isEmpty, let report = recording.recovery else { throw SessionStoreError.invalidCapture }
         switch (report.outcome, original.state) {

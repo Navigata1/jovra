@@ -1,4 +1,5 @@
 import Foundation
+import os
 import JovraCore
 import JovraVision
 import JovraMedia
@@ -57,6 +58,9 @@ actor LocalCaptureLibrary: RecordingSink {
     private let media: MediaLibrary
     /// Sample or fixture content a harness launch asked for, put in before anything reads the library.
     private let launchSeed: LibraryLaunchSeed?
+    // A relaunch can occur between durable recovery and queue admission. Keep processing
+    // candidates separate from the list of recoveries to announce for the first time.
+    private var recoveredForProcessing: Set<String> = []
     private var processingQueue: Task<ProcessingQueueStore, any Error>?
 
     init(root: URL, launchSeed: LibraryLaunchSeed? = nil,
@@ -102,7 +106,28 @@ actor LocalCaptureLibrary: RecordingSink {
     func processing() async throws -> ProcessingQueueStore {
         // One opening task, so two callers arriving together never open the queue twice.
         if let processingQueue { return try await processingQueue.value }
-        let task = Task { [root, store] in try await ProcessingQueueStore.open(root: root, sessions: store) }
+        let task = Task {
+            _ = await reconcileAtStartup()
+            let queue = try await ProcessingQueueStore.open(root: root, sessions: store)
+            for id in recoveredForProcessing.sorted() {
+                do {
+                    let job = await queue.job(id)
+                    guard job?.originalSaved != true else { continue }
+                    let document = try await store.load(id)
+                    guard Self.isPlayableRecovery(document) else { continue }
+                    // An existing job only gains the save acknowledgment. Never restart
+                    // a previous analysis if the queue file was lost.
+                    if job == nil, let analysis = document.analysis, analysis.state != .notRequested { continue }
+                    try await queue.enqueue(id, originalSaved: true)
+                } catch {
+                    // One failed admission must not disable the queue for every other session.
+                    Logger(subsystem: "com.islanddevcrew.jovra", category: "processing")
+                        .error("Recovered recording could not be queued. Retry at next launch.")
+                }
+            }
+            recoveredForProcessing.removeAll()
+            return queue
+        }
         processingQueue = task
         return try await task.value
     }
@@ -166,9 +191,12 @@ actor LocalCaptureLibrary: RecordingSink {
                         summary.refused += 1
                         continue
                     }
-                    if try await store.reconcileCaptureRecovery(candidate.recording, marks: candidate.marks,
-                                                                 original: candidate.original, for: candidate.sessionID,
-                                                                 verifyOriginals: witness.verify) {
+                    let adopted = try await store.reconcileCaptureRecovery(
+                        candidate.recording, marks: candidate.marks, original: candidate.original,
+                        for: candidate.sessionID, verifyOriginals: witness.verify)
+                    // A verified partial can be unchanged after a crash before enqueue.
+                    recoveredForProcessing.insert(candidate.sessionID)
+                    if adopted {
                         if candidate.original.state == .partial {
                             summary.partiallyRecovered += 1
                         } else {
@@ -190,7 +218,22 @@ actor LocalCaptureLibrary: RecordingSink {
 
     private func isStartupRecoveryCandidate(_ id: String) async throws -> Bool {
         guard !capturesStartedHere.contains(id) else { return false }
-        return try await store.needsCaptureRecovery(id)
+        let document = try await store.load(id)
+        if SessionStore.canReconcileCapture(document) { return true }
+        // Completed recoveries no longer need a journal scan or a second notification.
+        if Self.isPlayableRecovery(document) { recoveredForProcessing.insert(id) }
+        return false
+    }
+
+    private static func isPlayableRecovery(_ document: SessionDocument) -> Bool {
+        let recording = document.recording
+        guard recording.mode == .camera || recording.mode == .simulatorFixture,
+              recording.mediaAvailable, document.storage.originals == .onDevice,
+              recording.segments.contains(where: \.finalized) else { return false }
+        return switch (document.original?.state, recording.recovery?.outcome) {
+        case (.saved, .complete), (.savedWithGaps, .complete), (.partial, .partial): true
+        default: false
+        }
     }
 
     /// Withdrawn consent or a discarded take: the player confirmed, so the whole session folder, originals
