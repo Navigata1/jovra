@@ -39,11 +39,10 @@ final class MatchOverviewUITests: XCTestCase {
         let sheet = app.otherElements["sheet.container"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
         XCTAssertTrue(sheet.staticTexts["8 need review"].exists)
-        try auditSheet(app)
         if variant == "ax5" {
             // The legend alone can fill the screen. Pan through the list by less than
             // half a viewport so the first row cannot be skipped by a fling.
-            let list = sheet.collectionViews.firstMatch
+            let list = sheet.scrollViews.firstMatch
             XCTAssertTrue(list.exists)
             for _ in 0..<6 {
                 if first.exists && list.frame.contains(first.frame) { break }

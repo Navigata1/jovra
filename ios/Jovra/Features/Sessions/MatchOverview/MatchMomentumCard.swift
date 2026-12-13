@@ -180,24 +180,27 @@ private struct MomentumTable: View {
                 .buttonStyle(JovraButtonStyle(kind: .secondary))
                 .accessibilityIdentifier("matchOverview.momentum.done")
                 .padding(.horizontal, Space.screenMargin)
-            List {
-                Text("Match story", tableName: "Sessions.MatchOverview").font(.jovraHeadline).accessibilityAddTraits(.isHeader)
-                MomentumEvidence(snapshot: snapshot)
-                Text(story.definition).font(.jovraBody)
-                ForEach(story.rows) { row in
-                    if let set = row.setStart {
-                        Text(MatchOverviewLabels.set(index: set)).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.x2) {
+                    Text("Match story", tableName: "Sessions.MatchOverview").font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+                    MomentumEvidence(snapshot: snapshot)
+                    Text(story.definition).font(.jovraBody)
+                    ForEach(story.rows) { row in
+                        if let set = row.setStart {
+                            Text(MatchOverviewLabels.set(index: set)).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+                        }
+                        Divider()
+                        let summary = String(localized: "\(story.player) won \(row.fraction). Balance \(row.balance).",
+                                             table: "Sessions.MatchOverview")
+                        Text(verbatim: row.point + "\n" + summary)
+                            .font(.jovraBody)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("matchOverview.momentum.row.\(row.id)")
                     }
-                    VStack(alignment: .leading, spacing: Space.half) {
-                        Text(row.point).font(.jovraLabel)
-                        Text(String(localized: "\(story.player) won \(row.fraction). Balance \(row.balance).",
-                                    table: "Sessions.MatchOverview")).font(.jovraBody)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("matchOverview.momentum.row.\(row.id)")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Space.screenMargin)
             }
-            .listStyle(.plain)
         }
         .padding(.top, Space.x2)
         .accessibilityElement(children: .contain)
