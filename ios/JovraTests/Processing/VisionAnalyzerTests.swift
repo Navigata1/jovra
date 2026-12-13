@@ -21,8 +21,12 @@ final class VisionAnalyzerTests: XCTestCase {
         var launch = LaunchConfiguration()
         launch.processingAnalyzer = .visionFixture
         let analyzers = AnalyzerRegistry.registered(for: launch, library: .ready(try LocalCaptureLibrary(root: root)))
+        #if DEBUG
         XCTAssertEqual(analyzers.count, 1)
         XCTAssertTrue(analyzers.first is VisionAnalyzer)
+        #else
+        XCTAssertTrue(analyzers.isEmpty, "Release must not register synthetic analysis even with a real library")
+        #endif
         XCTAssertTrue(AnalyzerRegistry.registered(for: launch, library: .unavailable).isEmpty,
                       "without a library there is nothing to read, so nothing is registered")
         XCTAssertTrue(AnalyzerRegistry.registered(for: LaunchConfiguration(), library: .unavailable).isEmpty,
