@@ -28,6 +28,7 @@ struct LibraryEntry: Equatable, Sendable, Identifiable {
     var exportCount: Int
     /// The first recording segment, relative to the session folder, for the card's poster frame.
     var posterPath: String?
+    var posterRotation: SessionSegmentRotationDegrees?
 
     init(document: SessionDocument, bytes: SessionBytes?) {
         id = document.id
@@ -48,7 +49,9 @@ struct LibraryEntry: Equatable, Sendable, Identifiable {
         scoreline = Self.scoreline(document)
         self.bytes = bytes
         exportCount = document.exports?.count ?? 0
-        posterPath = document.recording.mediaAvailable ? segments.min { $0.index < $1.index }?.file.path : nil
+        let poster = document.recording.mediaAvailable ? segments.min { $0.index < $1.index } : nil
+        posterPath = poster?.file.path
+        posterRotation = document.recording.mode == .import ? poster?.rotationDegrees : nil
     }
 
     var isMatch: Bool { LibraryFilter.matches.includes(kind) }

@@ -2,6 +2,17 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
+extension View {
+    /// Fit the unturned layer in the inverse viewport. Only the image moves, leaving the
+    /// score, captions and zoom gesture coordinates in screen space.
+    func turnedPicture(_ degrees: Int, in size: CGSize) -> some View {
+        let swap = degrees % 180 != 0
+        return frame(width: swap ? size.height : size.width, height: swap ? size.width : size.height)
+            .rotationEffect(.degrees(Double(degrees)))
+            .frame(width: size.width, height: size.height)
+    }
+}
+
 /// What a `VideoSurface` shows.
 enum VideoSurfaceContent {
     /// Opening: the poster (if any), with a spinner after 300 ms.
@@ -23,6 +34,7 @@ struct VideoSurface<TopLeading: View, TopTrailing: View, BottomBar: View>: View 
     var content: Content
     @Binding var zoom: VideoZoom
     var aspectRatio: CGFloat = 16 / 9
+    var clockwiseDegrees = 0
     @ViewBuilder var topLeading: () -> TopLeading
     @ViewBuilder var topTrailing: () -> TopTrailing
     @ViewBuilder var bottomBar: () -> BottomBar
@@ -63,6 +75,7 @@ struct VideoSurface<TopLeading: View, TopTrailing: View, BottomBar: View>: View 
         GeometryReader { proxy in
             ZStack {
                 picture
+                    .turnedPicture(clockwiseDegrees, in: proxy.size)
                     .scaleEffect(zoom.scale)
                     .offset(zoom.offset)
                     .gesture(magnify(in: proxy.size))

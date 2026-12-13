@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 import Foundation
 import Darwin
+import JovraCore
 
 public enum ClipExportError: Error, Equatable, Sendable {
     case invalidRange, noVideo, destinationExists, unsupportedExport, failed(String), filesystem(Int32)
@@ -16,7 +17,8 @@ public struct ClipExportResult: Sendable {
 /// video presentation timestamp, not the container's mux offset. Audio is excluded by default.
 public enum ClipExporter {
     public static func exportClip(source: URL, range: CMTimeRange, destination: URL,
-                                  includeAudio: Bool = false) async throws -> ClipExportResult {
+                                  includeAudio: Bool = false,
+                                  savedRotation: SessionSegmentRotationDegrees? = nil) async throws -> ClipExportResult {
         try Task.checkCancellation()
         guard range.isValid, range.start.isNumeric, range.duration.isNumeric,
               CMTimeCompare(range.start, .zero) >= 0, CMTimeCompare(range.duration, .zero) > 0 else {
@@ -36,7 +38,13 @@ public enum ClipExporter {
             throw ClipExportError.unsupportedExport
         }
         try outputVideo.insertTimeRange(chosen, of: video, at: .zero)
-        outputVideo.preferredTransform = try await video.load(.preferredTransform)
+        let trackTransform = try await video.load(.preferredTransform)
+        if let savedRotation {
+            let size = try await video.load(.naturalSize)
+            outputVideo.preferredTransform = ImportRotation.exportTransform(trackTransform, size: size, saved: savedRotation)
+        } else {
+            outputVideo.preferredTransform = trackTransform
+        }
         if includeAudio, let audio = try await asset.loadTracks(withMediaType: .audio).first {
             let overlap = CMTimeRangeGetIntersection(chosen, otherRange: try await audio.load(.timeRange))
             if overlap.isValid, CMTimeCompare(overlap.duration, .zero) > 0 {

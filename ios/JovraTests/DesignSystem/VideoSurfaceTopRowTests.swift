@@ -68,11 +68,15 @@ final class VideoSurfaceTopRowTests: XCTestCase {
         try await assertHorizontalRow(width: 900, size: .accessibility5, compactSample: false)
     }
 
+    func testTurnRotatesTheNativeLayerClockwiseWithoutTurningTheScore() async throws {
+        try await assertHorizontalRow(width: 342, size: .large, compactSample: false, turn: 90)
+    }
+
     func testNormalTextKeepsTheOverlayAndVideoAspectRatio() async throws {
         try await assertHorizontalRow(width: 342, size: .large, compactSample: false)
     }
 
-    private func assertHorizontalRow(width: CGFloat, size: DynamicTypeSize, compactSample: Bool) async throws {
+    private func assertHorizontalRow(width: CGFloat, size: DynamicTypeSize, compactSample: Bool, turn: Int = 0) async throws {
         let fixture = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
         let player = AVPlayer(url: fixture)
         let frames = Frames()
@@ -83,7 +87,7 @@ final class VideoSurfaceTopRowTests: XCTestCase {
         let previous = scene.windows.first(where: \.isKeyWindow)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView:
-            SurfaceFixture(player: player, frames: frames, compactSample: compactSample)
+            SurfaceFixture(player: player, frames: frames, compactSample: compactSample, turn: turn)
                 .frame(width: width).environment(\.dynamicTypeSize, size)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         window.makeKeyAndVisible()
@@ -105,6 +109,18 @@ final class VideoSurfaceTopRowTests: XCTestCase {
             XCTAssertEqual(frames.surface.height, width * 9 / 16, accuracy: 0.5,
                            "Normal text stays over the original 16:9 picture")
         }
+        if turn == 90 {
+            let layer = try XCTUnwrap(videoLayers(in: window.layer).first { $0.player === player })
+            XCTAssertEqual(layer.videoGravity, .resizeAspect)
+            XCTAssertEqual(layer.bounds.height, width, accuracy: 1)
+            XCTAssertEqual(layer.bounds.width, frames.surface.height, accuracy: 1)
+            let origin = layer.convert(CGPoint.zero, to: window.layer)
+            let right = layer.convert(CGPoint(x: layer.bounds.maxX, y: 0), to: window.layer)
+            XCTAssertEqual(origin.x, right.x, accuracy: 1)
+            XCTAssertEqual(right.y - origin.y, frames.surface.height, accuracy: 1)
+            XCTAssertGreaterThan(frames.score.width, frames.score.height)
+            XCTAssertLessThan(frames.score.maxX, frames.sample.minX)
+        }
         print("VIDEO_FITTING_ROW", size, "score", frames.score, "sample", frames.sample)
     }
 
@@ -123,12 +139,13 @@ private struct SurfaceFixture: View {
     let player: AVPlayer
     let frames: Frames
     var compactSample = false
+    var turn = 0
     private let board = ScoreboardState(rows: [
         .init(side: .a, name: "Jon", games: 0, points: "0", isServing: true),
         .init(side: .b, name: "Alex", games: 0, points: "15", isServing: false)
     ])
     var body: some View {
-        VideoSurface(content: .player(player, still: nil), zoom: .constant(VideoZoom())) {
+        VideoSurface(content: .player(player, still: nil), zoom: .constant(VideoZoom()), clockwiseDegrees: turn) {
             ScoreboardOverlay(state: board)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.score = $0 }
         } topTrailing: {

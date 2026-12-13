@@ -234,6 +234,52 @@ struct ImportPipelineTests {
         #expect(try Data(contentsOf: copy) == (try Data(contentsOf: source)))
     }
 
+    @Test("All quarter turns map the original top-left clockwise and preserve reflections")
+    func manualRotation() {
+        let size = CGSize(width: 80, height: 40)
+        let corners: [(SessionSegmentRotationDegrees, CGPoint)] = [
+            (.value0, .zero), (.value90, CGPoint(x: 40, y: 0)),
+            (.value180, CGPoint(x: 80, y: 40)), (.value270, CGPoint(x: 0, y: 80))
+        ]
+        for (angle, corner) in corners {
+            let matrix = ImportRotation.exportTransform(.identity, size: size, saved: angle)
+            #expect(CGPoint.zero.applying(matrix) == corner)
+            #expect(CGRect(origin: .zero, size: size).applying(matrix).origin == .zero)
+        }
+        let reflected = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 80, ty: 0)
+        let turned = ImportRotation.exportTransform(reflected, size: size, saved: .value270)
+        #expect(CGPoint.zero.applying(turned) == CGPoint(x: 40, y: 80))
+        #expect(CGPoint(x: 80, y: 40).applying(turned) == .zero)
+    }
+
+    @Test("A saved turn changes the exported picture exactly once and leaves the original alone", arguments: [
+        ("import/h264-1080p30-landscape", 1, 1080, 1920),
+        ("import/hevc-1080p30-portrait-rotated", 0, 1080, 1920),
+        ("import/hevc-1080p30-portrait-rotated", 1, 1920, 1080),
+        ("import/hevc-1080p30-portrait-rotated", 3, 1920, 1080),
+    ])
+    func exportedRotation(fixture: String, turns: Int, width: Int, height: Int) async throws {
+        let root = Self.temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SessionStore(root: root)
+        let source = try Self.fixture(fixture)
+        let setup = FilesImportMatchSetup(playerA: "A", playerB: "B", format: .bestOfOne,
+                                          gameScoring: .ad, firstServer: .a, nearPlayer: .b, containsFullMatch: true)
+        let id = try await FilesImportService(store: store).importMatch(source, setup: setup)
+        if turns != 0 { try await store.rotateImportedVideo(id, clockwiseQuarterTurns: turns) }
+        let saved = try await store.load(id)
+        let segment = try #require(saved.recording.segments.first)
+        let original = try await store.sessionDirectory(id).appendingPathComponent(segment.file.path)
+        let clip = try await LocalExportService(store: store).export(sessionID: id, range: .init(fromMs: 0, toMs: 1000))
+        let video = try #require(try await MediaProbe.probe(clip.clip).video)
+        let additional = try await ImportRotation.additionalDegrees(url: original, saved: segment.rotationDegrees)
+        #expect(additional == turns * 90)
+        #expect(video.displayWidth == width)
+        #expect(video.displayHeight == height)
+        #expect(clip.videoFrames == 30)
+        #expect(try Data(contentsOf: original) == Data(contentsOf: source))
+    }
+
     @Test("validation names the specific problem", arguments: [
         (VideoCodec.hevc, "hvc1", FrameRate(frames: 15), 1920, 1080, ImportUnsupportedReason.frameRate(FrameRate(frames: 15))),
         (VideoCodec.h264, "avc1", FrameRate(frames: 480), 1280, 720, .frameRate(FrameRate(frames: 480))),

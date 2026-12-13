@@ -34,6 +34,7 @@ final class ReplayPlaybackModel {
     @ObservationIgnored private var fallbackObserver: Any?
     private(set) var state: State = .loading
     private(set) var selectedSegmentID: String?
+    private(set) var clockwiseDegrees = 0
     /// The media has a caption (legible) track: CC appears in the "•••" menu only then (user story 165).
     private(set) var hasCaptionTrack = false
     /// Session milliseconds at the opened video's first frame.
@@ -112,12 +113,19 @@ final class ReplayPlaybackModel {
         controller = nil
         closeFallback()
         invalidateCaptions()
+        clockwiseDegrees = 0
         selectedSegmentID = id
         state = .loading
         do {
             let url = try await library.fileURL(session, relativePath: segment.file.path)
             guard generation == token else { return }
             guard !Task.isCancelled else { state = .cancelled; return }
+            if document?.recording.mode == .import, let saved = segment.rotationDegrees {
+                let turn = try? await ImportRotation.additionalDegrees(url: url, saved: saved)
+                guard generation == token else { return }
+                guard !Task.isCancelled else { state = .cancelled; return }
+                clockwiseDegrees = turn ?? 0
+            }
             await openVideo(url, offsetMs: segment.startMs, token: token)
         } catch {
             guard generation == token else { return }
@@ -251,6 +259,7 @@ final class ReplayPlaybackModel {
                 closeFallback()
                 invalidateCaptions()
                 selectedSegmentID = nil
+                clockwiseDegrees = 0
                 gapTimeMs = time
                 state = .gap
                 return
@@ -280,6 +289,7 @@ final class ReplayPlaybackModel {
         state = .loading
         selectedSegmentID = nil
         invalidateCaptions()
+        clockwiseDegrees = 0
         sessionOffsetMs = 0
         document = nil
     }

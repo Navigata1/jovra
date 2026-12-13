@@ -210,7 +210,6 @@ final class ImportModelTests: XCTestCase {
         XCTAssertEqual(ImportRowCopy.metadata(video), "12 sec · 1080p · Photos · Date not in file")
         XCTAssertNil(ImportRowCopy.rotationText(quarterTurns: 4))
         XCTAssertEqual(ImportRowCopy.rotationText(quarterTurns: 1),
-                       "Turn saved: 90° clockwise. The video still plays as recorded, and the original file is unchanged.",
-                       "the row claims only that the turn is saved (Replay does not apply it)")
+                       "Turn saved: 90° clockwise. Replay and exported clips use this turn. The original file is unchanged.")
     }
 }
