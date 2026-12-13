@@ -113,3 +113,17 @@ extension BaselineDetectorTests {
         #expect(try await runStage(scene(sidelines: false)) == .skipped(.belowCaptureGuidance))
     }
 }
+
+extension BaselineDetectorTests {
+    @Test func decodedFixtureDoesNotProduceSpuriousLevelCourt() async throws {
+        let reader = try await Fixture.reader(startMs: 4000)
+        let stage = CourtProposalStage()
+        var state = stage.initialState()
+        let windows = AnalysisRunner.plan(stage.windowMs, over: reader.info.segments)
+        #expect(windows.count == 12)
+        for window in windows {
+            let result = try await stage.analyse(window, media: reader, prior: AnalysisPriorOutputs([:]), state: &state)
+            #expect(result == .skipped(.belowCaptureGuidance))
+        }
+    }
+}
