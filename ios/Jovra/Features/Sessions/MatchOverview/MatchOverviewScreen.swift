@@ -5,6 +5,8 @@ import SwiftUI
 struct MatchOverviewScreen: View {
     var session: SessionID
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppRouter.self) private var router
     @Environment(\.localCaptureLibrary) private var library
     @State private var snapshot: MatchOverviewSnapshot?
@@ -76,18 +78,27 @@ struct MatchOverviewScreen: View {
             }
             Text(String(localized: "Statistics for \(data.sideNames[data.focus] ?? "")", table: "Sessions.MatchOverview"))
                 .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
-            MatchOverviewMetric(identifier: "points", label: localized("Points"), stat: data.points,
-                                definition: localized("Scoring points with a known winner, excluding points after the match ended."))
-            MatchOverviewMetric(identifier: "pointsWon", label: localized("Points won"), stat: data.stat("totalPointsWon", side: data.focus),
-                                definition: localized("Points won by this side out of all scoring points with a known winner."))
-            MatchOverviewMetric(identifier: "firstServes", label: localized("First serves"), stat: data.stat("firstServeIn", side: data.focus),
-                                definition: localized("First serves in out of service points with known serve results."))
-            MatchOverviewMetric(identifier: "shots", label: localized("Shots"), stat: data.stat("shots.total"),
-                                definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
-            MatchOverviewMetric(identifier: "firstServePointsWon", label: localized("First-serve points won"), stat: data.stat("firstServePointsWon", side: data.focus),
-                                definition: localized("Points won by this side when its first serve was in, out of all such service points."))
-            MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
-                                definition: localized("Reviewed points out of all played points before the match ended."))
+            let pair = widthClass == .regular && !typeSize.isAccessibilitySize
+                ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x2))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
+            pair {
+                MatchOverviewMetric(identifier: "points", label: localized("Points"), stat: data.points,
+                                    definition: localized("Scoring points with a known winner, excluding points after the match ended."))
+                MatchOverviewMetric(identifier: "pointsWon", label: localized("Points won"), stat: data.stat("totalPointsWon", side: data.focus),
+                                    definition: localized("Points won by this side out of all scoring points with a known winner."))
+            }
+            pair {
+                MatchOverviewMetric(identifier: "firstServes", label: localized("First serves"), stat: data.stat("firstServeIn", side: data.focus),
+                                    definition: localized("First serves in out of service points with known serve results."))
+                MatchOverviewMetric(identifier: "shots", label: localized("Shots"), stat: data.stat("shots.total"),
+                                    definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
+            }
+            pair {
+                MatchOverviewMetric(identifier: "firstServePointsWon", label: localized("First-serve points won"), stat: data.stat("firstServePointsWon", side: data.focus),
+                                    definition: localized("Points won by this side when its first serve was in, out of all such service points."))
+                MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
+                                    definition: localized("Reviewed points out of all played points before the match ended."))
+            }
             if !data.momentum.series.isEmpty {
                 MatchMomentumCard(snapshot: data) { id in
                     router.present(.replay(.init(session: session, point: id, filter: .all)))
@@ -109,10 +120,22 @@ struct MatchOverviewScreen: View {
     private func toggle(_ expanded: Binding<Bool>, id: String,
                         show: String.LocalizationValue, hide: String.LocalizationValue) -> some View {
         Button { expanded.wrappedValue.toggle() } label: {
-            Label(localized(expanded.wrappedValue ? hide : show),
-                  systemImage: expanded.wrappedValue ? "chevron.up" : "chevron.down")
+            HStack(spacing: Space.x2) {
+                Text(localized(expanded.wrappedValue ? hide : show))
+                    .font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: expanded.wrappedValue ? "chevron.up" : "chevron.down")
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.jovra(.textPrimary))
+            .frame(minHeight: HitTarget.minimum)
+            .padding(.horizontal, Space.x2)
+            .padding(.vertical, Space.half)
+            .background(Color.jovra(.surface), in: RoundedRectangle(cornerRadius: Radius.control))
+            .contentShape(Rectangle())
         }
-        .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
+        .buttonStyle(.plain)
         .accessibilityIdentifier("matchOverview.\(id)")
     }
 

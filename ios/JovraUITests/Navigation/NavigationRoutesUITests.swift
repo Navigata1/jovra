@@ -276,6 +276,18 @@ final class NavigationRoutesUITests: XCTestCase {
         XCTAssertEqual(metric.label.components(separatedBy: "No data").count - 1, 1)
         XCTAssertFalse(metric.label.contains("—"), "The spoken value is availability, not punctuation")
         app.reveal(metric)
+        if UIDevice.current.userInterfaceIdiom == .pad, app.frame.width >= 768 {
+            let next = app.buttons["matchOverview.metric.pointsWon"]
+            XCTAssertTrue(next.waitForExistence(timeout: 5))
+            let firstFrame = metric.frame, nextFrame = next.frame
+            XCTAssertFalse(firstFrame.isEmpty || nextFrame.isEmpty || firstFrame.intersects(nextFrame))
+            if category.isAccessibilityCategory {
+                XCTAssertGreaterThanOrEqual(nextFrame.minY, firstFrame.maxY)
+            } else {
+                XCTAssertEqual(firstFrame.minY, nextFrame.minY, accuracy: 1)
+                XCTAssertEqual(firstFrame.width, nextFrame.width, accuracy: 1)
+            }
+        }
         attachScreenshot(app, name: "t22-no-data-card" + suffix)
         try tapVisible(metric, in: app)
         let details = app.scrollViews["matchOverview.metricDetails"]

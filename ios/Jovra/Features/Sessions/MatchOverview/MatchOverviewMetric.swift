@@ -57,6 +57,8 @@ struct MatchOverviewMetric: View {
                 }
                 .accessibilityIdentifier("matchOverview.metricDetails")
             }
+            // On iPad the narrow form sheet bisects the underlying score and metric labels.
+            .presentationSizing(.page)
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(Color.jovra(.surface))
