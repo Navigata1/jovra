@@ -46,7 +46,10 @@ struct MatchOverviewScreen: View {
         guard case .ready(let library) = library else { failed = true; return }
         do {
             let document = try await library.load(session)
-            let work = Task.detached(priority: .userInitiated) { try MatchOverviewSnapshot(document: document) }
+            let work = Task.detached(priority: .userInitiated) {
+                let media = document.sample == nil ? nil : ReplayPlaybackModel.bundledSampleMedia()
+                return try MatchOverviewSnapshot(document: document, sampleMedia: media)
+            }
             let loaded = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             try Task.checkCancellation()
             snapshot = loaded
@@ -85,6 +88,11 @@ struct MatchOverviewScreen: View {
                                 definition: localized("Points won by this side when its first serve was in, out of all such service points."))
             MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
                                 definition: localized("Reviewed points out of all played points before the match ended."))
+            if !data.momentum.series.isEmpty {
+                MatchMomentumCard(snapshot: data) { id in
+                    router.present(.replay(.init(session: session, point: id, filter: .all)))
+                }
+            }
             toggle($showsBreakdown, id: "breakdown", show: "Show serve and return statistics", hide: "Hide serve and return statistics")
             if showsBreakdown { breakdown(data) }
             if !data.doublesServers.isEmpty {

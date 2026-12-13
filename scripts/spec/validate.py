@@ -681,10 +681,8 @@ def corpus_problems(doc: dict, docs: dict) -> list[str]:
         problems.append("noNudgeMs totals are not the sum of the listed noNudge clips")
     if totals["clips"] != {k: len(v) for k, v in doc["splits"].items()}:
         problems.append("clip totals are not the clip counts")
-    if sum(no_nudge.values()) < doc["minimumNoNudgeMs"]:
-        problems.append("less than 2 h of no-nudge footage")
-    if not no_nudge["heldOut"]:
-        problems.append("no held-out no-nudge footage to measure false alarms on")
+    if no_nudge["heldOut"] < doc["minimumNoNudgeMs"]:
+        problems.append("less than 2 h of held-out no-nudge footage to measure false alarms on")
     return problems
 
 
@@ -1051,8 +1049,10 @@ def t11_self_tests(docs: dict, rep: Report) -> None:
     corpus_cases.append((bad, "a seed in both splits"))
     bad = json.loads(canon(corpus)); bad["splits"]["heldOut"] = [c for c in bad["splits"]["heldOut"] if c["kind"] != "noNudge"]
     corpus_cases.append((bad, "held-out no-nudge clips dropped from the manifest"))
-    bad = json.loads(canon(corpus)); bad["minimumNoNudgeMs"] = bad["totals"]["noNudgeMs"]["all"] + 1
-    corpus_cases.append((bad, "less no-nudge footage than the minimum"))
+    # A combined duration can meet the minimum even though the held-out split alone falls short.
+    bad = json.loads(canon(corpus))
+    bad["minimumNoNudgeMs"] = bad["totals"]["noNudgeMs"]["heldOut"] + 1
+    corpus_cases.append((bad, "tuning footage cannot count toward the held-out minimum"))
     bad = json.loads(canon(corpus)); bad["splits"]["tuning"][0]["split"] = "heldOut"; bad["splits"]["heldOut"].append(bad["splits"]["tuning"].pop(0))
     del bad["splits"]["heldOut"][-1]["split"]
     corpus_cases.append((bad, "a tuning clip listed as held out"))

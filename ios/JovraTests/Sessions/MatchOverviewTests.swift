@@ -19,6 +19,11 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertEqual(overview.match.winner.value, .a)
         XCTAssertFalse(overview.match.provisional)
         XCTAssertEqual(overview.points.value, .count(124))
+        XCTAssertEqual(overview.momentum.window, 10)
+        XCTAssertEqual(overview.momentum.series.count, 124)
+        XCTAssertEqual(overview.momentum.series.map(\.pointsInWindow), (1...124).map { min($0, 10) })
+        XCTAssertEqual(overview.setStarts[1], 0)
+        XCTAssertEqual(overview.setStarts.values.sorted(), [0, 1])
         let won = try XCTUnwrap(overview.stat("totalPointsWon", side: overview.focus))
         XCTAssertEqual(won.value, .ratio(try Percent.ratio(n: 72, d: 124)))
         XCTAssertEqual(overview.stat("firstServeIn", side: .a)?.value, .ratio(try Percent.ratio(n: 40, d: 60)))
@@ -31,6 +36,84 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertTrue(won.evidence.sample)
         XCTAssertEqual(try CanonicalJSON.encode(document), before)
     }
+
+    #if !SWIFT_PACKAGE
+    @MainActor
+    func testStoryLinksOnlyWithinTheBundledExcerpt() throws {
+        let document = try demo(id: "6b8ca17b-856b-5644-b9aa-f1254551cd2d")
+        let media = try XCTUnwrap(ReplayPlaybackModel.bundledSampleMedia())
+        let story = MatchMomentum(try MatchOverviewSnapshot(document: document, sampleMedia: media))
+        // Only the first 20 s of this 63-minute session ship. Point two begins at 24.267 s.
+        let missing = SampleMediaCatalog(manifest: media.manifest, directory: nil)
+        let unavailable = MatchMomentum(try MatchOverviewSnapshot(document: document, sampleMedia: missing))
+        XCTAssertTrue(unavailable.rows.allSatisfy { $0.pointID == nil })
+        XCTAssertNotNil(story.rows.first?.pointID)
+        XCTAssertTrue(story.rows.count > 1)
+        XCTAssertTrue(story.rows.dropFirst().allSatisfy { $0.pointID == nil })
+    }
+
+    @MainActor
+    func testStoryKeepsGapAndUnfinishedSegmentPointsWithoutOfferingReplay() throws {
+        var document = try emptyMatch()
+        document.recording.mediaAvailable = true
+        document.recording.segments = [0, 3000, 6000].enumerated().map { i, start in
+            SessionSegment(id: "part-\(i)", index: i, file: .init(path: "originals/part-\(i).mp4"),
+                startMs: start, durationMs: 2000, frameRate: .init(num: 60, den: 1),
+                width: 640, height: 360, codec: .h264, hasAudio: false, finalized: i != 2)
+        }
+        document.match?.log = [0, 2000, 2500, 3000, 6000].enumerated().map { i, start in
+            .point(.init(id: UUID().uuidString, seq: i + 1, tStartMs: start, tEndMs: start + 100,
+                         reviewed: outcome(.a), reviewState: .reviewed))
+        }
+        let story = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        XCTAssertEqual(story.rows.map { $0.pointID != nil }, [true, false, false, true, false])
+    }
+
+    @MainActor
+    func testMatchStoryPreservesScoringButOnlyLinksTimedRalliesToTheirEffectiveEvent() throws {
+        var document = try demo()
+        let penalty = UUID().uuidString, original = UUID().uuidString, correction = UUID().uuidString
+        document.match?.log = [
+            .penalty(.init(id: penalty, seq: 1, kind: .point, player: document.players[1].id)),
+            .point(.init(id: original, seq: 2, tStartMs: 1000, tEndMs: 2000,
+                         reviewed: outcome(.a), reviewState: .reviewed)),
+            .point(.init(id: UUID().uuidString, seq: 3, reviewed: outcome(.a), reviewState: .reviewed)),
+            .point(.init(id: correction, seq: 4, supersedes: original, tStartMs: 1000, tEndMs: 2000,
+                         reviewed: outcome(.b), reviewState: .reviewed))
+        ]
+        let media = try XCTUnwrap(ReplayPlaybackModel.bundledSampleMedia())
+        let story = MatchMomentum(try MatchOverviewSnapshot(document: document, sampleMedia: media))
+        XCTAssertEqual(story.rows.map(\.balance), [1, 0, 1])
+        XCTAssertEqual(story.rows.map(\.point), ["Penalty point 1", "Point 1", "Point 2"])
+        let links = story.rows.map { $0.pointID?.rawValue }
+        XCTAssertEqual(links, [nil, correction, nil])
+    }
+
+    @MainActor
+    func testMatchStoryFollowsPlayerAndAudioGraphSharesEveryDenominator() throws {
+        var document = try demo()
+        let first = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        for i in document.players.indices { document.players[i].isSelf = i == 1 }
+        let second = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        let breaker = TimelineSetRecord(index: 2, rule: .matchTiebreak, games: .init(A: 1, B: 0),
+            tiebreak: .value(.init(A: 10, B: 4)), winner: .value(.a), complete: true, byPenalty: false)
+        XCTAssertEqual(first.score(breaker, focus: .a), "Set 3 · [10-4]")
+        XCTAssertEqual(second.score(breaker, focus: .b), "Set 3 · [4-10]")
+        XCTAssertEqual(first.player, "Jon")
+        XCTAssertEqual(second.player, "Alex")
+        XCTAssertEqual(first.rows.count, 124)
+        XCTAssertEqual(second.rows.map(\.balance), first.rows.map { -$0.balance })
+        XCTAssertEqual(first.rows.first?.total, 1)
+        XCTAssertEqual(first.rows.last?.total, 10)
+        XCTAssertEqual(first.rows.compactMap(\.setStart), [0, 1])
+        let graph = MomentumAudioGraph(story: second).makeChartDescriptor()
+        XCTAssertEqual(graph.series.count, 1)
+        let series = try XCTUnwrap(graph.series.first)
+        XCTAssertEqual(series.name, second.player)
+        XCTAssertEqual(series.dataPoints.count, 124)
+        XCTAssertEqual(series.dataPoints.map(\.label), second.rows.map(\.fraction))
+    }
+    #endif
 
     func testServeReturnAndPressureFollowTheFocusPlayerAndReportUnobservedRates() throws {
         var document = try demo()
@@ -112,6 +195,9 @@ final class MatchOverviewTests: XCTestCase {
         let corrected = try await SessionStore(root: root).load(document.id)
         let refreshed = try MatchOverviewSnapshot(document: corrected)
         XCTAssertEqual(refreshed.points.value, .count(2))
+        XCTAssertEqual(overview.momentum.series.map(\.pointsWon), [1, 2])
+        XCTAssertEqual(refreshed.momentum.series.map(\.pointsWon), [0, 1])
+        XCTAssertEqual(refreshed.momentum.series.map(\.pointsInWindow), [1, 2])
         XCTAssertEqual(overview.stat("winners", side: .a)?.value, .count(2))
         XCTAssertEqual(refreshed.stat("winners", side: .a)?.value, .count(1))
         XCTAssertEqual(refreshed.stat("winners", side: .b)?.value, .count(1))
@@ -143,6 +229,8 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertTrue(unknown.match.provisional)
         XCTAssertNil(unknown.winner)
         XCTAssertNil(unknown.points.value)
+        XCTAssertTrue(unknown.momentum.series.isEmpty)
+        XCTAssertTrue(unknown.setStarts.isEmpty)
         document.match?.log = [.retirement(.init(id: UUID().uuidString, seq: 1, type: .walkover,
             player: document.players[0].id))]
         let walkover = try MatchOverviewSnapshot(document: document)
@@ -174,7 +262,7 @@ final class MatchOverviewTests: XCTestCase {
             storage: .init(originals: .none, includeInDeviceBackup: false))
     }
 
-    private func demo() throws -> SessionDocument {
+    private func demo(id: String = "b75c57d3-04df-5b4d-b969-32ed5cbfd97a") throws -> SessionDocument {
         #if SWIFT_PACKAGE
         let folder = try XCTUnwrap(Bundle.module.url(forResource: "SampleLibrary", withExtension: "bundle"))
         #else
@@ -183,6 +271,6 @@ final class MatchOverviewTests: XCTestCase {
         let library = try SampleLibrary.load(from: folder.appendingPathComponent("library"),
             mediaManifest: folder.appendingPathComponent("media-manifest.json"),
             analysis: folder.appendingPathComponent("analysis"))
-        return try XCTUnwrap(library.sessions.first { $0.id == "b75c57d3-04df-5b4d-b969-32ed5cbfd97a" })
+        return try XCTUnwrap(library.sessions.first { $0.id == id })
     }
 }

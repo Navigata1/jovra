@@ -85,6 +85,21 @@ import XCTest
         XCTAssertNil(provisional.scoreboard(atSessionMs: 5_001))
     }
 
+    func testSeekingToKnownStartWithoutEndKeepsItsPointAndScore() async throws {
+        let (root, store, id, _) = try await stored([.a, .b, .a])
+        defer { try? FileManager.default.removeItem(at: root) }
+        var document = try await store.load(id.rawValue)
+        document.id = UUID().uuidString
+        guard case .point(var point)? = document.match?.log[1] else { return XCTFail("Missing saved point") }
+        point.tEndMs = nil
+        document.match?.log[1] = .point(point)
+        try await store.create(document)
+        let value = try await index(store, SessionID(rawValue: document.id))
+        XCTAssertEqual(value.point(atSessionMs: 3000)?.id, point.id)
+        XCTAssertEqual(value.scoreboard(atSessionMs: 3000)?.rows.map(\.points), ["15", "0"])
+        XCTAssertEqual(value.point(atSessionMs: 5000)?.number, 3)
+    }
+
     func testMixedTimingKeepsContainingPointsAndExplicitUntimedRowsButAdvancesKnownTail() async throws {
         let (root, store, id, _) = try await stored([.a, .b, .a])
         defer { try? FileManager.default.removeItem(at: root) }

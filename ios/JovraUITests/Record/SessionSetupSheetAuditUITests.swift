@@ -64,6 +64,7 @@ final class SessionSetupSheetAuditUITests: XCTestCase {
         let app = XCUIApplication.jovra(contentSize: variant == .ax5 ? .accessibility5 : nil) {
             $0.appearance = variant == .dark ? .dark : .light
             $0.demo = .off
+            $0.library = .fresh
             $0.startRoute = "record"
         }
         app.launch()

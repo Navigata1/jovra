@@ -249,9 +249,15 @@ struct ReplayPointIndex: Sendable {
         }
     }
 
+    // A point with only a start is known at that instant. Never infer its duration.
+    private func contains(_ point: ReplayPoint, time: Int) -> Bool {
+        guard let start = point.startMs else { return false }
+        return start <= time && time <= (point.endMs ?? start)
+    }
+
     /// The point containing the playhead; between points, the next one; after the last, the last.
     func point(atSessionMs time: Int) -> ReplayPoint? {
-        if let containing = points.last(where: { ($0.startMs ?? .max) <= time && time <= ($0.endMs ?? .min) }) {
+        if let containing = points.last(where: { contains($0, time: time) }) {
             return containing
         }
         return points.first { ($0.startMs ?? .max) > time } ?? points.last
@@ -261,7 +267,7 @@ struct ReplayPointIndex: Sendable {
     /// the final fold; an explicitly selected untimed point retains its before-point score.
     func scoreboard(atSessionMs time: Int, selectedPointID: String? = nil) -> ScoreboardState? {
         guard let current = point(atSessionMs: time) else { return nil }
-        if let start = current.startMs, let end = current.endMs, start <= time, time <= end {
+        if contains(current, time: time) {
             return scoreboard(before: current)
         }
         if let selected = selectedPointID.flatMap({ id in points.first { $0.id == id } }),
