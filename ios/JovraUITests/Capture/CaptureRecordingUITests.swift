@@ -466,7 +466,13 @@ final class CaptureRecordingUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             field.tap()
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + title)
-            app.buttons["capture.details.done"].tap()
+            let done = app.buttons["capture.details.done"]
+            XCTAssertTrue(done.isHittable, "Done stays visible while editing the title")
+            if let keyboard = app.keyboards.allElementsBoundByIndex.first, keyboard.frame.intersects(done.frame) {
+                XCTFail("The keyboard covers the Done button")
+            }
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5), "The edit sheet must actually dismiss")
             XCTAssertTrue(app.staticTexts["capture.draft.title"].waitForExistence(timeout: 5))
             XCTAssertEqual(app.staticTexts["capture.draft.title"].label, title)
         }

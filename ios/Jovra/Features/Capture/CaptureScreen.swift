@@ -222,19 +222,23 @@ struct CaptureScreen: View {
                 }
             }
         case .editDetails:
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.x2) {
-                    Text("Edit match details", tableName: "Capture")
-                        .font(.title2.weight(.bold)).foregroundStyle(.jovra(.textPrimary))
-                        .accessibilityAddTraits(.isHeader)
-                    CaptureSetupFields(choices: $choices)
-                    Button(String(localized: "Done", table: "Capture")) { sheet = nil }
-                        .buttonStyle(.jovraPrimary).disabled(!choices.isValid)
-                        .accessibilityIdentifier("capture.details.done")
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.x2) {
+                        Text("Edit match details", tableName: "Capture")
+                            .font(.title2.weight(.bold)).foregroundStyle(.jovra(.textPrimary))
+                            .accessibilityAddTraits(.isHeader)
+                        CaptureSetupFields(choices: $choices)
+                    }
+                    .padding(Space.screenMargin)
                 }
-                .padding(Space.screenMargin)
+                .scrollDismissesKeyboard(.interactively)
+                Button(String(localized: "Done", table: "Capture")) { sheet = nil }
+                    .buttonStyle(.jovraPrimary).disabled(!choices.isValid)
+                    .accessibilityIdentifier("capture.details.done")
+                    .padding(.horizontal, Space.screenMargin)
+                    .padding(.vertical, Space.x1)
             }
-            .scrollDismissesKeyboard(.interactively)
             .background(Color.jovra(.background).ignoresSafeArea())
             .presentationDetents([.large])
             .interactiveDismissDisabled()
