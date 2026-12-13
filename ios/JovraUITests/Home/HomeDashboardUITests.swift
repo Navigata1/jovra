@@ -22,6 +22,28 @@ final class HomeDashboardUITests: XCTestCase {
         try auditScreen(app, pageTop: pageTop)
     }
 
+    /// The smoke test can inherit any number of saved sessions. Exercise the populated
+    /// no-match state from a fresh deterministic library as well, starting at the top.
+    @MainActor
+    func testSystemPracticeOnlyFromTheTop() throws {
+        let app = launch(appearance: .system, scenario: "practiceOnly")
+        let tile = element(app, "home.tile.firstServes")
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        XCTAssertEqual(tile.value as? String, "no data")
+        let top = try capturedHomeAuditTop(app)
+        attachScreenshot(app, name: "home-system-practice")
+        try auditScreen(app, pageTop: top)
+    }
+
+    /// The lower screenshot test starts after a swipe. Audit the initial position separately
+    /// so the greeting, sample banner and whole editorial card are covered too.
+    @MainActor
+    func testSystemDemoFromTheTop() throws {
+        let app = launch(appearance: .system, demo: true)
+        try assertDemoNumbers(app)
+        try auditScreen(app, pageTop: capturedHomeAuditTop(app))
+    }
+
     /// Run under both actual simulator system appearances; no forced app color scheme.
     @MainActor
     func testDemoInSystemAppearancePassesTheAudit() throws {
