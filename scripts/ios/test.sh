@@ -4,6 +4,9 @@
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
+echo "==> verify Debug and Release processing controls"
+bash "$(dirname "$0")/check-processing-controls.sh"
+
 # JovraMedia's fixture tests decode rendered media (cached under .cache/media; only missing clips render).
 # --check never writes ground truth: it fails unless every clip, cached or fresh, reproduces the committed
 # decoded-frame hashes, so the Swift tests below compare against the committed values, not a fresh rewrite.

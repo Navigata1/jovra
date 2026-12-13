@@ -211,8 +211,10 @@ struct LaunchConfiguration: Equatable, Sendable {
         if reduceMotion { result += [Key.reduceMotion, "YES"] }
         if let pseudoLocale { result += [Key.pseudoLocale, pseudoLocale.rawValue] + pseudoLocale.systemArguments }
         if let startRoute { result += [Key.startRoute, startRoute] }
+        #if DEBUG
         if let processingAnalyzer { result += [Key.processingAnalyzer, processingAnalyzer.rawValue] }
         if let processingDevice { result += [Key.processingDevice, processingDevice.rawValue] }
+        #endif
         if let library { result += [Key.library, library.rawValue] }
         if let recordFixtureSessionSeconds { result += [Key.recordFixtureSession, String(recordFixtureSessionSeconds)] }
         if let profile { result += [Key.profile, profile.rawValue] }
@@ -244,8 +246,10 @@ struct LaunchConfiguration: Equatable, Sendable {
         case Key.reduceMotion: parseReduceMotion(value)
         case Key.pseudoLocale: pseudoLocale = parse(PseudoLocale.self, value, for: key)
         case Key.startRoute: startRoute = value
+        #if DEBUG
         case Key.processingAnalyzer: processingAnalyzer = parse(ProcessingAnalyzer.self, value, for: key)
         case Key.processingDevice: processingDevice = parse(ProcessingDevice.self, value, for: key)
+        #endif
         case Key.library: library = parse(Library.self, value, for: key)
         case Key.recordFixtureSession: parseFixtureSeconds(value)
         case Key.profile: profile = parse(ProfileStoreChoice.self, value, for: key)

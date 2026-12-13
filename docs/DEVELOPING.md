@@ -144,6 +144,8 @@ destination; the app then opens on Home). With no arguments, everything is live.
 | `-demo` | `off`, `sample` | the shipped Sample library (`spec/fixtures/sample`, bundled as `sample/`) installed into a temporary library for this launch (always badged "Sample"; the library saved on the device is not touched) |
 | `-fixtureCamera` | a fixture clip id | the simulator fixture camera's source (ADR-0012) |
 | `-permissions` | `camera=denied,microphone=notDetermined,...` | injected states for `camera`, `microphone`, `photosAdd`, `notifications`, `health`: `notDetermined`, `denied`, `restricted`, `authorized` |
+| `-processingAnalyzer` | `steady`, `failsOnce`, `visionFixture` | Debug only. The first two simulate progress and retry without producing metrics. The third runs the fixture pipeline and writes test observations. |
+| `-processingDevice` | `lowPowerOnBattery`, `tooWarm` | Debug only. Simulates a processing hold. Release uses the device’s own power and thermal readings. |
 | `-archiveState` | `awaitingSetup`, `notConnected`, `connecting`, `connected`, `needsReconnect` | injected archive account state |
 | `-reduceMotion` | `YES`, `NO` | forces Reduce Motion on (read it from `\.launchConfiguration` together with the system setting) |
 | `-pseudoLocale` | `accented`, `doubleLength`, `rightToLeft` | also adds the matching Foundation pseudolanguage arguments |
