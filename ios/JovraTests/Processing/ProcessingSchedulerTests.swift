@@ -243,6 +243,74 @@ final class ProcessingSchedulerTests: XCTestCase {
         XCTAssertEqual(scheduler.job(session)?.analyze.status, .paused)
     }
 
+    func testTrashStopsActiveWorkKeepsAPlayerPauseAndRestoreWakesOnlyEligibleSessions() async throws {
+        let library = try library()
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let id = try await library.importFile(source, playerName: "P")
+        var launch = LaunchConfiguration()
+        launch.processingAnalyzer = .steady
+        let scheduler = ProcessingScheduler(launch: launch, library: .ready(library))
+        schedulers.append(scheduler)
+        await scheduler.enqueue(id)
+        try await waitUntil("analysis has a checkpoint") { (scheduler.job(id)?.analyze.progress ?? 0) > 0 }
+        let progress = try XCTUnwrap(scheduler.job(id)?.analyze.progress)
+        try await library.trash(id)
+        XCTAssertNil(scheduler.job(id))
+        await scheduler.enqueue(id)
+        XCTAssertNil(scheduler.job(id), "a late save must not restart a trashed session")
+        let other = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        await scheduler.enqueue(other)
+        try await waitUntil("the next session can run") { (scheduler.job(other)?.analyze.progress ?? 0) > 0 }
+        await scheduler.pauseAnalysis(other)
+        scheduler.backgroundChanged(true)
+        try await library.restore(id)
+        let restored = try XCTUnwrap(scheduler.job(id)?.analyze)
+        XCTAssertEqual(restored.status, .queued)
+        XCTAssertGreaterThanOrEqual(restored.progress, progress)
+        scheduler.backgroundChanged(false)
+        try await waitUntil("restored work resumes") { (scheduler.job(id)?.analyze.progress ?? 0) > restored.progress }
+        await scheduler.pauseAnalysis(id)
+        let paused = try XCTUnwrap(scheduler.job(id)?.analyze)
+        try await library.trash(id)
+        try await library.restore(id)
+        XCTAssertEqual(scheduler.job(id)?.analyze, paused)
+        XCTAssertEqual(paused.status, .paused)
+        try await library.trash(id)
+        try await library.purge(id)
+        await scheduler.enqueue(id)
+        XCTAssertNil(scheduler.job(id))
+        let persisted = try JSONDecoder().decode(ProcessingQueue.self,
+            from: Data(contentsOf: root.appendingPathComponent(ProcessingQueueStore.fileName)))
+        XCTAssertNil(persisted.job(id.rawValue))
+        XCTAssertEqual(persisted.job(other.rawValue)?.analyze.status, .paused)
+    }
+
+    func testRestoringWithoutTheOriginalKeepsWorkDormantUntilTheFileReturns() async throws {
+        let library = try library()
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let id = try await library.importFile(source, playerName: "P")
+        let queue = try await library.processing()
+        try await queue.enqueue(id.rawValue, originalSaved: true)
+        try await queue.pauseAnalysis(for: id.rawValue)
+        let document = try await library.load(id)
+        let path = try XCTUnwrap(document.recording.segments.first?.file.path)
+        let original = try await library.fileURL(id, relativePath: path)
+        let held = root.appendingPathComponent("temporarily-offline.mp4")
+        try await library.trash(id)
+        try FileManager.default.moveItem(at: original, to: held)
+        try await library.restore(id)
+        try await queue.enqueue(id.rawValue, originalSaved: true)
+        let unavailable = await queue.job(id.rawValue)
+        XCTAssertNil(unavailable)
+        let reopened = try LocalCaptureLibrary(root: root)
+        let missing = try await reopened.processing().job(id.rawValue)
+        XCTAssertNil(missing)
+        try FileManager.default.moveItem(at: held, to: original)
+        let available = try LocalCaptureLibrary(root: root)
+        let restored = try await available.processing().job(id.rawValue)
+        XCTAssertEqual(restored?.analyze.status, .paused)
+    }
+
     // MARK: Leaving JOVRA without continued processing
 
     func testLeavingJOVRAStopsAnalysisDoesNotRestartItInTheBackgroundAndAsksForTheOvernightTask() async throws {

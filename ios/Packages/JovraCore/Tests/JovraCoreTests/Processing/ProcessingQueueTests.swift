@@ -332,6 +332,38 @@ final class ProcessingQueueTests: XCTestCase {
 
     // MARK: Persistence across an app kill
 
+    func testTrashAfterInterruptionKeepsTheCheckpointButCannotBeScheduledOrMirrored() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sessions = try SessionStore(root: root)
+        let id = try Self.sampleDocument().id
+        try await sessions.create(Self.sampleDocument())
+        let before = try await ProcessingQueueStore.open(root: root, sessions: sessions)
+        try await before.enqueue(id, originalSaved: true)
+        try await before.start(.analyze, for: id, under: idle)
+        try await before.report(.analyze, for: id, progress: 0.45)
+        try await sessions.trash(id)
+        let held = try await sessions.load(id)
+        let reopened = try await ProcessingQueueStore.open(root: root, sessions: sessions)
+        let next = await reopened.next(under: idle)
+        XCTAssertEqual(next, .idle)
+        try await reopened.enqueue(id, originalSaved: true)
+        try await reopened.markQueuedUnavailable(.analyze, reason: .noAnalyzerRegistered)
+        let unchanged = try await sessions.load(id)
+        XCTAssertEqual(unchanged.analysis, held.analysis)
+        do {
+            try await reopened.start(.prepareReplay, for: id, under: idle)
+            XCTFail("A stale start must not claim a job in Trash")
+        } catch ProcessingQueueError.unknownSession {}
+        try await sessions.restoreFromTrash(id)
+        let restored = try await ProcessingQueueStore.open(root: root, sessions: sessions)
+        let job = await restored.job(id)
+        XCTAssertEqual(job?.analyze.status, .queued)
+        XCTAssertEqual(job?.analyze.progress, 0.45)
+        let visible = await restored.next(under: idle)
+        XCTAssertEqual(visible, .run(.prepareReplay, id))
+    }
+
     func testStatePersistedBeforeAnAppKillResumesAfterRelaunch() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

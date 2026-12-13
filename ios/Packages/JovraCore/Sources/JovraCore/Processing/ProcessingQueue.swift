@@ -169,6 +169,9 @@ public struct ProcessingQueue: Codable, Equatable, Sendable {
 
     public mutating func remove(_ sessionID: String) { jobs[sessionID] = nil }
 
+    /// Reattach an existing job without changing its queue order, attempts or progress.
+    mutating func restore(_ job: ProcessingJob) { jobs[job.sessionID] = job }
+
     /// The next stage to start under `conditions`, oldest session first and stage order within it.
     /// `stages` limits the choice to the stages the caller runs (the archive service runs backups).
     public func next(under conditions: ProcessingConditions,
