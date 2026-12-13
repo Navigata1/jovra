@@ -34,7 +34,6 @@ final class ReplayPlaybackModel {
     @ObservationIgnored private var fallbackObserver: Any?
     private(set) var state: State = .loading
     private(set) var selectedSegmentID: String?
-    private(set) var clockwiseDegrees = 0
     /// The media has a caption (legible) track: CC appears in the "•••" menu only then (user story 165).
     private(set) var hasCaptionTrack = false
     /// Session milliseconds at the opened video's first frame.
@@ -45,7 +44,7 @@ final class ReplayPlaybackModel {
     @ObservationIgnored private var seekGeneration = UUID()
     private var gapTimeMs = 0
     @ObservationIgnored private let sampleMedia: SampleMediaCatalog?
-    @ObservationIgnored private let openController: @MainActor (URL, URL?) async throws -> PlaybackController
+    @ObservationIgnored private let openController: @MainActor (URL, URL?, SessionSegmentRotationDegrees?) async throws -> PlaybackController
 
     typealias CaptionGroupLoader = @MainActor (AVPlayerItem) async -> AVMediaSelectionGroup?
     @ObservationIgnored private let captionGroupLoader: CaptionGroupLoader
@@ -55,8 +54,8 @@ final class ReplayPlaybackModel {
 
     init(sampleMedia: SampleMediaCatalog? = ReplayPlaybackModel.bundledSampleMedia(),
          captionGroupLoader: @escaping CaptionGroupLoader = ReplayCaptions.selectionGroup,
-         openController: @escaping @MainActor (URL, URL?) async throws -> PlaybackController = {
-             try await PlaybackController.open(url: $0, proxyDirectory: $1)
+         openController: @escaping @MainActor (URL, URL?, SessionSegmentRotationDegrees?) async throws -> PlaybackController = {
+             try await PlaybackController.open(url: $0, proxyDirectory: $1, savedRotation: $2)
          }) {
         self.sampleMedia = sampleMedia
         self.captionGroupLoader = captionGroupLoader
@@ -113,31 +112,25 @@ final class ReplayPlaybackModel {
         controller = nil
         closeFallback()
         invalidateCaptions()
-        clockwiseDegrees = 0
         selectedSegmentID = id
         state = .loading
         do {
             let url = try await library.fileURL(session, relativePath: segment.file.path)
             guard generation == token else { return }
             guard !Task.isCancelled else { state = .cancelled; return }
-            if document?.recording.mode == .import, let saved = segment.rotationDegrees {
-                let turn = try? await ImportRotation.additionalDegrees(url: url, saved: saved)
-                guard generation == token else { return }
-                guard !Task.isCancelled else { state = .cancelled; return }
-                clockwiseDegrees = turn ?? 0
-            }
-            await openVideo(url, offsetMs: segment.startMs, token: token)
+            let saved = document?.recording.mode == .import ? segment.rotationDegrees : nil
+            await openVideo(url, offsetMs: segment.startMs, token: token, saved: saved)
         } catch {
             guard generation == token else { return }
             state = Task.isCancelled ? .cancelled : .missing(archived: false)
         }
     }
 
-    private func openVideo(_ url: URL, offsetMs: Int, token: UUID) async {
+    private func openVideo(_ url: URL, offsetMs: Int, token: UUID, saved: SessionSegmentRotationDegrees? = nil) async {
         state = .loading
         do {
             let proxies = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            let opened = try await openController(url, proxies)
+            let opened = try await openController(url, proxies, saved)
             guard generation == token else { opened.close(); return }
             guard !Task.isCancelled else { opened.close(); state = .cancelled; return }
             controller = opened
@@ -148,7 +141,16 @@ final class ReplayPlaybackModel {
             guard !Task.isCancelled, !(error is CancellationError) else { state = .cancelled; return }
             switch error as? PlaybackOpenError {
             case .missingFile: state = .missing(archived: false)
-            case .variableFrameRate: openFallback(url, offsetMs: offsetMs)
+            case .variableFrameRate:
+                do {
+                    let asset = try await ImportRotation.presentationAsset(AVURLAsset(url: url), saved: saved)
+                    guard generation == token else { return }
+                    try Task.checkCancellation()
+                    openFallback(asset, offsetMs: offsetMs)
+                } catch {
+                    guard generation == token else { return }
+                    state = Task.isCancelled ? .cancelled : .failed
+                }
             default: state = .failed
             }
         }
@@ -157,9 +159,9 @@ final class ReplayPlaybackModel {
         await refreshCaptionSelection().value
     }
 
-    private func openFallback(_ url: URL, offsetMs: Int) {
+    private func openFallback(_ asset: AVAsset, offsetMs: Int) {
         let token = generation
-        let player = AVPlayer(url: url)
+        let player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
         player.actionAtItemEnd = .pause
         fallbackObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
@@ -259,7 +261,6 @@ final class ReplayPlaybackModel {
                 closeFallback()
                 invalidateCaptions()
                 selectedSegmentID = nil
-                clockwiseDegrees = 0
                 gapTimeMs = time
                 state = .gap
                 return
@@ -289,7 +290,6 @@ final class ReplayPlaybackModel {
         state = .loading
         selectedSegmentID = nil
         invalidateCaptions()
-        clockwiseDegrees = 0
         sessionOffsetMs = 0
         document = nil
     }

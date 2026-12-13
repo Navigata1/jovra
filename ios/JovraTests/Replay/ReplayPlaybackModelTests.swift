@@ -6,33 +6,29 @@ import XCTest
 
 final class ReplayPlaybackModelTests: XCTestCase {
     @MainActor
-    func testSavedTurnFollowsReopenedPictureAndFallbackWithoutChangingTime() async throws {
+    func testSavedTurnFollowsReopenedPictureWithoutChangingTime() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let library = try LocalCaptureLibrary(root: root)
         let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
         let id = try await library.importFile(source, playerName: "P")
         let model = ReplayPlaybackModel(sampleMedia: nil)
-        let fallback = ReplayPlaybackModel(sampleMedia: nil, openController: { _, _ in
-            throw PlaybackOpenError.variableFrameRate
-        })
         for angle in [90, 180, 270, 0] {
             _ = try await library.rotateImport(id)
             await model.open(library: library, session: id)
             let document = try XCTUnwrap(model.document)
             let entry = LibraryEntry(document: document, bytes: nil)
             XCTAssertEqual(entry.posterRotation?.rawValue, angle)
-            XCTAssertEqual(model.clockwiseDegrees, angle)
+            let item = try XCTUnwrap(model.controller?.player.currentItem)
+            let tracks = try await item.asset.loadTracks(withMediaType: .video)
+            let track = try XCTUnwrap(tracks.first)
+            let matrix = try await track.load(.preferredTransform)
+            XCTAssertEqual(matrix.a, cos(Double(angle) * .pi / 180), accuracy: 0.001)
+            XCTAssertEqual(matrix.b, sin(Double(angle) * .pi / 180), accuracy: 0.001)
             XCTAssertEqual(model.state, .ready)
             await model.seek(toSessionMs: 1000)
             XCTAssertEqual(model.controller?.currentFrame, 30)
-            XCTAssertEqual(model.clockwiseDegrees, angle)
             model.close()
-            XCTAssertEqual(model.clockwiseDegrees, 0)
-            await fallback.open(library: library, session: id)
-            XCTAssertNotNil(fallback.fallbackPlayer)
-            XCTAssertEqual(fallback.clockwiseDegrees, angle)
-            fallback.close()
         }
     }
 

@@ -51,6 +51,7 @@ public struct ShortGOPProxy: Sendable {
     }
 
     static func encode(from source: URL, into directory: URL, frameRate: FrameRate,
+                       savedRotation: SessionSegmentRotationDegrees? = nil,
                        afterFirstFrame: (@Sendable () async -> Void)? = nil) async throws -> Staged {
         try Task.checkCancellation()
         let receiver = try ProxyDirectory(directory)
@@ -95,7 +96,9 @@ public struct ShortGOPProxy: Sendable {
             ] as [String: Any],
         ])
         input.expectsMediaDataInRealTime = false
-        input.transform = transform
+        input.transform = savedRotation.map {
+            ImportRotation.displayTransform(transform, size: CGSize(width: width, height: height), saved: $0)
+        } ?? transform
         // Keep the original's clock: a coarser movie timescale (AVFoundation's default is 600) rounds 240 fps
         // frame times onto the previous frame, so the proxy's frame N would decode as N-1.
         let clock = timeScale > 0 ? timeScale : CMTimeScale(frameRate.frames)

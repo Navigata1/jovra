@@ -174,8 +174,8 @@ private final class SegmentOpenGate {
     var heldName: String?
     var heldController: PlaybackController?
     private var continuation: CheckedContinuation<Void, Never>?
-    func open(_ url: URL, _ proxies: URL?) async throws -> PlaybackController {
-        let controller = try await PlaybackController.open(url: url, proxyDirectory: proxies)
+    func open(_ url: URL, _ proxies: URL?, _ saved: SessionSegmentRotationDegrees?) async throws -> PlaybackController {
+        let controller = try await PlaybackController.open(url: url, proxyDirectory: proxies, savedRotation: saved)
         if url.lastPathComponent == heldName {
             heldController = controller
             await withCheckedContinuation { continuation = $0 }

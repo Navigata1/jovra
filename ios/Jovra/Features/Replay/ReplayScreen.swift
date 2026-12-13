@@ -179,7 +179,7 @@ struct ReplayScreen: View {
 
     @ViewBuilder private var surface: some View {
         if let content = surfaceContent {
-            VideoSurface(content: content, zoom: $zoom, clockwiseDegrees: playback.clockwiseDegrees) {
+            VideoSurface(content: content, zoom: $zoom) {
                 if let board = scoreboard { ScoreboardOverlay(state: board) }
             } topTrailing: {
                 if playback.isSample {

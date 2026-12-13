@@ -136,7 +136,6 @@ struct SessionThumbnail: View {
     var entry: LibraryEntry
     @Environment(\.localCaptureLibrary) private var library
     @State private var poster: CGImage?
-    @State private var clockwiseDegrees = 0
 
     private struct PosterKey: Equatable {
         let session: String
@@ -145,8 +144,7 @@ struct SessionThumbnail: View {
     }
 
     var body: some View {
-        SessionThumbnailArtwork(poster: poster, isMatch: LibraryFilter.matches.includes(entry.kind),
-                                clockwiseDegrees: clockwiseDegrees)
+        SessionThumbnailArtwork(poster: poster, isMatch: LibraryFilter.matches.includes(entry.kind))
             .task(id: PosterKey(session: entry.id, path: entry.posterPath, rotation: entry.posterRotation)) {
                 await loadPoster()
             }
@@ -156,13 +154,13 @@ struct SessionThumbnail: View {
         poster = nil
         guard let path = entry.posterPath, case .ready(let library) = library,
               let url = try? await library.fileURL(SessionID(rawValue: entry.id), relativePath: path) else { return }
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        guard let asset = try? await ImportRotation.presentationAsset(AVURLAsset(url: url), saved: entry.posterRotation),
+              !Task.isCancelled else { return }
+        let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 480, height: 300)
         let image = try? await generator.image(at: CMTime(seconds: 1, preferredTimescale: 600)).image
-        let turn = try? await ImportRotation.additionalDegrees(url: url, saved: entry.posterRotation)
         guard !Task.isCancelled else { return }
-        clockwiseDegrees = turn ?? 0
         poster = image
     }
 }
@@ -173,7 +171,6 @@ struct SessionThumbnail: View {
 struct SessionThumbnailArtwork: View {
     var poster: CGImage?
     var isMatch: Bool
-    var clockwiseDegrees = 0
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
@@ -185,10 +182,7 @@ struct SessionThumbnailArtwork: View {
             }
             .overlay {
                 if let poster {
-                    GeometryReader { proxy in
-                        Image(decorative: poster, scale: 1).resizable().scaledToFill()
-                            .turnedPicture(clockwiseDegrees, in: proxy.size)
-                    }
+                    Image(decorative: poster, scale: 1).resizable().scaledToFill()
                 } else {
                     Image(systemName: isMatch ? "figure.tennis" : "tennisball.fill")
                         .font(.title2)

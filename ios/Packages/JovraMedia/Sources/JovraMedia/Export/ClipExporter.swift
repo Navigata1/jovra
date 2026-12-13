@@ -41,7 +41,7 @@ public enum ClipExporter {
         let trackTransform = try await video.load(.preferredTransform)
         if let savedRotation {
             let size = try await video.load(.naturalSize)
-            outputVideo.preferredTransform = ImportRotation.exportTransform(trackTransform, size: size, saved: savedRotation)
+            outputVideo.preferredTransform = ImportRotation.displayTransform(trackTransform, size: size, saved: savedRotation)
         } else {
             outputVideo.preferredTransform = trackTransform
         }
