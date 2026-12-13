@@ -82,3 +82,25 @@ func delayedFirstPicturePreservesPostBoundaryElapsedTime(start: Int) throws {
     let offset = try #require(mapped)
     #expect(CMTimeAdd(first, offset) == CMTime(value: 29, timescale: 1))
 }
+
+@Test func combinedSetupAndExposureDelayUsesOneFrameAllowance() throws {
+    let delay = CMTime(value: 12, timescale: 1000)
+    var timeline = CameraSampleTimeline(recordingBoundary: .zero, segmentStart: .zero, startup: delay)
+    let offset = timeline.offset(for: delay, mediaType: .video)
+    let actual = try #require(offset)
+    #expect(CMTimeAdd(delay, actual) == CMTime(value: 24, timescale: 1000))
+}
+
+@Test func notificationsFromReplacedSessionsCannotInterruptTheCurrentSession() async throws {
+    let source = CameraSource()
+    let obsolete = source.replaceObservation()
+    let current = source.replaceObservation()
+    try await confirmation(expectedCount: 1) { observed in
+        try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
+            #expect(error as? CaptureSourceFailure == .interrupted)
+            observed()
+        }) { .zero }
+        source.reportFailure(CaptureSourceFailure.mediaServicesReset, from: obsolete)
+        source.reportFailure(CaptureSourceFailure.interrupted, from: current)
+    }
+}

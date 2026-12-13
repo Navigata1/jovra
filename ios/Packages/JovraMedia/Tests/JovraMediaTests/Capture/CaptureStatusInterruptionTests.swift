@@ -224,3 +224,96 @@ func delayedCameraRecordsGapsWithoutPaddingTheOriginals(fractional: Bool) async 
     #expect(saved.gaps == [.init(startMs: 0, endMs: 5000, reason: .interruption)])
     #expect(saved.durationMs == 6000)
 }
+
+private final class WriterStartFault: @unchecked Sendable {
+    private let lock = NSLock()
+    private var injected = false
+
+    func start(_ writer: AVAssetWriter, at url: URL, preserve: Bool) -> Bool {
+        lock.withLock {
+            if injected { return writer.startWriting() }
+            injected = true
+            #expect(FileManager.default.fileExists(atPath: url.path))
+            if preserve {
+                do { try Data("preserve".utf8).write(to: url) }
+                catch { Issue.record(error) }
+            }
+            return false
+        }
+    }
+}
+
+@Test(.timeLimit(.minutes(1)), arguments: [false, true])
+func resumeAfterWriterFailsWithAnOpenFile(preserve: Bool) async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("originals/segment-0.mp4")
+    let clock = VirtualCaptureClock()
+    let camera = FixtureCamera(url: try fixtureURL(), duration: CMTime(value: 1, timescale: 1), clock: clock)
+    let fault = WriterStartFault()
+    let engine = CaptureEngine(source: camera, clock: clock, sink: DiscardingSink(),
+        startWriting: { fault.start($0, at: url, preserve: preserve) }, decodeSegment: { try await decodeCaptureToEnd($0) })
+    try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .denied)
+    try await engine.start(sessionID: "failed-writer", folder: folder)
+    for await status in engine.statuses where status.phase == .paused { break }
+    #expect(FileManager.default.fileExists(atPath: url.path) == preserve)
+    clock.advance(by: CMTime(value: 5, timescale: 1))
+    try await engine.resume()
+    try await camera.waitUntilFinished()
+    let saved = try await engine.stop()
+    #expect(saved.segments.map(\.startMs) == [5000])
+    #expect(saved.gaps == [.init(startMs: 0, endMs: 5000, reason: .cameraError)])
+    let resumed = try #require(saved.segments.first)
+    #expect(try await decodeCaptureToEnd(folder.appendingPathComponent(resumed.file.path)).videoFrames == 30)
+    if preserve {
+        #expect(resumed.file.path != "originals/segment-0.mp4")
+        #expect(try Data(contentsOf: url) == Data("preserve".utf8))
+    }
+}
+
+private actor RetainingCamera: CaptureSource {
+    let mode = SessionRecordingMode.simulatorFixture
+    let label = "Synthetic retained delivery"
+    private let camera: FixtureCamera
+    private var oldSample: (@Sendable (CaptureSample) throws -> Void)?
+    private var oldFailure: (@Sendable (any Error) -> Void)?
+    init(camera: FixtureCamera) { self.camera = camera }
+
+    func prepare(preset: CapturePreset, microphone: SessionRecordingMicrophone) async throws -> CaptureSourceFormat {
+        try await camera.prepare(preset: preset, microphone: microphone)
+    }
+
+    func start(at time: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
+               onFailure: @escaping @Sendable (any Error) -> Void) async throws {
+        guard let oldSample, let oldFailure else {
+            self.oldSample = onSample
+            self.oldFailure = onFailure
+            onFailure(CaptureSourceFailure.interrupted)
+            return
+        }
+        try await camera.start(at: time, onSample: { sample in
+            try oldSample(sample)
+            oldFailure(CaptureSourceFailure.interrupted)
+            try onSample(sample)
+        }, onFailure: onFailure)
+    }
+    func stop() async { await camera.stop() }
+}
+
+@Test(.timeLimit(.minutes(1))) func staleDeliveryCannotWriteOrPauseAReusedSegmentIndex() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let clock = VirtualCaptureClock()
+    let camera = FixtureCamera(url: try fixtureURL(), duration: CMTime(value: 1, timescale: 1), clock: clock)
+    let engine = CaptureEngine(source: RetainingCamera(camera: camera), clock: clock, sink: DiscardingSink())
+    try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .denied)
+    try await engine.start(sessionID: "reused", folder: folder)
+    for await status in engine.statuses where status.phase == .paused { break }
+    clock.advance(by: CMTime(value: 2, timescale: 1))
+    try await engine.resume()
+    try await camera.waitUntilFinished()
+    let saved = try await engine.stop()
+    #expect(saved.segments.map(\.startMs) == [2000])
+    #expect(saved.gaps == [.init(startMs: 0, endMs: 2000, reason: .interruption)])
+    #expect(try await decodeCaptureToEnd(folder.appendingPathComponent("originals/segment-0.mp4")).videoFrames == 30)
+}

@@ -24,10 +24,9 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
     private var bytes = 0
 
     init(url: URL, segment: SessionSegment, preset: CapturePreset, format: CaptureSourceFormat,
-         sessionStart: CMTime, journal: CaptureJournal) throws {
+         sessionStart: CMTime, journal: CaptureJournal, startWriting: (AVAssetWriter) -> Bool) throws {
         self.mediaURL = url
         self.segment = segment; self.journal = journal; self.sessionStart = sessionStart; self.frameRate = format.frameRate
-        guard !FileManager.default.fileExists(atPath: url.path) else { throw CaptureError.storageUnavailable }
         let directory = url.deletingLastPathComponent()
         let createdDirectory = !FileManager.default.fileExists(atPath: directory.path)
         try DurableDirectory.create(at: directory)
@@ -36,8 +35,23 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
             var values = URLResourceValues(); values.isExcludedFromBackup = true
             try directory.setResourceValues(values)
         }
-        guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw CaptureError.storageUnavailable }
-        handle = try FileHandle(forWritingTo: url)
+        // Own this attempt exclusively. A failed encoder start must never strand an empty
+        // file at the path Resume will reuse, or delete an existing or replaced original.
+        let descriptor = Darwin.open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw CaptureError.storageUnavailable }
+        let opened = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        handle = opened
+        var started = false
+        defer {
+            if !started {
+                var file = stat(), path = stat()
+                if fstat(opened.fileDescriptor, &file) == 0, file.st_size == 0,
+                   lstat(url.path, &path) == 0, file.st_dev == path.st_dev, file.st_ino == path.st_ino,
+                   unlink(url.path) == 0 {
+                    try? DurableDirectory.synchronize(directory)
+                }
+            }
+        }
         writer = AVAssetWriter(contentType: .mpeg4Movie)
         writer.outputFileTypeProfile = .mpeg4AppleHLS
         writer.preferredOutputSegmentInterval = CMTime(value: 2, timescale: 1)
@@ -58,7 +72,8 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
         guard writer.canAdd(video) else { throw CaptureError.unsupportedPreset }
         writer.add(video)
         if let audio { guard writer.canAdd(audio) else { throw CaptureError.unsupportedPreset }; writer.add(audio) }
-        guard writer.startWriting() else { throw CaptureError.writerFailed(String(describing: writer.error)) }
+        guard startWriting(writer) else { throw CaptureError.writerFailed(String(describing: writer.error)) }
+        started = true
         writer.startSession(atSourceTime: .zero)
     }
     // Session metadata uses the stored millisecond origin. The encoder keeps exact sample timing.
