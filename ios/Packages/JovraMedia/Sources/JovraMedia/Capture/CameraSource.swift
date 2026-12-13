@@ -53,13 +53,16 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
     private var resetRequired = false
     private var observers: [NSObjectProtocol] = []
 
-    public override init() { super.init() }
-    public var previewSession: AVCaptureSession { control.sync { session } }
+    // SwiftUI must never wait for startRunning on the camera queue, even during cold setup.
+    private var configuredPreview: AVCaptureSession
+    public override init() { configuredPreview = session; super.init() }
+    public var previewSession: AVCaptureSession { lock.withLock { configuredPreview } }
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
     public func prepare(preset: CapturePreset, microphone: SessionRecordingMicrophone) async throws -> CaptureSourceFormat {
         try control.sync {
             let format = try configure(preset: preset, microphone: microphone)
             session.startRunning() // Framing preview uses automatic focus/exposure until record start.
+            lock.withLock { configuredPreview = session }
             return format
         }
     }
@@ -149,6 +152,7 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
             try beginDelivery(at: sessionTime, requested: requested, onSample: onSample, onFailure: onFailure) {
                 session.startRunning()
                 guard session.isRunning, let clock = session.synchronizationClock else { return nil }
+                lock.withLock { configuredPreview = session }
                 return CMClockGetTime(clock)
             }
         }
