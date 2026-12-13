@@ -6,6 +6,7 @@ import XCTest
 /// Picker presentation itself is covered by `FilesImportUITests`. Each run writes unique synthetic copies
 /// (a passthrough rewrite with a run-specific camera tag), so earlier runs never make them duplicates.
 final class ImportSourcesUITests: XCTestCase {
+    private static let fixtureDate = "2026-10-06T15:00:00Z"
     private var run = ""
     private var scratch: URL!
 
@@ -34,7 +35,9 @@ final class ImportSourcesUITests: XCTestCase {
         XCTAssertTrue(summary.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(summary.label.contains("Saved locally"), summary.label)
         XCTAssertTrue(summary.label.contains("Files"), summary.label)
-        XCTAssertTrue(summary.label.contains("Oct 6, 2026"), "the date comes from the file's own metadata: \(summary.label)")
+        let recorded = try Date(Self.fixtureDate, strategy: .iso8601)
+        let fullDate = recorded.formatted(date: .abbreviated, time: .omitted)
+        XCTAssertTrue(summary.label.contains(fullDate), "the date comes from the file's own metadata: \(summary.label)")
         XCTAssertTrue(summary.label.contains("720p"), summary.label)
         // Negative control for FilesImportUITests' cancelled-picker check: these identifiers are live on a result.
         XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "import.row").count, 0)
@@ -52,7 +55,8 @@ final class ImportSourcesUITests: XCTestCase {
         let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.' AND label CONTAINS %@",
                                                    "Court 3 rally \(run)")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 10), "The session is in the library: \(app.debugDescription)")
-        XCTAssertTrue(saved.label.contains("Oct 6"), saved.label)
+        let day = recorded.formatted(.dateTime.month(.abbreviated).day())
+        XCTAssertTrue(saved.label.contains(day), saved.label)
         XCTAssertTrue(saved.label.contains("Files"), saved.label)
     }
 
@@ -376,7 +380,7 @@ final class ImportSourcesUITests: XCTestCase {
         if dated {
             let creation = AVMutableMetadataItem()
             creation.identifier = .quickTimeMetadataCreationDate
-            creation.value = "2026-10-06T15:00:00Z" as NSString
+            creation.value = Self.fixtureDate as NSString
             metadata.append(creation)
         }
         session.metadata = metadata

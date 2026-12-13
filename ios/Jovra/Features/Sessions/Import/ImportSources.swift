@@ -68,9 +68,21 @@ enum ImportInbox {
     static var root: URL { FileManager.default.temporaryDirectory.appendingPathComponent("ImportInbox", isDirectory: true) }
 
     static func newFolder() throws -> URL {
+        sweep()
         let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
+    }
+
+    static func copyReceivedFile(_ source: URL) throws -> URL {
+        let destination = try newFolder().appendingPathComponent(source.lastPathComponent)
+        do {
+            try FileManager.default.copyItem(at: source, to: destination)
+            return destination
+        } catch {
+            remove([destination])
+            throw error
+        }
     }
 
     static func remove(_ urls: [URL]) {
@@ -82,8 +94,21 @@ enum ImportInbox {
         }
     }
 
-    /// Anything left by a previous process (the copies never become sessions on their own).
-    static func sweep() { try? FileManager.default.removeItem(at: root) }
+    /// All windows share this inbox. Finish sweeping once, before any new transfer can create a folder.
+    private static let launchSweep: Void = removeAbandonedFolders(in: root)
+
+    static func sweep() { _ = launchSweep }
+
+    static func removeAbandonedFolders(in directory: URL) {
+        let fm = FileManager.default
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
+        guard let folders = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys)) else { return }
+        for folder in folders where UUID(uuidString: folder.lastPathComponent) != nil {
+            guard let values = try? folder.resourceValues(forKeys: keys),
+                  values.isDirectory == true, values.isSymbolicLink == false else { continue }
+            try? fm.removeItem(at: folder)
+        }
+    }
 }
 
 /// A video from the system Photos picker, copied out inside the transfer handler. The picker runs out of
@@ -93,9 +118,7 @@ struct PickedVideo: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .movie) { received in
-            let destination = try ImportInbox.newFolder().appendingPathComponent(received.file.lastPathComponent)
-            try FileManager.default.copyItem(at: received.file, to: destination)
-            return PickedVideo(url: destination)
+            return try PickedVideo(url: ImportInbox.copyReceivedFile(received.file))
         }
     }
 }

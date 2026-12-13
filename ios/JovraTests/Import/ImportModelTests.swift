@@ -199,6 +199,43 @@ final class ImportModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: outside), bytes)
     }
 
+    func testOpeningAnotherImportScreenPreservesActivePhotosTransfers() throws {
+        ImportInbox.sweep()
+        let first = try ImportInbox.newFolder().appendingPathComponent("first.mov")
+        let second = try ImportInbox.newFolder().appendingPathComponent("second.mov")
+        defer { ImportInbox.remove([first, second]) }
+        try Data([1]).write(to: first)
+        try Data([2]).write(to: second)
+        ImportInbox.sweep()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+    }
+
+    func testFailedPhotosCopyLeavesNoNewFolder() throws {
+        let active = try ImportInbox.newFolder().appendingPathComponent("active.mov")
+        defer { ImportInbox.remove([active]) }
+        let before = try FileManager.default.contentsOfDirectory(atPath: ImportInbox.root.path)
+        XCTAssertThrowsError(try ImportInbox.copyReceivedFile(active.deletingLastPathComponent().appendingPathComponent("missing.mov")))
+        let after = try FileManager.default.contentsOfDirectory(atPath: ImportInbox.root.path)
+        XCTAssertEqual(Set(after), Set(before))
+    }
+
+    func testLaunchSweepRemovesOnlyAbandonedTransferFolders() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let previous = root.appendingPathComponent(UUID().uuidString)
+        let other = root.appendingPathComponent("other")
+        let file = root.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: previous, withIntermediateDirectories: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data([1]).write(to: file)
+        ImportInbox.removeAbandonedFolders(in: root)
+        XCTAssertFalse(fm.fileExists(atPath: previous.path))
+        XCTAssertTrue(fm.fileExists(atPath: other.path))
+        XCTAssertTrue(fm.fileExists(atPath: file.path))
+    }
+
     /// Process death mid-import, simulated in process: the first library's import is frozen with its staged
     /// copy and document on disk (never published); a second library on the same root is the relaunch.
     func testRelaunchAfterDeathMidImportLeavesTheCompletedSessionAndNoPartialFolder() async throws {
