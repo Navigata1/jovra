@@ -67,10 +67,12 @@ extension SessionRecording {
 enum ImportInbox {
     static var root: URL { FileManager.default.temporaryDirectory.appendingPathComponent("ImportInbox", isDirectory: true) }
 
-    static func newFolder() throws -> URL {
+    static func newFolder(in directory: URL = root) throws -> URL {
         sweep()
-        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        _ = try DurableDirectory.identity(of: directory)
+        let folder = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         return folder
     }
 
@@ -89,7 +91,8 @@ enum ImportInbox {
         for url in urls where url.isFileURL {
             let folder = url.standardizedFileURL.deletingLastPathComponent()
             guard UUID(uuidString: folder.lastPathComponent) != nil,
-                  folder.deletingLastPathComponent().path == root.standardizedFileURL.path else { continue }
+                  folder.deletingLastPathComponent().path == root.standardizedFileURL.path,
+                  (try? DurableDirectory.identity(of: root)) != nil else { continue }
             try? FileManager.default.removeItem(at: folder)
         }
     }
@@ -102,10 +105,12 @@ enum ImportInbox {
     static func removeAbandonedFolders(in directory: URL) {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
-        guard let folders = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys)) else { return }
+        guard let identity = try? DurableDirectory.identity(of: directory),
+              let folders = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys)) else { return }
         for folder in folders where UUID(uuidString: folder.lastPathComponent) != nil {
             guard let values = try? folder.resourceValues(forKeys: keys),
                   values.isDirectory == true, values.isSymbolicLink == false else { continue }
+            guard (try? DurableDirectory.identity(of: directory)) == identity else { return }
             try? fm.removeItem(at: folder)
         }
     }

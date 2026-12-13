@@ -236,6 +236,20 @@ final class ImportModelTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: file.path))
     }
 
+    func testRedirectedInboxCannotCreateOrRemoveTransferFolders() throws {
+        let fm = FileManager.default
+        let parent = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: parent) }
+        let unrelated = parent.appendingPathComponent("other")
+        let original = unrelated.appendingPathComponent(UUID().uuidString)
+        let inbox = parent.appendingPathComponent("redirected")
+        try fm.createDirectory(at: original, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: inbox, withDestinationURL: unrelated)
+        ImportInbox.removeAbandonedFolders(in: inbox)
+        XCTAssertThrowsError(try ImportInbox.newFolder(in: inbox))
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: unrelated.path), [original.lastPathComponent])
+    }
+
     /// Process death mid-import, simulated in process: the first library's import is frozen with its staged
     /// copy and document on disk (never published); a second library on the same root is the relaunch.
     func testRelaunchAfterDeathMidImportLeavesTheCompletedSessionAndNoPartialFolder() async throws {
