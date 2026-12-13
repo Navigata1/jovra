@@ -8,9 +8,14 @@ public enum CaptureSourceFailure: Error, Equatable, Sendable { case interrupted,
 struct CameraSampleTimeline {
     let recordingBoundary: CMTime
     let segmentStart: CMTime
+    private let startup: CMTime
+    private let frameDuration: CMTime
     private var firstVideo: CMTime?
 
-    init(recordingBoundary: CMTime, segmentStart: CMTime) {
+    init(recordingBoundary: CMTime, segmentStart: CMTime, startup: CMTime = .zero,
+         frameDuration: CMTime = CMTime(value: 1, timescale: 60)) {
+        self.startup = startup
+        self.frameDuration = frameDuration
         self.recordingBoundary = recordingBoundary
         self.segmentStart = segmentStart
     }
@@ -21,7 +26,11 @@ struct CameraSampleTimeline {
         guard timestamp.isNumeric, CMTimeCompare(timestamp, recordingBoundary) >= 0 else { return nil }
         if firstVideo == nil, mediaType == .video { firstVideo = timestamp }
         guard let firstVideo, CMTimeCompare(timestamp, firstVideo) >= 0 else { return nil }
-        return CMTimeSubtract(segmentStart, firstVideo)
+        // The next exposure normally lands within one frame of the command. A longer
+        // wait has no picture, so keep the entire wait on the session clock.
+        let elapsed = CMTimeAdd(startup, CMTimeSubtract(firstVideo, recordingBoundary))
+        let start = elapsed > frameDuration ? CMTimeAdd(segmentStart, elapsed) : segmentStart
+        return CMTimeSubtract(start, firstVideo)
     }
 }
 
@@ -127,6 +136,7 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
     }
     public func start(at sessionTime: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
                       onFailure: @escaping @Sendable (any Error) -> Void) async throws {
+        let requested = CMClockGetTime(CMClockGetHostTimeClock())
         try control.sync {
             if resetRequired, let preset = lastPreset { _ = try configure(preset: preset, microphone: lastMicrophone) }
             if let camera = cameraDevice {
@@ -136,7 +146,7 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
                 if camera.isWhiteBalanceModeSupported(.locked) { camera.whiteBalanceMode = .locked }
                 camera.unlockForConfiguration()
             }
-            try beginDelivery(at: sessionTime, onSample: onSample, onFailure: onFailure) {
+            try beginDelivery(at: sessionTime, requested: requested, onSample: onSample, onFailure: onFailure) {
                 session.startRunning()
                 guard session.isRunning, let clock = session.synchronizationClock else { return nil }
                 return CMClockGetTime(clock)
@@ -146,7 +156,7 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
 
     /// Register interruption delivery while samples are still gated. A system
     /// notification may arrive synchronously as startRunning brings the camera up.
-    func beginDelivery(at sessionTime: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
+    func beginDelivery(at sessionTime: CMTime, requested: CMTime? = nil, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
                        onFailure: @escaping @Sendable (any Error) -> Void, startSession: () -> CMTime?) throws {
         lock.withLock {
             self.onSample = nil
@@ -157,8 +167,13 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
             lock.withLock { self.onFailure = nil }
             throw CaptureError.sourceFailed("Camera synchronization time unavailable")
         }
+        // On Resume, startRunning itself may block. Measure that wait on the host clock,
+        // but continue to reject any queued sample predating the camera's ready boundary.
+        let startup = requested.map { CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), $0) } ?? .zero
+        let rate = lastPreset?.frameRate ?? RecordedFrameRate(num: 60, den: 1)
         lock.withLock {
-            timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: sessionTime)
+            timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: sessionTime, startup: startup,
+                                            frameDuration: CMTime(value: Int64(rate.den), timescale: Int32(rate.num)))
             self.onSample = onSample
         }
     }

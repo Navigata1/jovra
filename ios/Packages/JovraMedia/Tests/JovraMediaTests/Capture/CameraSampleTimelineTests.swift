@@ -56,3 +56,29 @@ import Testing
         source.reportFailure(CaptureSourceFailure.interrupted)
     }
 }
+
+@Test(arguments: [0, 20])
+func delayedFirstPicturePreservesPostBoundaryElapsedTime(start: Int) throws {
+    let boundary = CMTime(value: 600, timescale: 60)
+    let first = CMTime(value: 1140, timescale: 60)
+    let second = CMTime(value: 1141, timescale: 60)
+    let segment = CMTime(value: Int64(start), timescale: 1)
+    var timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: segment)
+    #expect(timeline.offset(for: .zero, mediaType: .video) == nil)
+    #expect(timeline.offset(for: boundary, mediaType: .audio) == nil)
+    let mapped = timeline.offset(for: first, mediaType: .video)
+    let offset = try #require(mapped)
+    #expect(CMTimeAdd(first, offset) == CMTime(value: Int64(start + 9), timescale: 1))
+    #expect(timeline.offset(for: second, mediaType: .video) == offset)
+    #expect(timeline.offset(for: second, mediaType: .audio) == offset)
+}
+
+@Test func cameraStartupBeforeItsClockIsReadyAlsoCountsAsMissingTime() throws {
+    let boundary = CMTime(value: 10, timescale: 1)
+    var timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: CMTime(value: 20, timescale: 1),
+                                        startup: CMTime(value: 8, timescale: 1))
+    let first = CMTime(value: 11, timescale: 1)
+    let mapped = timeline.offset(for: first, mediaType: .video)
+    let offset = try #require(mapped)
+    #expect(CMTimeAdd(first, offset) == CMTime(value: 29, timescale: 1))
+}

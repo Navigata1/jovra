@@ -122,7 +122,9 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
                     if CMTimeCompare(end, durableDuration) > 0 { durableDuration = end }
                 }
                 if CMTimeCompare(durableDuration, .zero) > 0 {
-                    let confirmed = CMTimeAdd(sessionStart, durableDuration)
+                    // Use the same millisecond origin as close-time verification. The retiming
+                    // origin itself remains exact so the first encoded picture is always at zero.
+                    let confirmed = CMTimeAdd(CMTime(value: Int64(segment.startMs), timescale: 1000), durableDuration)
                     try journal.confirmDurableMedia(segmentID: segment.id,
                         segmentDurationMs: Int(durableDuration.convertScale(1000, method: .roundHalfAwayFromZero).value),
                         sessionTime: MediaTime(value: confirmed.value, timescale: confirmed.timescale), bytes: bytes)
