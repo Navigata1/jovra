@@ -10,10 +10,11 @@ final class SessionSetupUITests: XCTestCase {
 
     @MainActor
     private func launch(appearance: LaunchConfiguration.Appearance = .light, contentSize: ContentSize? = nil,
-                        environment: [String: String] = [:]) -> XCUIApplication {
+                        environment: [String: String] = [:], library: LaunchConfiguration.Library = .fresh) -> XCUIApplication {
         let app = XCUIApplication.jovra(contentSize: contentSize) {
             $0.appearance = appearance
             $0.demo = .off
+            $0.library = library
             $0.startRoute = "record"
         }
         for (key, value) in environment { app.launchEnvironment[key] = value }
@@ -57,13 +58,13 @@ final class SessionSetupUITests: XCTestCase {
         let oldOpponent = "Returning Tournament Opponent"
         let oldTitle = "Evening tournament match on the eastern baseline court"
         let title = "Final " + UUID().uuidString.prefix(8)
-        let app = launch(environment: ["JOVRA_ROUTE_PROBE": "1"])
+        var app = launch(environment: ["JOVRA_ROUTE_PROBE": "1"], library: .relaunchable)
         app.buttons["record.mode.singlesMatch"].tap()
         app.fillPlayers(["me": oldName, "opponent": oldOpponent], sessionName: oldTitle)
         app.finishSheet()
         app.terminate()
-        app.launchEnvironment["JOVRA_SETUP_RESET"] = "0"
-        app.launch()
+        // Keep the recording across launches without inheriting another test's recovery sheet.
+        app = launch(environment: ["JOVRA_ROUTE_PROBE": "1", "JOVRA_SETUP_RESET": "0"], library: .relaunch)
         XCTAssertTrue(app.heading("Set up your session").waitForExistence(timeout: 8))
 
         let players = app.buttons["record.players"]
