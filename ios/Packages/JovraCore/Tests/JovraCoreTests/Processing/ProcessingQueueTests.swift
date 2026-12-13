@@ -265,6 +265,47 @@ final class ProcessingQueueTests: XCTestCase {
         XCTAssertEqual(after.analysis?.state, .failed, "only the analysis facet records the failure")
     }
 
+    func testMirroringPreservesAnalyzerHistoryAndTheLatestExcludedSide() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sessions = try SessionStore(root: root)
+        var document = try Self.sampleDocument()
+        let run = SessionAnalysisRunsItem(capabilityId: "audioHits", capabilityVersion: "1.0", status: .done)
+        document.analysis = .init(state: .done, excludedSide: .left, runs: [run])
+        try await sessions.create(document)
+        let store = try ProcessingQueueStore(root: root, sessions: sessions)
+        try await store.enqueue(document.id, originalSaved: true)
+        let queued = try await sessions.load(document.id)
+        XCTAssertEqual(queued.analysis, SessionAnalysis(state: .queued, excludedSide: .left, runs: [run]))
+
+        try await store.start(.analyze, for: document.id, under: idle)
+        let second = SessionAnalysisRunsItem(capabilityId: "audioHits", capabilityVersion: "2.0", status: .failed)
+        try await sessions.update(document.id, facet: .analysis(.init(state: .running, excludedSide: .right, runs: [run, second])))
+        try await store.fail(.analyze, for: document.id, reason: .analyzerFailed)
+        let failed = try await sessions.load(document.id)
+        XCTAssertEqual(failed.analysis, SessionAnalysis(state: .failed, reason: "analyzerFailed",
+                                                       excludedSide: .right, runs: [run, second]))
+        try await store.retry(.analyze, for: document.id)
+        try await store.start(.analyze, for: document.id, under: idle)
+        _ = try await ProcessingQueueStore.open(root: root, sessions: sessions)
+        let relaunched = try await sessions.load(document.id)
+        XCTAssertEqual(relaunched.analysis, SessionAnalysis(state: .queued, excludedSide: .right, runs: [run, second]))
+    }
+
+    func testReopeningASynchronizedQueueDoesNotRewriteTheSession() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sessions = try SessionStore(root: root)
+        let document = try Self.sampleDocument()
+        try await sessions.create(document)
+        let store = try ProcessingQueueStore(root: root, sessions: sessions)
+        try await store.enqueue(document.id, originalSaved: true)
+        let checking = try SessionStore(root: root) { _ in XCTFail("A synchronized session must not be rewritten") }
+        let reopened = try await ProcessingQueueStore.open(root: root, sessions: checking)
+        let job = await reopened.job(document.id)
+        XCTAssertEqual(job?.analyze.status, .queued)
+    }
+
     // MARK: Persistence across an app kill
 
     func testStatePersistedBeforeAnAppKillResumesAfterRelaunch() async throws {
