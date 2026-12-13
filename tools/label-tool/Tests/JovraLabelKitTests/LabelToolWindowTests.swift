@@ -12,6 +12,73 @@ import XCTest
 /// The out-of-process twin is `UITests/LabelToolUITests.swift` (XCUITest on the built app).
 @MainActor
 final class LabelToolWindowTests: LabelWindowTestCase {
+    func testOpeningAnotherMovieWithoutADecisionPreservesEdits() async throws {
+        let video = try SampleVideo.url()
+        var config = LabelSession.Configuration(labelsDirectory: scratch)
+        config.autosave = false
+        config.findCandidates = false
+        let editor = LabelSession(configuration: config)
+        await editor.open(video: video)
+        editor.perform(.markHit(.near))
+        let current = try XCTUnwrap(editor.document)
+        XCTAssertTrue(editor.isDirty)
+        await editor.open(video: scratch.appendingPathComponent("other.mp4"))
+        XCTAssertEqual(editor.phase, .ready)
+        XCTAssertEqual(editor.document, current)
+        XCTAssertTrue(editor.isDirty && editor.canUndo)
+    }
+
+    func testSaveCancelAndDiscardWhenChangingRecordings() async throws {
+        try await openSample(findCandidates: false)
+        press("h")
+        let file = try XCTUnwrap(session.labelsURL)
+        let video = try SampleVideo.url()
+        session.askAboutEdits = { .cancel }
+        XCTAssertFalse(controller.canQuit())
+        XCTAssertFalse(controller.windowShouldClose(controller.window))
+        await session.open(video: video)
+        XCTAssertTrue(session.isDirty && session.canUndo)
+        XCTAssertEqual(session.labels?.hits.count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        session.askAboutEdits = { .save }
+        await session.open(video: video)
+        XCTAssertFalse(session.isDirty || session.canUndo)
+        XCTAssertEqual(session.labels?.hits.count, 1)
+        let saved = try Data(contentsOf: file)
+        press("j")
+        XCTAssertEqual(session.labels?.hits.count, 2)
+        session.askAboutEdits = { .discard }
+        await session.open(video: video)
+        XCTAssertEqual(session.labels?.hits.count, 1)
+        XCTAssertEqual(try Data(contentsOf: file), saved)
+    }
+
+    func testQuitAfterClosingDoesNotRepeatDiscardPrompt() async throws {
+        try await openSample(findCandidates: false)
+        press("h")
+        session.askAboutEdits = { .discard }
+        XCTAssertTrue(controller.windowShouldClose(controller.window))
+        controller.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+        session.askAboutEdits = { XCTFail("Asked twice"); return .cancel }
+        XCTAssertTrue(controller.canQuit())
+    }
+
+    func testFailedSaveBlocksBothReplacementAndClose() async throws {
+        try await openSample(findCandidates: false)
+        press("h")
+        let target = try XCTUnwrap(session.labelsURL)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+        session.askAboutEdits = { .save }
+        await session.open(video: try SampleVideo.url())
+        XCTAssertEqual(session.phase, .ready)
+        XCTAssertTrue(session.isDirty && session.canUndo)
+        XCTAssertEqual(session.labels?.hits.count, 1)
+        XCTAssertEqual(session.notice?.kind, .error)
+        XCTAssertFalse(controller.canQuit())
+        XCTAssertFalse(controller.windowShouldClose(controller.window))
+    }
+
     func testFounderFlowOnTheSyntheticSampleVideo() async throws {
         try await openSample()
         let truth = try SampleVideo.truth()
@@ -38,7 +105,10 @@ final class LabelToolWindowTests: LabelWindowTestCase {
         XCTAssertTrue(candidates.items.allSatisfy { $0.decision == .pending })
 
         // N: the first candidate is the serve at frame 90. H confirms it as a hit by the near player; 1 tags a serve.
+        // The picture can arrive before the seek completion. Confirm only after both,
+        // just as in the adjacent-candidate navigation tests.
         press("n")
+        await session.seekSettled()
         try await wait("the first candidate's frame") { self.session.displayedTime == SampleVideo.frame(90) }
         press("h")
         XCTAssertEqual(session.labels?.hits, [.init(time: SampleVideo.frame(90), player: .near)])
@@ -102,8 +172,11 @@ final class LabelToolWindowTests: LabelWindowTestCase {
 
         // A second hit by the far player on the next candidate (frame 151), a rally around both, and undo / redo.
         press("n")
+        await session.seekSettled()
         try await wait("the second candidate's frame") { self.session.displayedTime == SampleVideo.frame(151) }
         press("j")
+        XCTAssertEqual(session.selection, .hit(time: SampleVideo.frame(151), player: .far),
+                       session.notice?.text ?? "The far-player hit was not selected")
         press("3")
         XCTAssertEqual(session.labels?.hits.map(\.player), [.near, .far])
         XCTAssertEqual(session.labels?.hits.last?.stroke, .backhand)
@@ -162,6 +235,29 @@ final class LabelToolWindowTests: LabelWindowTestCase {
         XCTAssertFalse(text.contains(NSUserName()), "a label file never names a person or a home folder")
     }
 
+    func testEarlierOpenRallyCannotBeSilentlyLostOnAutosaveOrSwitch() async throws {
+        try await openSample(autosave: true, findCandidates: false)
+        try await step(1, to: 1)
+        try await step(1, to: 2)
+        press("[")
+        try await step(1, to: 3)
+        press("]")
+        for frame in [2, 1, 0] { try await step(-1, to: Int64(frame)) }
+        press("[")
+        press("h")
+        XCTAssertTrue(session.isDirty)
+        XCTAssertEqual(session.notice?.kind, .warning)
+        XCTAssertEqual(try savedLabels().hits.count, 1, "Other work still autosaves")
+        session.askAboutEdits = { .save }
+        await session.open(video: try SampleVideo.url())
+        XCTAssertEqual(session.document?.openRallyStart, SampleVideo.frame(0))
+        XCTAssertTrue(session.isDirty)
+        try await step(1, to: 1)
+        press("]")
+        XCTAssertFalse(session.isDirty)
+        XCTAssertEqual(try savedLabels().rallies.map(\.start), [SampleVideo.frame(0), SampleVideo.frame(2)])
+    }
+
     func testReopeningLoadsTheSavedLabelsAndTheScorerReadsThem() async throws {
         try await openSample(autosave: true, findCandidates: false)
         press(.right, option: true)                                 // one second in
@@ -180,7 +276,7 @@ final class LabelToolWindowTests: LabelWindowTestCase {
         XCTAssertEqual(session.labelsURL, url)
         XCTAssertEqual(session.labels?.hits, saved.hits)
         XCTAssertEqual(session.document?.openRallyStart, SampleVideo.frame(60))
-        XCTAssertEqual(session.notice?.text, "Opened with 1 hits, 0 bounces and 0 rallies already labelled.")
+        XCTAssertEqual(session.notice?.text, "Opened with 1 hit, 0 bounces and 0 rallies already labelled.")
 
         // The label file the tool wrote is what the scorer takes: a stage that saw the hit 20 ms late.
         press(.right, option: true)
@@ -234,6 +330,36 @@ final class LabelToolWindowTests: LabelWindowTestCase {
         guard case .failed = session.phase else { return XCTFail("a file that is not a video fails to open") }
     }
 
+    func testMalformedCornersAreRefusedBeforeEditingAndLeftUntouched() async throws {
+        try await openSample(findCandidates: false)
+        let target = try XCTUnwrap(session.labelsURL)
+        let labels = try XCTUnwrap(session.labels)
+        let position = BenchmarkLabels.CameraPosition(from: SampleVideo.frame(0),
+                                                       corners: .init(points: [nil, nil, nil, nil]))
+        let valid = try labels.replacing(cameraPositions: [position]).encoded()
+        let object = try JSONSerialization.jsonObject(with: valid)
+        for count in [0, 3, 5] {
+            var file = try XCTUnwrap(object as? [String: Any])
+            var camera = try XCTUnwrap((file["cameraPositions"] as? [[String: Any]])?.first)
+            var corners = try XCTUnwrap(camera["corners"] as? [String: Any])
+            corners["points"] = Array(repeating: NSNull(), count: count)
+            camera["corners"] = corners
+            file["cameraPositions"] = [camera]
+            let bytes = try JSONSerialization.data(withJSONObject: file)
+            try bytes.write(to: target)
+            await session.open(video: try SampleVideo.url())
+            guard case .failed(let reason) = session.phase else {
+                return XCTFail("Opened a camera position with \(count) corners")
+            }
+            XCTAssertTrue(reason.contains("left untouched"))
+            XCTAssertNil(session.document)
+            XCTAssertEqual(try Data(contentsOf: target), bytes)
+        }
+        try valid.write(to: target)
+        await session.open(video: try SampleVideo.url())
+        XCTAssertEqual(session.phase, .ready, "Four hidden corners are valid work in progress")
+    }
+
     func testALabelFileThatCannotBeTrustedIsLeftUntouched() async throws {
         let hash = try RecordingFingerprint.sha256(of: try SampleVideo.url())
         let target = scratch.appendingPathComponent(BenchmarkLabels.fileName(recordingSha256: hash))
@@ -261,6 +387,7 @@ final class LabelToolWindowTests: LabelWindowTestCase {
             try await openSample()
             controller.window.appearance = NSAppearance(named: appearance)
             press("n")
+            await session.seekSettled()
             try await wait("frame 90") { self.session.displayedTime == SampleVideo.frame(90) }
             press("h")
             press("1")

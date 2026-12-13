@@ -31,6 +31,16 @@ struct BenchmarkLabelsTests {
         #expect(labels.fileName == "rec-d9db095691ae.labels.json")
     }
 
+    @Test("a camera position needs a visible corner to count toward the labelling target")
+    func visibleCorners() throws {
+        let hidden = BenchmarkLabels.CameraPosition(from: Self.ms(0), corners: .init(points: [nil, nil, nil, nil]))
+        let partial = BenchmarkLabels.CameraPosition(from: Self.ms(2000),
+                                                     corners: .init(points: [ImagePoint(x: 0.25, y: 0.30), nil, nil, nil]))
+        let labels = try Self.labels().replacing(cameraPositions: [hidden])
+        #expect(labels.counts.cameraPositions == 0)
+        #expect(labels.replacing(cameraPositions: [hidden, partial]).counts.cameraPositions == 1)
+    }
+
     @Test("encoding is stable, round-trips, and writes an unlabelled stroke and a hidden corner as null")
     func roundTrip() throws {
         let labels = try Self.labels()
