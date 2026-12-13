@@ -384,9 +384,7 @@ final class ImportSourcesUITests: XCTestCase {
             metadata.append(creation)
         }
         session.metadata = metadata
-        session.outputURL = destination
-        session.outputFileType = .mov
-        await session.export()
-        XCTAssertEqual(session.status, .completed, String(describing: session.error))
+        try await session.export(to: destination, as: .mov)
+        XCTAssertTrue(FileManager.default.isReadableFile(atPath: destination.path))
     }
 }

@@ -57,10 +57,11 @@ struct OnsetCandidateFinderTests {
     /// The founder's excerpts are private (docs/fixtures/real-footage.md): this reads their sound only, on
     /// this Mac, and reports a count. It is skipped wherever the files are absent, which includes CI.
     @Test("real excerpt, sound only: the finder runs and offers a workable number of candidates",
-          .enabled(if: FileManager.default.fileExists(atPath: OnsetCandidateFinderTests.realExcerpt.path),
+          .enabled(if: OnsetCandidateFinderTests.realExcerpt != nil,
                    "real footage absent: set JOVRA_EXCERPTS_DIR (docs/fixtures/real-footage.md)"))
     func realExcerpt() async throws {
-        guard case .found(let candidates) = try await OnsetCandidateFinder.find(in: Self.realExcerpt) else {
+        let url = try #require(Self.realExcerpt)
+        guard case .found(let candidates) = try await OnsetCandidateFinder.find(in: url) else {
             Issue.record("the excerpt has an audio track")
             return
         }
@@ -69,8 +70,9 @@ struct OnsetCandidateFinderTests {
         #expect((10...240).contains(candidates.count))
     }
 
-    static var realExcerpt: URL {
-        let folder = ProcessInfo.processInfo.environment["JOVRA_EXCERPTS_DIR"] ?? "/Users/IDC2.5/JOVRA-media/excerpts"
-        return URL(fileURLWithPath: folder).appendingPathComponent("match-feb2024-14m00s-2min-720p30.mp4")
+    static var realExcerpt: URL? {
+        guard let folder = ProcessInfo.processInfo.environment["JOVRA_EXCERPTS_DIR"], !folder.isEmpty else { return nil }
+        let file = URL(fileURLWithPath: folder).appendingPathComponent("match-feb2024-14m00s-2min-720p30.mp4")
+        return FileManager.default.isReadableFile(atPath: file.path) ? file : nil
     }
 }

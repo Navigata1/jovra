@@ -53,6 +53,18 @@ final class ReplayFlowUITests: XCTestCase {
         attachScreenshot(app, name: "replay-reviewed-correction")
         XCTAssertTrue(toast.waitForNonExistence(timeout: 8), "The corrected score remains after the notice leaves")
         try auditScreen(app, scrollIdentifier: "replay.scroll")
+        // The audit returns to the top of the corrected replay, where both labels must be visible.
+        let sample = app.descendants(matching: .any)["replay.sample"].firstMatch
+        let score = app.descendants(matching: .any)["replay.scoreboard"].firstMatch
+        let viewport = app.scrollViews["replay.scroll"].frame
+        XCTAssertTrue(sample.exists && score.exists)
+        XCTAssertEqual(sample.label, "Sample video (synthetic)", "The scored video keeps its full spoken disclosure")
+        for label in [score, sample] {
+            XCTAssertFalse(label.frame.isEmpty)
+            XCTAssertTrue(viewport.contains(label.frame), "The whole label must be visible in the replay pane")
+        }
+        XCTAssertFalse(score.frame.intersects(sample.frame), "The score must not overlap the Sample badge")
+        attachScreenshot(app, name: "replay-scored-sample")
         app.buttons["replay.close"].tap(); app.terminate(); app.launch()
         app.buttons["tab.sessions"].tap()
         openSavedSession(named: title, in: app)
