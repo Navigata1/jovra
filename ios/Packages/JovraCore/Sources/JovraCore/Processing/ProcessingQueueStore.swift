@@ -130,7 +130,8 @@ public actor ProcessingQueueStore {
     private func mirror(_ sessionID: String) async throws {
         guard let job = queue.job(sessionID) else { return }
         do {
-            try await sessions.update(sessionID, facet: .analysis(job.analysisFacet))
+            let status = job.analysisFacet
+            try await sessions.updateAnalysisStatus(sessionID, state: status.state, reason: status.reason)
         } catch SessionStoreError.notFound {
             // The session was deleted; the queue entry goes with it.
             var next = queue
