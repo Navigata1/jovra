@@ -281,7 +281,7 @@ final class NavigationRoutesUITests: XCTestCase {
         let valueHeight = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: categoryTraits).lineHeight
         XCTAssertGreaterThanOrEqual(metric.frame.height + 1, titleHeight + valueHeight,
                                     "The combined metric button must include both its title and its value")
-        if UIDevice.current.userInterfaceIdiom == .pad, app.frame.width >= 768 {
+        if UIDevice.current.userInterfaceIdiom == .pad, min(app.frame.width, app.frame.height) >= 768 {
             let next = app.buttons["matchOverview.metric.pointsWon"]
             XCTAssertTrue(next.waitForExistence(timeout: 5))
             let firstFrame = metric.frame, nextFrame = next.frame
@@ -291,6 +291,12 @@ final class NavigationRoutesUITests: XCTestCase {
             } else {
                 XCTAssertEqual(firstFrame.minY, nextFrame.minY, accuracy: 1)
                 XCTAssertEqual(firstFrame.width, nextFrame.width, accuracy: 1)
+                let watch = app.buttons["matchOverview.watch"].frame
+                let more = app.buttons["matchOverview.breakdown"].frame
+                XCTAssertEqual(firstFrame.minX, watch.minX, accuracy: 1)
+                XCTAssertEqual(nextFrame.maxX, watch.maxX, accuracy: 1)
+                XCTAssertLessThanOrEqual(watch.maxY, firstFrame.minY)
+                XCTAssertLessThan(nextFrame.maxX, more.minX)
             }
         }
         attachScreenshot(app, name: "t22-no-data-card" + suffix)

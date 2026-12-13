@@ -73,12 +73,12 @@ struct MatchOverviewScreen: View {
         let columns = paired ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x3))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
         return columns {
-            summary(data, includesStory: paired)
+            summary(data, paired: paired)
             statistics(data, paired: paired)
         }
     }
 
-    private func summary(_ data: MatchOverviewSnapshot, includesStory: Bool) -> some View {
+    private func summary(_ data: MatchOverviewSnapshot, paired: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.x3) {
             header(data)
             Button(String(localized: "Watch match", table: "Sessions.MatchOverview")) {
@@ -93,23 +93,7 @@ struct MatchOverviewScreen: View {
                 .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
                 .accessibilityIdentifier("matchOverview.review")
             }
-            if includesStory { story(data) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private func story(_ data: MatchOverviewSnapshot) -> some View {
-        if !data.momentum.series.isEmpty {
-            MatchMomentumCard(snapshot: data) { id in
-                router.present(.replay(.init(session: session, point: id, filter: .all)))
-            }
-        }
-    }
-
-    private func statistics(_ data: MatchOverviewSnapshot, paired: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Space.x3) {
-            Text(String(localized: "Statistics for \(data.sideNames[data.focus] ?? "")", table: "Sessions.MatchOverview"))
-                .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+            if !paired { statisticsHeading(data) }
             let pair = paired
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x2))
                 : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
@@ -125,12 +109,31 @@ struct MatchOverviewScreen: View {
                 MatchOverviewMetric(identifier: "shots", label: localized("Shots"), stat: data.stat("shots.total"),
                                     definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
             }
-            pair {
-                MatchOverviewMetric(identifier: "firstServePointsWon", label: localized("First-serve points won"), stat: data.stat("firstServePointsWon", side: data.focus),
-                                    definition: localized("Points won by this side when its first serve was in, out of all such service points."))
-                MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
-                                    definition: localized("Reviewed points out of all played points before the match ended."))
+            if paired { story(data) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func story(_ data: MatchOverviewSnapshot) -> some View {
+        if !data.momentum.series.isEmpty {
+            MatchMomentumCard(snapshot: data) { id in
+                router.present(.replay(.init(session: session, point: id, filter: .all)))
             }
+        }
+    }
+
+    private func statisticsHeading(_ data: MatchOverviewSnapshot) -> some View {
+        Text(String(localized: "Statistics for \(data.sideNames[data.focus] ?? "")", table: "Sessions.MatchOverview"))
+            .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+    }
+
+    private func statistics(_ data: MatchOverviewSnapshot, paired: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.x3) {
+            if paired { statisticsHeading(data) }
+            MatchOverviewMetric(identifier: "firstServePointsWon", label: localized("First-serve points won"), stat: data.stat("firstServePointsWon", side: data.focus),
+                                definition: localized("Points won by this side when its first serve was in, out of all such service points."))
+            MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
+                                definition: localized("Reviewed points out of all played points before the match ended."))
             if !paired { story(data) }
             toggle($showsBreakdown, id: "breakdown", show: "Show serve and return statistics", hide: "Hide serve and return statistics")
             if showsBreakdown { breakdown(data) }
@@ -153,7 +156,7 @@ struct MatchOverviewScreen: View {
                 Text(localized(expanded.wrappedValue ? hide : show))
                     .font(.body.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: expanded.wrappedValue ? "chevron.up" : "chevron.down")
                     .accessibilityHidden(true)
             }
