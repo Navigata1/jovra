@@ -24,6 +24,13 @@ class PracticeTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun sessionsOffersExplicitPreviewWithoutOpeningMedia() {
+        destination("Sessions").performClick()
+        compose.onNode(hasText("Preview video") and hasClickAction()).assertIsDisplayed()
+        compose.onNode(hasText("Play") and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test
     fun practiceSurvivesNavigationAndUndoAndFinish() {
         destination("Record").performClick()
         fun tap(label: String) {

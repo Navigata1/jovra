@@ -107,6 +107,7 @@ internal fun Practice(tab: ShellDestination, navigate: (ShellDestination) -> Uni
             }
         }
         ShellDestination.Sessions -> {
+            VideoPreview()
             val sessions = log.completed
             if (sessions.isEmpty()) Text(stringResource(R.string.practice_none))
             for (index in sessions.indices.reversed()) {
