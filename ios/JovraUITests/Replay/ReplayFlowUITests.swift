@@ -52,6 +52,8 @@ final class ReplayFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["review.shots"].label.hasSuffix("—"))
         attachScreenshot(app, name: "replay-reviewed-correction")
         XCTAssertTrue(toast.waitForNonExistence(timeout: 8), "The corrected score remains after the notice leaves")
+        let sample = app.descendants(matching: .any)["replay.sample"].firstMatch
+        XCTAssertEqual(sample.label, "Sample video (synthetic)", "The scored video keeps its full spoken disclosure")
         try auditScreen(app, scrollIdentifier: "replay.scroll")
         app.buttons["replay.close"].tap(); app.terminate(); app.launch()
         app.buttons["tab.sessions"].tap()
