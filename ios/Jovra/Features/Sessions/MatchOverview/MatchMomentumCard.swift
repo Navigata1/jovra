@@ -198,9 +198,12 @@ private struct MomentumTable: View {
                             .accessibilityIdentifier("matchOverview.momentum.row.\(row.id)")
                     }
                 }
+                .scrollTargetLayout()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Space.screenMargin)
             }
+            // Keep the first visible point clear of the fixed Done control after scrolling.
+            .scrollTargetBehavior(.viewAligned)
         }
         .padding(.top, Space.x2)
         .accessibilityElement(children: .contain)
