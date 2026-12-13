@@ -1,3 +1,5 @@
+import CoreVideo
+import Foundation
 import Testing
 import JovraCore
 @testable import JovraVision
@@ -44,5 +46,70 @@ struct BaselineDetectorTests {
                 try BaselineDetector.detect(luma: input, width: 1280, height: 720)
             }
         }
+    }
+}
+
+
+private struct StillReader: AnalysisWindowReader {
+    let frame: AnalysisFrame?
+    let info = AnalysisMediaInfo(segments: [.init(startMs: 0, durationMs: 1000)], fingerprint: "synthetic-court")
+    func frames(in window: AnalysisWindow) -> AsyncThrowingStream<AnalysisFrame, any Error> {
+        AsyncThrowingStream { continuation in
+            if let frame { continuation.yield(frame) }
+            continuation.finish()
+        }
+    }
+    func audio(in window: AnalysisWindow) async throws -> AnalysisAudio? { nil }
+}
+
+extension BaselineDetectorTests {
+    private func runStage(_ pixels: [UInt8]?, planar: Bool = false) async throws -> AnalysisWindowResult<CourtProposal> {
+        var frame: AnalysisFrame?
+        if let pixels {
+            var buffer: CVPixelBuffer?
+            let attrs = [kCVPixelBufferBytesPerRowAlignmentKey: 1024] as CFDictionary
+            let format = planar ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_OneComponent8
+            let code = CVPixelBufferCreate(nil, 1280, 720, format, attrs, &buffer)
+            try #require(code == kCVReturnSuccess)
+            let image = try #require(buffer)
+            try #require(CVPixelBufferLockBaseAddress(image, []) == kCVReturnSuccess)
+            defer { CVPixelBufferUnlockBaseAddress(image, []) }
+            let address = planar ? CVPixelBufferGetBaseAddressOfPlane(image, 0) : CVPixelBufferGetBaseAddress(image)
+            let base = try #require(address)
+            let stride = planar ? CVPixelBufferGetBytesPerRowOfPlane(image, 0) : CVPixelBufferGetBytesPerRow(image)
+            try #require(stride > 1280)
+            try pixels.withUnsafeBytes { raw in
+                let source = try #require(raw.baseAddress)
+                for row in 0..<720 {
+                    base.advanced(by: row * stride).copyMemory(from: source.advanced(by: row * 1280), byteCount: 1280)
+                }
+            }
+            frame = AnalysisFrame(time: try MediaTime(value: 1, timescale: 30), pixelBuffer: image)
+        }
+        var state = AnalysisNoState()
+        return try await CourtProposalStage().analyse(.init(index: 0, segment: 0, startMs: 0, endMs: 1000),
+            media: StillReader(frame: frame), prior: AnalysisPriorOutputs([:]), state: &state)
+    }
+
+    @Test func readsPaddedFrameAndKeepsItsTimestamp() async throws {
+        guard case .analysed(let proposals) = try await runStage(scene()) else {
+            Issue.record("Expected one proposed court")
+            return
+        }
+        try #require(proposals.count == 1)
+        let expected = try MediaTime(value: 1, timescale: 30)
+        #expect(proposals[0].time == expected)
+        #expect(proposals[0].matrix.count == 9)
+    }
+
+    @Test func nativeBiPlanarFramesMatchTheMonochromeFixture() async throws {
+        let native = try await runStage(scene(), planar: true)
+        let fixture = try await runStage(scene())
+        #expect(native == fixture)
+    }
+
+    @Test func missingAndRejectedFramesAreDistinct() async throws {
+        #expect(try await runStage(nil) == .skipped(.noVideoFrames))
+        #expect(try await runStage(scene(sidelines: false)) == .skipped(.belowCaptureGuidance))
     }
 }
