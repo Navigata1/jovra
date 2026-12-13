@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import JovraCore
 import JovraMedia
 import XCTest
