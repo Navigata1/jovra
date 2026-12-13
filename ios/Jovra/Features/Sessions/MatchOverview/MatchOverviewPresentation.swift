@@ -24,6 +24,12 @@ struct MatchOverviewMetricPresentation {
 }
 
 enum MatchOverviewLabels {
+    /// On iPad the focused-side heading lives in the other column.
+    static func headline(_ metric: String, for data: MatchOverviewSnapshot, paired: Bool) -> String {
+        guard paired, let side = data.sideNames[data.focus], !side.isEmpty else { return metric }
+        return String(localized: "\(side): \(metric)", table: "Sessions.MatchOverview")
+    }
+
     /// Timeline set indexes are zero-based; the player's set numbers start at one.
     static func set(index: Int, locale: Locale = .autoupdatingCurrent) -> String {
         String(localized: "Set \(JovraFormat.count(index + 1, locale: locale))", table: "Sessions.MatchOverview", locale: locale)
