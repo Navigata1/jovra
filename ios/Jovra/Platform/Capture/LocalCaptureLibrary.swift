@@ -134,8 +134,9 @@ actor LocalCaptureLibrary: RecordingSink {
     }
 
     /// Library and processing cards use the same local file and display angle as Replay.
-    func poster(_ id: SessionID, relativePath: String, savedRotation: SessionSegmentRotationDegrees?,
-                time: CMTime, maximumSize: CGSize) async throws -> CGImage {
+    /// Only the URL lookup needs library isolation. Create and consume the AVAsset off the actor.
+    nonisolated func poster(_ id: SessionID, relativePath: String, savedRotation: SessionSegmentRotationDegrees?,
+                            time: CMTime, maximumSize: CGSize) async throws -> CGImage {
         let url = try await fileURL(id, relativePath: relativePath)
         let asset = try await ImportRotation.presentationAsset(AVURLAsset(url: url), saved: savedRotation)
         try Task.checkCancellation()
