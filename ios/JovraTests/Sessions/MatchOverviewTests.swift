@@ -39,6 +39,37 @@ final class MatchOverviewTests: XCTestCase {
 
     #if !SWIFT_PACKAGE
     @MainActor
+    func testStoryLinksOnlyWithinTheBundledExcerpt() throws {
+        let document = try demo(id: "6b8ca17b-856b-5644-b9aa-f1254551cd2d")
+        let media = try XCTUnwrap(ReplayPlaybackModel.bundledSampleMedia())
+        let story = MatchMomentum(try MatchOverviewSnapshot(document: document, sampleMedia: media))
+        // Only the first 20 s of this 63-minute session ship. Point two begins at 24.267 s.
+        let missing = SampleMediaCatalog(manifest: media.manifest, directory: nil)
+        let unavailable = MatchMomentum(try MatchOverviewSnapshot(document: document, sampleMedia: missing))
+        XCTAssertTrue(unavailable.rows.allSatisfy { $0.pointID == nil })
+        XCTAssertNotNil(story.rows.first?.pointID)
+        XCTAssertTrue(story.rows.count > 1)
+        XCTAssertTrue(story.rows.dropFirst().allSatisfy { $0.pointID == nil })
+    }
+
+    @MainActor
+    func testStoryKeepsGapAndUnfinishedSegmentPointsWithoutOfferingReplay() throws {
+        var document = try emptyMatch()
+        document.recording.mediaAvailable = true
+        document.recording.segments = [0, 3000, 6000].enumerated().map { i, start in
+            SessionSegment(id: "part-\(i)", index: i, file: .init(path: "originals/part-\(i).mp4"),
+                startMs: start, durationMs: 2000, frameRate: .init(num: 60, den: 1),
+                width: 640, height: 360, codec: .h264, hasAudio: false, finalized: i != 2)
+        }
+        document.match?.log = [0, 2000, 2500, 3000, 6000].enumerated().map { i, start in
+            .point(.init(id: UUID().uuidString, seq: i + 1, tStartMs: start, tEndMs: start + 100,
+                         reviewed: outcome(.a), reviewState: .reviewed))
+        }
+        let story = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        XCTAssertEqual(story.rows.map { $0.pointID != nil }, [true, false, false, true, false])
+    }
+
+    @MainActor
     func testMatchStoryPreservesScoringButOnlyLinksTimedRalliesToTheirEffectiveEvent() throws {
         var document = try demo()
         let penalty = UUID().uuidString, original = UUID().uuidString, correction = UUID().uuidString
@@ -50,10 +81,11 @@ final class MatchOverviewTests: XCTestCase {
             .point(.init(id: correction, seq: 4, supersedes: original, tStartMs: 1000, tEndMs: 2000,
                          reviewed: outcome(.b), reviewState: .reviewed))
         ]
-        let story = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        let media = try XCTUnwrap(ReplayPlaybackModel.bundledSampleMedia())
+        let story = MatchMomentum(try MatchOverviewSnapshot(document: document, sampleMedia: media))
         XCTAssertEqual(story.rows.map(\.balance), [1, 0, 1])
         XCTAssertEqual(story.rows.map(\.point), ["Penalty point 1", "Point 1", "Point 2"])
-        let links: [String?] = story.rows.map(\.pointID)
+        let links = story.rows.map { $0.pointID?.rawValue }
         XCTAssertEqual(links, [nil, correction, nil])
     }
 
@@ -230,7 +262,7 @@ final class MatchOverviewTests: XCTestCase {
             storage: .init(originals: .none, includeInDeviceBackup: false))
     }
 
-    private func demo() throws -> SessionDocument {
+    private func demo(id: String = "b75c57d3-04df-5b4d-b969-32ed5cbfd97a") throws -> SessionDocument {
         #if SWIFT_PACKAGE
         let folder = try XCTUnwrap(Bundle.module.url(forResource: "SampleLibrary", withExtension: "bundle"))
         #else
@@ -239,6 +271,6 @@ final class MatchOverviewTests: XCTestCase {
         let library = try SampleLibrary.load(from: folder.appendingPathComponent("library"),
             mediaManifest: folder.appendingPathComponent("media-manifest.json"),
             analysis: folder.appendingPathComponent("analysis"))
-        return try XCTUnwrap(library.sessions.first { $0.id == "b75c57d3-04df-5b4d-b969-32ed5cbfd97a" })
+        return try XCTUnwrap(library.sessions.first { $0.id == id })
     }
 }

@@ -30,7 +30,7 @@ struct MatchOverviewSnapshot: Sendable {
     let doublesServers: [DoublesServer]
     private let lines: [StatLine]
 
-    init(document: SessionDocument) throws {
+    init(document: SessionDocument, sampleMedia: SampleMediaCatalog? = nil) throws {
         try Task.checkCancellation()
         guard document.match != nil else { throw LoadError.notAMatch }
         let timeline = try ScoringEngine.fold(ScoringInput(session: document))
@@ -74,6 +74,16 @@ struct MatchOverviewSnapshot: Sendable {
         var targets = [String: StoryPoint]()
         let recording = document.recording
         let segments = recording.segments.filter(\.finalized)
+        // Sample sessions can have a full score log but only a short excerpt on disk.
+        let excerpt: Range<Int>?
+        if document.sample != nil, let sampleMedia,
+           let video = sampleMedia.manifest.media.first(where: { $0.sessionId == document.id && $0.role == .sessionVideo }),
+           case .available = sampleMedia.availability(mediaID: video.mediaId),
+           video.coversSessionMs.fromMs < video.coversSessionMs.toMs {
+            excerpt = video.coversSessionMs.fromMs..<video.coversSessionMs.toMs
+        } else {
+            excerpt = nil
+        }
         for point in timeline.points {
             if point.kind == .penaltyPoint {
                 penalties += 1
@@ -85,8 +95,7 @@ struct MatchOverviewSnapshot: Sendable {
                     if recording.mediaAvailable, !segments.isEmpty {
                         return segments.contains { start >= $0.startMs && start - $0.startMs < $0.durationMs }
                     }
-                    // Shipped sample movies live in the bundle, outside the recording directory.
-                    return document.sample != nil && start < (recording.durationMs ?? 0)
+                    return excerpt?.contains(start) == true
                 } ?? false
                 targets[point.id] = StoryPoint(number: played, penalty: false, replayID: playable ? point.id : nil)
             }

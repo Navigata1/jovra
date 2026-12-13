@@ -9,15 +9,15 @@ struct MatchMomentum {
     struct Row: Identifiable {
         let id: Int
         let target: MatchOverviewSnapshot.StoryPoint
-        var pointID: String? { target.replayID }
+        var pointID: PointID? { target.replayID.map { PointID(rawValue: $0) } }
         let setStart: Int?
         let won: Int
         let total: Int
         var balance: Int { won - (total - won) }
         var point: String {
             target.penalty
-                ? String(localized: "Penalty point \(target.number)", table: "Sessions.MatchOverview")
-                : String(localized: "Point \(target.number)", table: "Sessions.MatchOverview")
+                ? String(localized: "Penalty point \(JovraFormat.count(target.number))", table: "Sessions.MatchOverview")
+                : String(localized: "Point \(JovraFormat.count(target.number))", table: "Sessions.MatchOverview")
         }
         var notice: String? {
             pointID == nil ? String(localized: "\(point) · Replay unavailable", table: "Sessions.MatchOverview") : nil
@@ -56,9 +56,9 @@ struct MatchMomentum {
 
 struct MatchMomentumCard: View {
     let snapshot: MatchOverviewSnapshot
-    let play: (String) -> Void
+    let play: (PointID) -> Void
     @State private var showingTable = false
-    @State private var pendingPoint: String?
+    @State private var pendingPoint: PointID?
     @State private var unavailable: String?
 
     var body: some View {
@@ -218,7 +218,7 @@ private struct MomentumEvidence: View {
 private struct MomentumTable: View {
     let snapshot: MatchOverviewSnapshot
     let story: MatchMomentum
-    let play: (String) -> Void
+    let play: (PointID) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

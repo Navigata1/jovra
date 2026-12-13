@@ -8,39 +8,19 @@ final class MatchOverviewUITests: XCTestCase {
 
     @MainActor
     func testChartEndOpensTheLastScoringPoint() throws {
-        let app = XCUIApplication.jovra { $0.demo = .sample; $0.startRoute = "sessions" }
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-        defer { app.terminate() }
-        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 15))
-        let overview = app.buttons["library.overview.\(demoID)"]
-        try reveal(overview, in: app)
-        overview.tap()
+        let app = try openStory()
         let chart = app.descendants(matching: .any)["matchOverview.momentum.chart"]
         XCTAssertTrue(chart.waitForExistence(timeout: 10))
         try reveal(chart, in: app)
         chart.coordinate(withNormalizedOffset: .init(dx: 0.998, dy: 0.5)).tap()
-        XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10))
-        // The fixture's final point starts at 3,228,736 ms.
-        let title = app.staticTexts["replay.point.title"]
-        let expected = NSPredicate(format: "label == %@", "Point 124 · 3 shots")
-        let ready = XCTNSPredicateExpectation(predicate: expected, object: title)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 12), .completed)
-        XCTAssertEqual(app.staticTexts["replay.point.detail"].label, "Set 2 · Game 9 · Jon serving · 5–3, AD–40")
+        assertReplay(app, point: "Point 124 · 3 shots", detail: "Set 2 · Game 9 · Jon serving · 5–3, AD–40")
         XCTAssertTrue(app.staticTexts["replay.time"].label.hasPrefix("53:48"))
         attachScreenshot(app, name: "s10-story-last-point")
     }
 
     @MainActor
     func testMatchStoryTableOpensSecondPointInReplay() throws {
-        let app = XCUIApplication.jovra { $0.demo = .sample; $0.startRoute = "sessions" }
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-        defer { app.terminate() }
-        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 15))
-        let overview = app.buttons["library.overview.\(demoID)"]
-        try reveal(overview, in: app)
-        overview.tap()
+        let app = try openStory()
         let table = app.buttons["matchOverview.momentum.table"]
         XCTAssertTrue(table.waitForExistence(timeout: 10))
         try reveal(table, in: app)
@@ -49,15 +29,30 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(second.waitForExistence(timeout: 5))
         XCTAssertTrue(second.isHittable)
         second.tap()
-        XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10))
-        // The fixture's second point starts at 16,390 ms, with Jon serving at 15–0.
-        let title = app.staticTexts["replay.point.title"]
-        let expected = NSPredicate(format: "label == %@", "Point 2 · 2 shots")
-        let ready = XCTNSPredicateExpectation(predicate: expected, object: title)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 12), .completed)
-        XCTAssertEqual(app.staticTexts["replay.point.detail"].label, "Set 1 · Game 1 · Jon serving · 0–0, 15–0")
+        assertReplay(app, point: "Point 2 · 2 shots", detail: "Set 1 · Game 1 · Jon serving · 0–0, 15–0")
         XCTAssertTrue(app.staticTexts["replay.time"].label.contains("0:16"))
         attachScreenshot(app, name: "s10-story-second-point")
+    }
+
+    @MainActor private func openStory() throws -> XCUIApplication {
+        let app = XCUIApplication.jovra { $0.demo = .sample; $0.startRoute = "sessions" }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        addTeardownBlock { @MainActor in app.terminate() }
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 15))
+        let overview = app.buttons["library.overview.\(demoID)"]
+        try reveal(overview, in: app)
+        overview.tap()
+        return app
+    }
+
+    @MainActor private func assertReplay(_ app: XCUIApplication, point: String, detail: String) {
+        XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10))
+        let title = app.staticTexts["replay.point.title"]
+        let expected = NSPredicate(format: "label == %@", point)
+        let ready = XCTNSPredicateExpectation(predicate: expected, object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 12), .completed)
+        XCTAssertEqual(app.staticTexts["replay.point.detail"].label, detail)
     }
 
     @MainActor
