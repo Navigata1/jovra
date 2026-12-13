@@ -35,12 +35,18 @@ struct ProcessingStagePresentationTests {
 
     @Test("View session is available as soon as the original is saved, not before")
     func viewable() {
-        #expect(ProcessingStagePresentation.isViewable(.init(state: .saved)))
-        #expect(ProcessingStagePresentation.isViewable(.init(state: .savedWithGaps)))
-        #expect(ProcessingStagePresentation.isViewable(.init(state: .partial)))
-        #expect(ProcessingStagePresentation.isViewable(.init(state: .recording)) == false)
-        #expect(ProcessingStagePresentation.isViewable(.init(state: .missing)) == false)
-        #expect(ProcessingStagePresentation.isViewable(nil) == false)
+        let saved = ProcessingStagePresentation.isViewable(.init(state: .saved))
+        let withGaps = ProcessingStagePresentation.isViewable(.init(state: .savedWithGaps))
+        let partial = ProcessingStagePresentation.isViewable(.init(state: .partial))
+        let recording = ProcessingStagePresentation.isViewable(.init(state: .recording))
+        let missing = ProcessingStagePresentation.isViewable(.init(state: .missing))
+        let unknown = ProcessingStagePresentation.isViewable(nil)
+        #expect(saved)
+        #expect(withGaps)
+        #expect(partial)
+        #expect(!recording)
+        #expect(!missing)
+        #expect(!unknown)
     }
 
     @Test("no analyzer registered: the analyze stage says unavailable and why")

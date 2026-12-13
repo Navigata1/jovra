@@ -86,6 +86,54 @@ final class ProcessingQueueUITests: XCTestCase {
                             screenshot: "s07-replay-after-analysis-retry")
     }
 
+    /// A successful retry must not be the reason Replay opens. Keep the stage
+    /// failed throughout the accessibility audit and leave Retry untouched.
+    @MainActor
+    func testFailedAnalysisStillOpensTheOriginalBeforeRetryInDarkMode() throws {
+        let app = XCUIApplication.launchJovra {
+            $0.appearance = .dark
+            $0.library = .fresh
+            $0.processingAnalyzer = .failsOnce
+        }
+        recordAndOpenProcessing(app, title: "Before retry " + UUID().uuidString.prefix(6))
+        let analysis = stage("analyze", in: app)
+        XCTAssertTrue(waitFor(analysis, toStartWith: "Failed", timeout: 30))
+        XCTAssertTrue(app.buttons["processing.retry"].exists)
+        XCTAssertTrue(value(of: stage("prepareReplay", in: app)).hasPrefix("Done"))
+        try auditScreen(app, scrollIdentifier: "processing.scroll")
+        let view = app.buttons["processing.viewSession"]
+        for _ in 0..<6 where !view.isHittable { app.swipeUp() }
+        XCTAssertTrue(view.isHittable)
+        XCTAssertTrue(value(of: analysis).hasPrefix("Failed"))
+        XCTAssertTrue(app.buttons["processing.retry"].exists)
+        view.tap()
+        assertReplayCanStep(app, opened: "Replay opens with analysis still failed",
+                            screenshot: "s07-replay-before-analysis-retry")
+    }
+
+    @MainActor
+    func testPausedAnalysisRemainsPausedDuringTheLargestTextAudit() throws {
+        let app = XCUIApplication.launchJovra(contentSize: .accessibility5) {
+            $0.appearance = .dark
+            $0.library = .fresh
+            $0.processingAnalyzer = .steady
+        }
+        recordAndOpenProcessing(app, title: "Paused " + UUID().uuidString.prefix(6))
+        let pause = app.buttons["processing.pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 15))
+        for _ in 0..<8 where !pause.isHittable { app.swipeUp() }
+        XCTAssertTrue(pause.isHittable)
+        pause.tap()
+        let analysis = stage("analyze", in: app)
+        XCTAssertTrue(waitFor(analysis, toStartWith: "Paused", timeout: 10))
+        let held = try XCTUnwrap(percent(in: value(of: analysis)))
+        XCTAssertTrue(app.buttons["processing.resume"].exists)
+        try auditScreen(app, scrollIdentifier: "processing.scroll")
+        XCTAssertTrue(value(of: analysis).hasPrefix("Paused"))
+        XCTAssertEqual(percent(in: value(of: analysis)), held)
+        XCTAssertTrue(app.buttons["processing.resume"].exists)
+    }
+
     @MainActor
     func testWithNoAnalyzerRegisteredAnalysisIsUnavailableInLightDarkAndAX5() throws {
         let variants: [(LaunchConfiguration.Appearance, ContentSize?, String)] = [
