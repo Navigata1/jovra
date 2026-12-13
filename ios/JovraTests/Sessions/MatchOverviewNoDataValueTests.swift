@@ -23,11 +23,7 @@ struct MatchOverviewNoDataValueTests {
             let font = Font.system(size: fontSize, weight: .bold).monospacedDigit()
             let expected = measure(Text("No data", tableName: "Sessions.MatchOverview").font(font), width: 316)
             let actual = measure(MatchOverviewNoDataValue().font(font), width: 316)
-            #expect(actual.width.isFinite && actual.height.isFinite)
-            #expect(actual.width + 0.5 >= expected.width)
-            #expect(actual.width <= 316.5)
-            #expect(actual.height + 0.5 >= expected.height)
-            #expect(actual.height <= expected.height + 0.5)
+            checkAvailability(actual, expected: expected, within: 316)
         }
     }
 
@@ -40,12 +36,16 @@ struct MatchOverviewNoDataValueTests {
                 let font = Font.system(size: fontSize, weight: .bold).monospacedDigit()
                 let expected = measure(label.font(font), width: width)
                 let actual = measure(MatchOverviewNoDataValue(label: label).font(font), width: width)
-                #expect(actual.width.isFinite && actual.height.isFinite)
-                #expect(actual.width + 0.5 >= expected.width)
-                #expect(actual.width <= width + 0.5)
-                #expect(actual.height + 0.5 >= expected.height)
-                #expect(actual.height <= expected.height + 0.5)
+                checkAvailability(actual, expected: expected, within: width)
             }
         }
+    }
+
+    private func checkAvailability(_ actual: CGSize, expected: CGSize, within width: CGFloat) {
+        #expect(actual.width.isFinite && actual.height.isFinite)
+        #expect(actual.width + 0.5 >= expected.width)
+        #expect(actual.width <= width + 0.5)
+        #expect(actual.height + 0.5 >= expected.height)
+        #expect(actual.height <= expected.height + 0.5)
     }
 }
