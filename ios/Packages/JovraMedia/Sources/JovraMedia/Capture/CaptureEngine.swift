@@ -50,6 +50,7 @@ public final class CaptureEngine: @unchecked Sendable {
     private var sessionID: String?
     private var clockOrigin = CMTime.zero
     private var latestVideoTime = CMTime.zero
+    private var pendingWithdrawal: SessionSegment?
     private var closedAwaitingVerification: (CaptureSegmentWriter, SessionSegment)?
     private var pendingGap: (startMs: Int, reason: SessionGapReason)?
     /// Rebuilds the engine attempts on its own per recording before leaving the choice to the player.
@@ -182,14 +183,30 @@ public final class CaptureEngine: @unchecked Sendable {
         }
         await source.stop()
         do { try await closeSegment(closing.0, segment: closing.1) }
-        catch { queue.sync { phase = .paused; emitStatus() }; throw error }
+        catch {
+            queue.sync {
+                if closing.0 == nil { pendingWithdrawal = closing.1 }
+                phase = .paused; emitStatus()
+            }
+            throw error
+        }
         queue.sync { phase = .paused; emitStatus() }
     }
+    /// Queue only. An interruption can predate both the first frame and a writable journal.
+    /// Until the exact empty intent is withdrawn, stay paused and retain the original gap.
+    private func retryEmptyWithdrawal() throws {
+        guard let pendingWithdrawal else { return }
+        guard let journal else { throw CaptureError.invalidState }
+        try journal.resolveEmptySegment(pendingWithdrawal, firstPictureMs: nil)
+        self.pendingWithdrawal = nil
+    }
+
     public func resume() async throws {
         // The system can suspend video decoding as the camera moves to the background.
         // The finished writer retains its file descriptor so the foreground checks the same file.
         let closed = try queue.sync {
             guard phase == .paused else { throw CaptureError.invalidState }
+            try retryEmptyWithdrawal()
             phase = .pausing
             return closedAwaitingVerification
         }
@@ -217,6 +234,7 @@ public final class CaptureEngine: @unchecked Sendable {
     @discardableResult public func stop() async throws -> SessionRecording {
         let closing = try queue.sync { () throws -> (CaptureSegmentWriter?, SessionSegment?) in
             guard phase == .recording || phase == .paused else { throw CaptureError.invalidState }
+            try retryEmptyWithdrawal()
             phase = .stopping
             let result = (writer, segment); writer = nil; segment = nil; return result
         }

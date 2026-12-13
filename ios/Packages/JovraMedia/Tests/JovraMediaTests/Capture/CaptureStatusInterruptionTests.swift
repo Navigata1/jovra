@@ -284,7 +284,11 @@ private actor RetainingCamera: CaptureSource {
     private let camera: FixtureCamera
     private var oldSample: (@Sendable (CaptureSample) throws -> Void)?
     private var oldFailure: (@Sendable (any Error) -> Void)?
-    init(camera: FixtureCamera) { self.camera = camera }
+    private let interruptOnStart: Bool
+    init(camera: FixtureCamera, interruptOnStart: Bool = true) {
+        self.camera = camera
+        self.interruptOnStart = interruptOnStart
+    }
 
     func prepare(preset: CapturePreset, microphone: SessionRecordingMicrophone) async throws -> CaptureSourceFormat {
         try await camera.prepare(preset: preset, microphone: microphone)
@@ -295,7 +299,7 @@ private actor RetainingCamera: CaptureSource {
         guard let oldSample, let oldFailure else {
             self.oldSample = onSample
             self.oldFailure = onFailure
-            onFailure(CaptureSourceFailure.interrupted)
+            if interruptOnStart { onFailure(CaptureSourceFailure.interrupted) }
             return
         }
         try await camera.start(at: time, onSample: { sample in
@@ -323,4 +327,44 @@ private actor RetainingCamera: CaptureSource {
     #expect(saved.segments.map(\.startMs) == [2000])
     #expect(saved.gaps == [.init(startMs: 0, endMs: 2000, reason: .interruption)])
     #expect(try await decodeCaptureToEnd(folder.appendingPathComponent("originals/segment-0.mp4")).videoFrames == 30)
+}
+
+@Test(.timeLimit(.minutes(1)), arguments: [false, true])
+func emptyInterruptionRetriesJournalWithdrawal(resume: Bool) async throws {
+    let files = FileManager.default
+    let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? files.removeItem(at: folder) }
+    let clock = VirtualCaptureClock()
+    let camera = FixtureCamera(url: try fixtureURL(), duration: CMTime(value: 1, timescale: 1), clock: clock)
+    let source = RetainingCamera(camera: camera, interruptOnStart: false)
+    let engine = CaptureEngine(source: source, clock: clock, sink: DiscardingSink())
+    try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .denied)
+    try await engine.start(sessionID: "empty-fault", folder: folder)
+    let wal = folder.appendingPathComponent("capture-journal.json")
+    let copy = folder.appendingPathComponent("retained.json")
+    try files.moveItem(at: wal, to: copy)
+    try files.createDirectory(at: wal, withIntermediateDirectories: false)
+    await #expect(throws: CaptureJournalError.self) { try await engine.interrupt(reason: .backgrounded) }
+    await #expect(throws: CaptureJournalError.self) { try await engine.resume() }
+    await #expect(throws: CaptureJournalError.self) { try await engine.stop() }
+    #expect(engine.status.phase == .paused)
+    #expect(engine.status.savedThrough == nil)
+    try files.removeItem(at: wal)
+    try files.moveItem(at: copy, to: wal)
+    clock.advance(by: CMTime(value: 5, timescale: 1))
+    if resume {
+        try await engine.resume()
+        try await camera.waitUntilFinished()
+        let saved = try await engine.stop()
+        #expect(saved.gaps == [.init(startMs: 0, endMs: 5000, reason: .backgrounded)])
+        #expect(saved.segments.map(\.startMs) == [5000])
+        let part = try #require(saved.segments.first)
+        #expect(part.finalized)
+        #expect(try await decodeCaptureToEnd(folder.appendingPathComponent(part.file.path)).videoFrames == 30)
+    } else {
+        await #expect(throws: CaptureError.noVideo) { try await engine.stop() }
+        let snapshot = try CaptureJournal.open(url: wal).snapshot()
+        #expect(snapshot.segments.isEmpty)
+        #expect(!snapshot.finished)
+    }
 }
