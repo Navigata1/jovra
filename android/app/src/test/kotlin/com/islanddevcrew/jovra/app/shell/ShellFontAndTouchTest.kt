@@ -104,7 +104,7 @@ class ShellFontAndTouchTest {
                 hasTextExactly(selected) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and textLayout,
                 useUnmergedTree = true,
             )
-            val subtitle = compose.onNode(hasTextExactly(mapOf("Home" to "Serve practice", "Record" to "Log a serve", "Insights" to "Serve accuracy", "Profile" to "Practice settings", "Sessions" to "Practice history").getValue(selected)) and textLayout, useUnmergedTree = true)
+            val subtitle = compose.onNode(hasTextExactly(expectedSubtitle(selected)) and textLayout, useUnmergedTree = true)
             assertReadable(heading, "$selected heading")
             assertReadable(subtitle, "$selected subtitle")
             for (body in listOf(heading, subtitle)) {
