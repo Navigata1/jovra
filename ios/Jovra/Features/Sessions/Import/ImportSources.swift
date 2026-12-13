@@ -2,6 +2,7 @@ import CoreTransferable
 import Foundation
 import JovraCore
 import JovraMedia
+import Synchronization
 import UniformTypeIdentifiers
 
 /// The three source tiles on "Bring your game in" (story 101).
@@ -65,14 +66,22 @@ extension SessionRecording {
 /// App-owned temporary folders for files the Photos picker hands over. The picker deletes its own copy when
 /// the transfer handler returns, so each file is copied here inside the handler and removed after import.
 enum ImportInbox {
+    private struct Transfer: Sendable {
+        let root: DurableDirectory.Identity
+        let folder: DurableDirectory.Identity
+    }
+    private static let active = Mutex<[String: Transfer]>([:])
+
     static var root: URL { FileManager.default.temporaryDirectory.appendingPathComponent("ImportInbox", isDirectory: true) }
 
     static func newFolder(in directory: URL = root) throws -> URL {
         sweep()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        _ = try DurableDirectory.identity(of: directory)
+        let parent = try DurableDirectory.identity(of: directory)
         let folder = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let transfer = Transfer(root: parent, folder: try DurableDirectory.identity(of: folder))
+        active.withLock { $0[folder.standardizedFileURL.path] = transfer }
         return folder
     }
 
@@ -92,7 +101,9 @@ enum ImportInbox {
             let folder = url.standardizedFileURL.deletingLastPathComponent()
             guard UUID(uuidString: folder.lastPathComponent) != nil,
                   folder.deletingLastPathComponent().path == root.standardizedFileURL.path,
-                  (try? DurableDirectory.identity(of: root)) != nil else { continue }
+                  let transfer = active.withLock({ $0.removeValue(forKey: folder.path) }),
+                  (try? DurableDirectory.identity(of: root)) == transfer.root,
+                  (try? DurableDirectory.identity(of: folder)) == transfer.folder else { continue }
             try? FileManager.default.removeItem(at: folder)
         }
     }

@@ -250,6 +250,20 @@ final class ImportModelTests: XCTestCase {
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: unrelated.path), [original.lastPathComponent])
     }
 
+    func testInboxCleanupRefusesAReplacedTransferFolder() throws {
+        let fm = FileManager.default
+        let folder = try ImportInbox.newFolder()
+        let moved = folder.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+        try fm.moveItem(at: folder, to: moved)
+        defer { try? fm.removeItem(at: moved) }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: folder) }
+        let replacement = folder.appendingPathComponent("copy.mov")
+        try Data([1]).write(to: replacement)
+        ImportInbox.remove([replacement])
+        XCTAssertTrue(fm.fileExists(atPath: replacement.path))
+    }
+
     /// Process death mid-import, simulated in process: the first library's import is frozen with its staged
     /// copy and document on disk (never published); a second library on the same root is the relaunch.
     func testRelaunchAfterDeathMidImportLeavesTheCompletedSessionAndNoPartialFolder() async throws {
