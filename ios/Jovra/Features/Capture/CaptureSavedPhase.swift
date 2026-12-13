@@ -23,8 +23,8 @@ struct CaptureSavedPhase: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("capture.saved")
             VStack(alignment: .leading, spacing: Space.x1) {
-                if let duration = recording.durationMs {
-                    Text(verbatim: CaptureRecordingCopy.savedThrough(duration))
+                if let last = recording.segments.last(where: \.finalized) {
+                    Text(verbatim: CaptureRecordingCopy.savedThrough(last.startMs + last.durationMs))
                         .font(.body.monospacedDigit())
                         .foregroundStyle(.jovra(.textPrimary))
                         .accessibilityIdentifier("capture.saved.duration")
@@ -38,8 +38,7 @@ struct CaptureSavedPhase: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("capture.saved.reason")
                 }
-                Text(recording.gaps.isEmpty ? String(localized: "Saved in one piece. Nothing is missing.", table: "Capture")
-                     : String(localized: "Saved with gaps. Everything outside these gaps is in your video.", table: "Capture"))
+                Text(verbatim: CaptureRecordingCopy.savedState(recording))
                     .font(.jovraBody)
                     .foregroundStyle(.jovra(.textSecondary))
                     .fixedSize(horizontal: false, vertical: true)

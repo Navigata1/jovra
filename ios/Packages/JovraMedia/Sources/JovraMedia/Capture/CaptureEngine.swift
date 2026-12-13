@@ -32,6 +32,7 @@ public final class CaptureEngine: @unchecked Sendable {
     private let source: any CaptureSource
     private let clock: any CaptureClock
     private let sink: any RecordingSink
+    private let decodeSegment: @Sendable (URL) async throws -> DecodedCapture
     private let budget: any DeviceBudget
     private var lastBudget: DeviceBudgetSnapshot?
     private let queue = DispatchQueue(label: "com.islanddevcrew.jovra.capture")
@@ -46,14 +47,22 @@ public final class CaptureEngine: @unchecked Sendable {
     private var sessionID: String?
     private var clockOrigin = CMTime.zero
     private var latestVideoTime = CMTime.zero
+    private var closedAwaitingVerification: (CaptureSegmentWriter, SessionSegment)?
     private var pendingGap: (startMs: Int, reason: SessionGapReason)?
     /// Rebuilds the engine attempts on its own per recording before leaving the choice to the player.
     static let automaticRebuildLimit = 3
     private var automaticRebuilds = 0
     private var continuations: [UUID: AsyncStream<CaptureStatus>.Continuation] = [:]
 
-    public init(source: any CaptureSource, clock: any CaptureClock = RealtimeCaptureClock(), sink: any RecordingSink,
+    public convenience init(source: any CaptureSource, clock: any CaptureClock = RealtimeCaptureClock(), sink: any RecordingSink,
                 budget: any DeviceBudget = LiveDeviceBudget(), activity: CaptureActivity = CaptureActivity()) {
+        self.init(source: source, clock: clock, sink: sink, budget: budget, activity: activity,
+                  decodeSegment: { try await decodeCaptureToEnd($0) })
+    }
+    init(source: any CaptureSource, clock: any CaptureClock, sink: any RecordingSink,
+         budget: any DeviceBudget = LiveDeviceBudget(), activity: CaptureActivity = CaptureActivity(),
+         decodeSegment: @escaping @Sendable (URL) async throws -> DecodedCapture) {
+        self.decodeSegment = decodeSegment
         self.source = source; self.clock = clock; self.sink = sink; self.budget = budget; self.activity = activity
     }
     public var status: CaptureStatus { queue.sync { makeStatus() } }
@@ -89,6 +98,7 @@ public final class CaptureEngine: @unchecked Sendable {
             guard phase == .ready else { throw CaptureError.invalidState }
             guard (lastBudget?.freeBytes ?? 0) >= 32 * 1024 * 1024 else { throw CaptureError.storageUnavailable }
             self.sessionID = sessionID; self.sessionFolder = folder; self.clockOrigin = clock.now(); latestVideoTime = .zero
+            closedAwaitingVerification = nil; pendingGap = nil
             automaticRebuilds = 0
             journal = try CaptureJournal(url: folder.appendingPathComponent("capture-journal.json"), sessionID: sessionID,
                                          mode: source.mode, microphone: microphone)
@@ -156,14 +166,29 @@ public final class CaptureEngine: @unchecked Sendable {
         queue.sync { phase = .paused; emitStatus() }
     }
     public func resume() async throws {
-        let time = try queue.sync { () throws -> CMTime in
-            guard phase == .paused, let journal, let gap = pendingGap else { throw CaptureError.invalidState }
-            let now = CMTimeSubtract(clock.now(), clockOrigin)
-            let end = max(gap.startMs, Int(now.convertScale(1000, method: .roundHalfAwayFromZero).value))
-            try journal.appendGap(SessionGap(startMs: gap.startMs, endMs: end, reason: gap.reason))
-            let time = CMTime(value: Int64(end), timescale: 1000)
-            try openSegment(at: time); pendingGap = nil; latestVideoTime = time; phase = .recording; emitStatus()
-            return time
+        // The system can suspend video decoding as the camera moves to the background.
+        // The finished writer retains its file descriptor so the foreground checks the same file.
+        let closed = try queue.sync {
+            guard phase == .paused else { throw CaptureError.invalidState }
+            phase = .pausing
+            return closedAwaitingVerification
+        }
+        let time: CMTime
+        do {
+            if let closed { try await verifyClosedSegment(closed.0, segment: closed.1) }
+            time = try queue.sync {
+                guard let gap = pendingGap else { throw CaptureError.invalidState }
+                let now = CMTimeSubtract(clock.now(), clockOrigin)
+                let start = max(gap.startMs, confirmedMilliseconds())
+                let end = max(start, Int(now.convertScale(1000, method: .roundHalfAwayFromZero).value))
+                let time = CMTime(value: Int64(end), timescale: 1000)
+                try openSegment(at: time, after: SessionGap(startMs: start, endMs: end, reason: gap.reason))
+                pendingGap = nil; latestVideoTime = time; phase = .recording; emitStatus()
+                return time
+            }
+        } catch {
+            queue.sync { phase = .paused; emitStatus() }
+            throw error
         }
         do { try await startSource(at: time) }
         catch { try? await interrupt(reason: .cameraError); throw error }
@@ -177,11 +202,16 @@ public final class CaptureEngine: @unchecked Sendable {
         await source.stop()
         do {
             if let writer = closing.0, let segment = closing.1 { try await closeSegment(writer, segment: segment) }
+            else if let closed = queue.sync(execute: { closedAwaitingVerification }) {
+                // Stop retains the partial recording when foreground verification still fails.
+                try? await verifyClosedSegment(closed.0, segment: closed.1)
+            }
             let record = try queue.sync { () throws -> SessionRecording in
                 guard let journal else { throw CaptureError.invalidState }
                 if let gap = pendingGap {
                     let now = Int(CMTimeSubtract(clock.now(), clockOrigin).convertScale(1000, method: .roundHalfAwayFromZero).value)
-                    try journal.appendGap(SessionGap(startMs: gap.startMs, endMs: max(gap.startMs, now), reason: gap.reason))
+                    let start = max(gap.startMs, confirmedMilliseconds())
+                    try journal.appendGap(SessionGap(startMs: start, endMs: max(start, now), reason: gap.reason))
                     pendingGap = nil
                 }
                 try journal.finish(); phase = .stopped; emitStatus()
@@ -251,7 +281,11 @@ public final class CaptureEngine: @unchecked Sendable {
             return time
         }
     }
-    private func openSegment(at time: CMTime) throws {
+    private func confirmedMilliseconds() -> Int {
+        guard let last = journal?.snapshot().segments.last else { return 0 }
+        return last.startMs + last.durationMs
+    }
+    private func openSegment(at time: CMTime, after gap: SessionGap? = nil) throws {
         guard let journal, let preset, let format, let folder = sessionFolder else { throw CaptureError.invalidState }
         let index = journal.snapshot().segments.count
         let segment = SessionSegment(id: "segment-\(index)", index: index,
@@ -262,23 +296,31 @@ public final class CaptureEngine: @unchecked Sendable {
         let destination = folder.appendingPathComponent(segment.file.path)
         let rootPath = folder.resolvingSymlinksInPath().standardizedFileURL.path + "/"
         guard destination.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(rootPath) else { throw CaptureError.storageUnavailable }
-        try journal.beginSegment(segment) // WAL intent precedes file creation.
+        try journal.beginSegment(segment, after: gap) // WAL intent precedes file creation.
+        // The previous gap is already durable alongside its new segment intent. If writer
+        // creation fails, a later Stop describes only the time after this attempt.
+        if let gap { pendingGap = (gap.endMs, .cameraError) }
         writer = try CaptureSegmentWriter(url: folder.appendingPathComponent(segment.file.path), segment: segment,
                                           preset: preset, format: format, sessionStart: time, journal: journal)
         self.segment = segment
     }
     private func closeSegment(_ writer: CaptureSegmentWriter, segment: SessionSegment) async throws {
         try await writer.finish()
+        queue.sync { closedAwaitingVerification = (writer, segment) }
+        try await verifyClosedSegment(writer, segment: segment)
+    }
+    private func verifyClosedSegment(_ writer: CaptureSegmentWriter, segment: SessionSegment) async throws {
+        try writer.synchronizeMediaLocation()
         guard let folder = queue.sync(execute: { sessionFolder }), let journal = queue.sync(execute: { journal }) else { throw CaptureError.invalidState }
         let url = folder.appendingPathComponent(segment.file.path)
-        let decoded = try await decodeCaptureToEnd(url)
-        let handle = try FileHandle(forReadingFrom: url)
-        try handle.synchronize(); try handle.close()
+        let decoded = try await decodeSegment(url)
+        try writer.synchronizeMediaLocation()
         let bytes = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         let confirmed = CMTimeAdd(CMTime(value: Int64(segment.startMs), timescale: 1000), decoded.duration)
         try journal.confirmDurableMedia(segmentID: segment.id, segmentDurationMs: Int(decoded.duration.convertScale(1000, method: .roundHalfAwayFromZero).value),
             sessionTime: MediaTime(value: confirmed.value, timescale: confirmed.timescale), bytes: bytes)
         try journal.finalizeSegment(id: segment.id)
+        queue.sync { closedAwaitingVerification = nil }
     }
     private func makeStatus() -> CaptureStatus {
         CaptureStatus(phase: phase, recordingTime: try? MediaTime(value: latestVideoTime.value, timescale: latestVideoTime.timescale),

@@ -43,7 +43,14 @@ struct VideoSurface<TopLeading: View, TopTrailing: View, BottomBar: View>: View 
             if dynamicTypeSize.isAccessibilitySize {
                 // At the largest text sizes overlay labels would cover the picture or clip: they sit above it.
                 VStack(alignment: .leading, spacing: Space.x1) {
-                    topRow
+                    ViewThatFits(in: .horizontal) {
+                        topRow.fixedSize(horizontal: true, vertical: false)
+                        // Keep the score and Sample wording at their full text sizes when a row cannot fit.
+                        VStack(alignment: .leading, spacing: Space.x1) {
+                            topLeading()
+                            topTrailing()
+                        }
+                    }
                     surface
                 }
             } else {
@@ -202,5 +209,23 @@ struct PlayerLayerView: UIViewRepresentable {
 
     func updateUIView(_ view: LayerView, context: Context) {
         if view.playerLayer.player !== player { view.playerLayer.player = player }
+    }
+}
+
+extension View {
+    /// Keep the native status readable even in landscape full-screen Replay.
+    func playbackSoundNotice(isPlayingWithoutSound: Bool) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            if isPlayingWithoutSound {
+                Text("Playing without sound", tableName: "DesignSystem.Video")
+                    .font(.jovraCaption)
+                    .foregroundStyle(.jovra(.textPrimary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Space.x1)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.jovra(.surface))
+                    .accessibilityIdentifier("playback.withoutSound")
+            }
+        }
     }
 }

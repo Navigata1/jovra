@@ -1,0 +1,124 @@
+{
+  "date": "2026-11-30",
+  "scope": "Natural endpoint-label height in Replay timeline; no anonymous audit attribution",
+  "relatedIssue": 596,
+  "baselineSource": "97c78f86460c42f5d17d66acad47c96cd51221a8",
+  "testedFixSource": "25b862564587cc49fb5305cf04ca966f97ced5e3",
+  "publicationCompositionSource": "a75f82433d2569ed5c68735d951b7e7d7d398f69",
+  "compositionBase": "2825621ffa2bbfb450674e855e27ad689e2dd73c",
+  "sourceSHA256": {
+    "ios/Jovra/Features/Replay/EventTimeline.swift": "3f15c80cee28891c626c2ebd0531fedd30d483d613d5e784f21cc8f1ee62252b",
+    "ios/JovraTests/Replay/ReplayTimelineLabelLayoutTests.swift": "7310f2379bf597ae3a8e1ac9b4dcb88f91648921954ec56610784740f187cc8d",
+    "ios/JovraUITests/CoreFlow/CoreFlowUITests.swift": "e2f8389b5179e8651d78ca1fd4d2ef8b4c211a55cbb3e83ac68f4ffaf3a28f59",
+    "ios/JovraUITests/Support/AccessibilityAuditing.swift": "fd69e116902367852c0bcbdbc88d48dc753d9fa931323986cc6d1ac9d933f22e"
+  },
+  "fixture": {
+    "proposalWidthPoints": 342,
+    "durationMilliseconds": 7000,
+    "syntheticPointCount": 4,
+    "sizes": [
+      "large",
+      "xxxLarge",
+      "accessibility5"
+    ],
+    "nativeDestination": "iPhone Duo simulator, iOS 27.2 build 24B91016s"
+  },
+  "baseline": {
+    "passed": 1,
+    "failed": 2,
+    "skipped": 0,
+    "expectedFailures": 0,
+    "assertionFailures": 4,
+    "qualification": "Assertions compare actual AX/line rectangles and independently measured natural text. Oversized line boxes alone do not prove painted text clipping."
+  },
+  "fixed": {
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "expectedFailures": 0,
+    "seconds": 4.816241025924683,
+    "testsByteIdenticalToBaseline": true,
+    "strictSignedProductFileCount": 209,
+    "postExecutionHashesUnchanged": true,
+    "strictDeepAppAndRunnerSignatureChecks": true,
+    "ownedSimulatorRestoredAppearanceAndShutdown": true
+  },
+  "measurements": [
+    {
+      "size": "AX5",
+      "oldRowHeight": 44,
+      "newRowHeight": 52.66666666666666,
+      "oldFollowingReadoutY": 176,
+      "newFollowingReadoutY": 184.66666666666666,
+      "actualEndpointPaintUnchanged": true,
+      "allEndpointInkInsideRow": true
+    },
+    {
+      "size": "large",
+      "oldRowHeight": 18,
+      "newRowHeight": 18,
+      "oldFollowingReadoutY": 150,
+      "newFollowingReadoutY": 150,
+      "actualEndpointPaintUnchanged": true,
+      "allEndpointInkInsideRow": true
+    },
+    {
+      "size": "xxxLarge",
+      "oldRowHeight": 18,
+      "newRowHeight": 23,
+      "oldFollowingReadoutY": 150,
+      "newFollowingReadoutY": 155,
+      "actualEndpointPaintUnchanged": true,
+      "allEndpointInkInsideRow": true
+    }
+  ],
+  "paintQualification": {
+    "baselineXXXAntialiasedPixelsOutsideRow": 50,
+    "physicalRowsOutside": 1,
+    "pointsOutside": 0.3333333333333333,
+    "baselineAX5PaintInsideRow": true,
+    "baselineMissingOrCollidingPaintedGlyphsObserved": false,
+    "fixAllPaintInsideRow": true,
+    "endpointPaintBoundsAndPixelsUnchanged": true,
+    "method": "Native drawHierarchy PNG decoded to RGB24 at 3 pixels/point; all non-white endpoint-strip pixels counted before following readout, no pixel masks."
+  },
+  "retainedSetupFailures": [
+    "Initial hosted marker lookup refused before geometry: zero of three passed; corrected test identifier lookup later measured the original product.",
+    "Premature artifact binding refused before admission.",
+    "Strict signature verification exceeded initial 30-second deadline; same frozen bytes subsequently passed with a bounded 120-second verification.",
+    "Unbuilt intermediate scaled-metric proposal superseded by actual text measurement."
+  ],
+  "rawReceiptSHA256": {
+    "03-baseline-native/summary.json": "633c3e99a8bf54c744250e9556f8a0caa2c946c20a1b9028951f0b2cd33aeb65",
+    "03-baseline-native/tests.json": "fb2c9a09eaeb2d5694b465488ea823c5c293e9e6e38e6e99c2602d487fc7c290",
+    "03-baseline-native/native.log": "6ceaed8daf11d120ec40acdf30fef4694005a1f19ea1665b788bc24f71529871",
+    "03-baseline-native/native-status.json": "73f90b8f5a489bf4a7a3ed8ec5d95cf69c66fba650e27e60d30b38a083f3834e",
+    "05-component-measurement/summary.json": "09cc484c28ed70f1b3da1b460528c5298a62f73b4eb1dae127f4115152aaf078",
+    "05-component-measurement/tests.json": "3990578a62525e7efa7abd6d51f9ee164906a74a6f9dff48f387b678841a2331",
+    "05-component-measurement/native.log": "f115ece9994cce52a1e6e04065ee8d4d8571adc4887d89c5420bb171b30bf2d8",
+    "05-component-measurement/native-status.json": "f183db6edde4db029326b2605afcc73e725a5a1cd6fa3326f13603b8ec145063",
+    "07-natural-layout-native/summary.json": "fa0ae036029f8a0107b88fa259e7bd71c96720d97589b95111adc4945cfde70a",
+    "07-natural-layout-native/tests.json": "a65b01d64fcf8f354b2b37df581b7948d2fc79d3a7737293a1938c41fe8e8b4b",
+    "07-natural-layout-native/native.log": "1e4343a4c22e3d54dcfa98ecf02c723cf5895bfefc6445b151b4e5ea1cf6fc6d",
+    "07-natural-layout-native/native-status.json": "9427342b17c81b86bd0eab5c1e2f8aa0962b9857263545414d8ae2093d067808",
+    "painted-glyph-measurement.json": "a8a06934d59b417460b70cd29c580d54115186a398edb14ce333df5c4d665107",
+    "painted-glyph-natural-layout.json": "8d9471ddb5e2c10440e0bddbfc79dccbf4234fd559e6f7a029200fb6c2402fcc",
+    "natural-layout-comparison.json": "3da4bbf922c2f9273c15cf8c2908b0a613d8af02fe333e3f5a0e9baf95e18ebd"
+  },
+  "imageSHA256": {
+    "s10-2026-11-30-timeline-xxxlarge-before.png": "ca07154b225f8bcf9204616eb0788acecedb5923abcb30affa8f52a981100370",
+    "s11-2026-11-30-timeline-xxxlarge-after.png": "f56de85cee2c45b5d09ca8b4226ab08f99c08643f4723c55f58bd4649684224c"
+  },
+  "remainingGates": [
+    "Original unchanged Duo CoreFlow queued; no original audit success claimed.",
+    "Fresh hosted Xcode 16.4 checks pending.",
+    "Composition with current main is source-only; native proof remains bound to the tested fix source.",
+    "Issue596 and Home562/581 remain open; no causal claim, physical-device, VoiceOver gesture, AudioGraph playback or horizontal long-clock coverage."
+  ],
+  "localSourceChecks": {
+    "l10nToolsLiteralCopyOwnership": "PASS",
+    "logSHA256": "3b7222a67d1ada5fa21283029d837b85f65a3011dea922cdedc3a73359e18c92",
+    "diffCheck": "PASS",
+    "exercisedSourcesUnchangedByMainComposition": true
+  }
+}

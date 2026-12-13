@@ -57,7 +57,7 @@ public final class CaptureJournal: @unchecked Sendable {
     }
     public func snapshot() -> CaptureJournalSnapshot { lock.withLock { state } }
 
-    public func beginSegment(_ segment: SessionSegment) throws {
+    public func beginSegment(_ segment: SessionSegment, after gap: SessionGap? = nil) throws {
         try update { state in
             let parts = segment.file.path.split(separator: "/", omittingEmptySubsequences: false)
             guard segment.index == state.segments.count, !state.segments.contains(where: { $0.id == segment.id }),
@@ -69,6 +69,15 @@ public final class CaptureJournal: @unchecked Sendable {
                   !segment.file.path.hasPrefix("/"), !parts.contains(".."), !parts.contains("."),
                   !parts.contains(""), segment.width > 0, segment.height > 0,
                   segment.frameRate.num > 0, segment.frameRate.den > 0 else { throw CaptureJournalError.invalidSegment }
+            if let gap {
+                guard let previous = state.segments.last,
+                      Decimal(gap.startMs) >= Decimal(previous.startMs) + Decimal(previous.durationMs),
+                      state.gaps.last.map({ gap.startMs >= $0.endMs }) ?? true,
+                      gap.endMs == segment.startMs, gap.endMs >= gap.startMs else {
+                    throw CaptureJournalError.invalidGap
+                }
+                state.gaps.append(gap)
+            }
             state.segments.append(segment)
         }
     }

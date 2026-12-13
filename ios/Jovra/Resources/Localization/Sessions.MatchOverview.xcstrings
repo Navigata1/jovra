@@ -1,6 +1,42 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Penalty point %@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Penalty point %@"}}}},
+    "%@ · Replay unavailable": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ · Replay unavailable"}}}},
+    "Open this point in Replay": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Open this point in Replay"}}}},
+    "Team A, player %lld · %@": {
+      "comment": "Server picker qualifier for doubles players with the same name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team A, player %lld · %@"
+          }
+        }
+      }
+    },
+    "Team B, player %lld · %@": {
+      "comment": "Server picker qualifier for doubles players with the same name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team B, player %lld · %@"
+          }
+        }
+      }
+    },
+    "%@ (you)": {
+      "comment": "Server picker qualifier for doubles players with the same name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (you)"
+          }
+        }
+      }
+    },
     "%@ of %@": {
       "localizations": {
         "en": {
@@ -31,6 +67,56 @@
         }
       }
     },
+    "0–4 strokes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0–4 strokes"
+          }
+        }
+      }
+    },
+    "5–8 strokes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5–8 strokes"
+          }
+        }
+      }
+    },
+    "9 or more strokes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "9 or more strokes"
+          }
+        }
+      }
+    },
+    "Aces": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aces"
+          }
+        }
+      }
+    },
+    "Aces recorded on this player’s serve.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aces recorded on this player’s serve."
+          }
+        }
+      }
+    },
     "Back to sessions": {
       "localizations": {
         "en": {
@@ -47,6 +133,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Based on %@ points"
+          }
+        }
+      }
+    },
+    "Break points converted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break points converted"
+          }
+        }
+      }
+    },
+    "Break points saved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break points saved"
+          }
+        }
+      }
+    },
+    "Break points won while returning out of all break point opportunities.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break points won while returning out of all break point opportunities."
+          }
+        }
+      }
+    },
+    "Break points won while serving out of all break points faced.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break points won while serving out of all break points faced."
           }
         }
       }
@@ -77,6 +203,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Done"
+          }
+        }
+      }
+    },
+    "Double faults": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double faults"
+          }
+        }
+      }
+    },
+    "Double faults recorded on this player’s serve.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double faults recorded on this player’s serve."
           }
         }
       }
@@ -117,6 +263,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "First-serve points won"
+          }
+        }
+      }
+    },
+    "Forced errors": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forced errors"
+          }
+        }
+      }
+    },
+    "Hide point endings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide point endings"
+          }
+        }
+      }
+    },
+    "Hide rally lengths": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide rally lengths"
+          }
+        }
+      }
+    },
+    "Hide serve and return statistics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide serve and return statistics"
+          }
+        }
+      }
+    },
+    "Hide serve statistics by player": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide serve statistics by player"
           }
         }
       }
@@ -211,6 +407,46 @@
         }
       }
     },
+    "Played points with a recorded rally length of at least nine strokes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Played points with a recorded rally length of at least nine strokes."
+          }
+        }
+      }
+    },
+    "Played points with a recorded rally length of five to eight strokes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Played points with a recorded rally length of five to eight strokes."
+          }
+        }
+      }
+    },
+    "Played points with a recorded rally length of zero to four strokes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Played points with a recorded rally length of zero to four strokes."
+          }
+        }
+      }
+    },
+    "Played points without a recorded rally length.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Played points without a recorded rally length."
+          }
+        }
+      }
+    },
     "Points": {
       "localizations": {
         "en": {
@@ -221,12 +457,92 @@
         }
       }
     },
+    "Points played while this player served.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points played while this player served."
+          }
+        }
+      }
+    },
+    "Points the serving team won after this player landed a first serve, out of all such points.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points the serving team won after this player landed a first serve, out of all such points."
+          }
+        }
+      }
+    },
+    "Points the serving team won out of all points this player served.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points the serving team won out of all points this player served."
+          }
+        }
+      }
+    },
+    "Points this side lost with a recorded forced error.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points this side lost with a recorded forced error."
+          }
+        }
+      }
+    },
+    "Points this side lost with a recorded unforced error.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points this side lost with a recorded unforced error."
+          }
+        }
+      }
+    },
+    "Points this side won with a recorded winner, excluding aces and service winners.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points this side won with a recorded winner, excluding aces and service winners."
+          }
+        }
+      }
+    },
     "Points won": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Points won"
+          }
+        }
+      }
+    },
+    "Points won after a 1st-serve fault": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points won after a 1st-serve fault"
+          }
+        }
+      }
+    },
+    "Points won after a first-serve fault. The denominator includes double faults.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points won after a first-serve fault. The denominator includes double faults."
           }
         }
       }
@@ -251,6 +567,26 @@
         }
       }
     },
+    "Points won while returning out of all return points played.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points won while returning out of all return points played."
+          }
+        }
+      }
+    },
+    "Points won while serving out of all service points played.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points won while serving out of all service points played."
+          }
+        }
+      }
+    },
     "Racket contacts in live play. Only points with a recorded stroke count contribute.": {
       "localizations": {
         "en": {
@@ -261,12 +597,42 @@
         }
       }
     },
+    "Rally length counts the serve and excludes the final error.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally length counts the serve and excludes the final error."
+          }
+        }
+      }
+    },
+    "Rally lengths for both sides": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally lengths for both sides"
+          }
+        }
+      }
+    },
     "Retirement": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Retirement"
+          }
+        }
+      }
+    },
+    "Return points won": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return points won"
           }
         }
       }
@@ -321,6 +687,106 @@
         }
       }
     },
+    "Second serves in": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second serves in"
+          }
+        }
+      }
+    },
+    "Second serves in out of this player’s recorded second serves.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second serves in out of this player’s recorded second serves."
+          }
+        }
+      }
+    },
+    "Server": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server"
+          }
+        }
+      }
+    },
+    "Service points": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service points"
+          }
+        }
+      }
+    },
+    "Service points recorded as aces for this side.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service points recorded as aces for this side."
+          }
+        }
+      }
+    },
+    "Service points recorded as double faults for this side.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service points recorded as double faults for this side."
+          }
+        }
+      }
+    },
+    "Service points recorded as service winners for this side.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service points recorded as service winners for this side."
+          }
+        }
+      }
+    },
+    "Service points won": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service points won"
+          }
+        }
+      }
+    },
+    "Service winners": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service winners"
+          }
+        }
+      }
+    },
+    "Service winners recorded on this player’s serve.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service winners recorded on this player’s serve."
+          }
+        }
+      }
+    },
     "Set %@": {
       "localizations": {
         "en": {
@@ -337,6 +803,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shots"
+          }
+        }
+      }
+    },
+    "Show point endings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show point endings"
+          }
+        }
+      }
+    },
+    "Show rally lengths": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show rally lengths"
+          }
+        }
+      }
+    },
+    "Show serve and return statistics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show serve and return statistics"
+          }
+        }
+      }
+    },
+    "Show serve statistics by player": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show serve statistics by player"
           }
         }
       }
@@ -391,6 +897,26 @@
         }
       }
     },
+    "Unforced errors": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unforced errors"
+          }
+        }
+      }
+    },
+    "Unknown rally length": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown rally length"
+          }
+        }
+      }
+    },
     "Video length: %@": {
       "localizations": {
         "en": {
@@ -431,6 +957,16 @@
         }
       }
     },
+    "Winners": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Winners"
+          }
+        }
+      }
+    },
     "Your session has not been changed. Return to your sessions and try again.": {
       "localizations": {
         "en": {
@@ -440,7 +976,21 @@
           }
         }
       }
-    }
+    },
+    "Point %@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Point %@"}}}},
+    "%lld of %lld": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%lld of %lld"}}}},
+    "Match story": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Match story"}}}},
+    "Show as table": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Show as table"}}}},
+    "Point balance": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Point balance"}}}},
+    "%@ won %@. Balance %lld.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ won %@. Balance %lld."}}}},
+    "Point": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Point"}}}},
+    "Point 1": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Point 1"}}}},
+    "Time between recorded points · %@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Time between recorded points · %@"}}}},
+    "Across up to %lld recent points, %@ leads above zero and %@ leads below.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Across up to %lld recent points, %@ leads above zero and %@ leads below."}}}},
+    "%@ won %lld of the last %lld points.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ won %lld of the last %lld points."}}}},
+    "%@ · %@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ · %@"}}}},
+    "Dashed lines mark new sets.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Dashed lines mark new sets."}}}},
+    "%@ need review": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ need review"}}}}
   },
   "version": "1.0"
 }

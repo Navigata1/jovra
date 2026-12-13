@@ -6,10 +6,15 @@ final class CaptureFlowUITests: XCTestCase {
 
     @MainActor
     func testChosenFixtureCapturePausesMarksAndSavesWithoutAccountOrMicrophone() throws {
-        let app = XCUIApplication.launchJovra { $0.demo = .off }
+        let app = XCUIApplication.launchJovra {
+            $0.demo = .off
+            $0.permissions = [.microphone: .denied]
+        }
         app.startSinglesCapture(sessionName: "Court session")
         XCTAssertTrue(app.staticTexts["Simulator fixture camera"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["capture.sample"].exists)
+        XCTAssertTrue(app.staticTexts["Video only · Sound is off"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Video and sound"].exists)
         app.buttons["capture.start"].tap()
         XCTAssertTrue(app.staticTexts["capture.confirmedTime"].waitForExistence(timeout: 12))
         app.buttons["capture.markPoint"].tap()
@@ -29,6 +34,18 @@ final class CaptureFlowUITests: XCTestCase {
         try auditScreen(app)
         app.buttons["capture.close"].tap()
         XCTAssertTrue(app.buttons["tab.record"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testFramingShowsSoundWhenThePreparedFixtureHasAudio() {
+        let app = XCUIApplication.launchJovra {
+            $0.demo = .off
+            $0.permissions = [.microphone: .authorized]
+        }
+        app.startSinglesCapture(sessionName: "Audio preflight")
+        XCTAssertTrue(app.buttons["capture.start"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Video and sound"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Video only · Sound is off"].exists)
     }
 
     @MainActor
@@ -92,6 +109,22 @@ final class CaptureFlowUITests: XCTestCase {
         try auditScreen(app)
         app.buttons["capture.close"].tap()
         XCTAssertTrue(app.otherElements["tabBar"].waitForExistence(timeout: 5))
+    }
+
+    /// The capture screen is a cover. Its audit must never read the Home heading beneath it.
+    @MainActor
+    func testCaptureExcludesTheCoveredHomeHeadingUntilClose() {
+        let app = XCUIApplication.launchJovra {
+            $0.demo = .off
+            $0.library = .fresh
+            $0.startRoute = "capture"
+        }
+        XCTAssertTrue(app.staticTexts["capture.kind"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["capture.close"].isHittable)
+        XCTAssertFalse(app.heading("Home").exists, "Home must leave the accessibility tree while covered")
+        app.buttons["capture.close"].tap()
+        XCTAssertTrue(app.heading("Home").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.otherElements["tabBar"].exists)
     }
 
     @MainActor

@@ -20,7 +20,12 @@ public final class FramePlayer {
 
     private let player = AVPlayer()
     private var output: AVPlayerItemVideoOutput?
+    // Acquiring a pixel buffer consumes the new-frame signal on that output.
+    // A key press must never take the display poll's pending picture.
+    private var validationOutput: AVPlayerItemVideoOutput?
     private var poll: Task<Void, Never>?
+    // The clock is replaceable so tests can hold a display tick while a seek completes.
+    var waitForDisplayTick: @MainActor () async -> Void = { try? await Task.sleep(nanoseconds: 8_000_000) }
     private var endObserver: NSObjectProtocol?
     private var rotationDegrees = 0
     private let context = CIContext()
@@ -41,17 +46,21 @@ public final class FramePlayer {
         self.rotationDegrees = rotationDegrees
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .timeDomain
-        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        let attributes = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: attributes)
+        let validation = AVPlayerItemVideoOutput(pixelBufferAttributes: attributes)
         item.add(output)
+        item.add(validation)
         self.output = output
+        validationOutput = validation
         player.replaceCurrentItem(with: item)
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.setPlaying(false) }
         }
-        poll = Task { [weak self] in
+        poll = Task { [weak self, waitForDisplayTick] in
             while !Task.isCancelled {
                 self?.deliverNewFrame()
-                try? await Task.sleep(nanoseconds: 8_000_000)
+                await waitForDisplayTick()
             }
         }
         await seek(to: .zero)
@@ -65,6 +74,7 @@ public final class FramePlayer {
         player.pause()
         player.replaceCurrentItem(with: nil)
         output = nil
+        validationOutput = nil
         setPlaying(false)
     }
 
@@ -95,6 +105,14 @@ public final class FramePlayer {
     public func seek(to time: CMTime) async {
         let target = CMTimeClampToRange(time, range: CMTimeRange(start: .zero, duration: duration.isNumeric ? duration : .positiveInfinity))
         await AssetLoading.seek(player, to: target)
+    }
+
+    /// Resolve the picture covering a sound using the actual presentation timestamps,
+    /// including on variable-frame-rate recordings. No frame-rate estimate is needed.
+    func isShowing(_ displayed: CMTime, at target: CMTime) -> Bool {
+        var shown = CMTime.invalid
+        guard validationOutput?.copyPixelBuffer(forItemTime: target, itemTimeForDisplay: &shown) != nil else { return false }
+        return shown.isNumeric && CMTimeCompare(shown, displayed) == 0
     }
 
     public func currentTime() -> CMTime {

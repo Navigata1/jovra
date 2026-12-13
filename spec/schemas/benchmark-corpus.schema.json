@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "JOVRA synthetic benchmark corpus manifest (spec/benchmarks/corpus/manifest.json)",
-  "description": "Every clip of the rendered benchmark corpus (scripts/media/jovra_media/sets/corpus.py, T11) under its split. Tuning seeds tune estimators; held-out seeds are the only ones a gating run may use (ADR-0004). Written by scripts/media/render.py from the corpus ground truth and checked by scripts/spec/validate.py: every listed clip has committed ground truth with the same seed, split, kind and duration, no seed is in both splits, and the no-nudge footage (the denominator of camera-moved false alarms per hour) adds up to at least two hours.",
+  "description": "Every clip of the rendered benchmark corpus (scripts/media/jovra_media/sets/corpus.py, T11) under its split. Tuning seeds tune estimators; held-out seeds are the only ones a gating run may use (ADR-0004). Written by scripts/media/render.py from the corpus ground truth and checked by scripts/spec/validate.py: every listed clip has committed ground truth with the same seed, split, kind and duration, no seed is in both splits, and the held-out no-nudge footage alone covers at least two hours for measuring false alarms per hour.",
   "$comment": "Schema 1.0.0, added by T11.",
   "type": "object",
   "required": ["schemaVersion", "kind", "band", "set", "renderer", "kinds", "splits", "totals", "minimumNoNudgeMs"],
@@ -47,13 +47,13 @@
           "additionalProperties": false,
           "properties": {
             "tuning": {"type": "integer", "minimum": 0},
-            "heldOut": {"type": "integer", "minimum": 0},
+            "heldOut": {"type": "integer", "minimum": 7200000},
             "all": {"type": "integer", "minimum": 7200000}
           }
         }
       }
     },
-    "minimumNoNudgeMs": {"const": 7200000, "description": "At least 2 h of no-nudge footage (ticket T11)."}
+    "minimumNoNudgeMs": {"const": 7200000, "description": "At least 2 h of held-out no-nudge footage (T34, T35)."}
   },
   "$defs": {
     "corpusKind": {"enum": ["neighbourCourtClicks", "cameraNudges", "serves", "noNudge"]},

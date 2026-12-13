@@ -24,19 +24,25 @@ final class DeepLinkUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab.record"].isSelected, "the link opened capture from the Record tab")
     }
 
-    /// No session store exists yet (T08/T20), so there is no real match: the link opens the library.
+    /// An explicitly fresh library has no real match: the link opens the library.
     /// The newest-real-match rule is covered by AppRouterTests against a fixed library.
     @MainActor
     func testShowLastMatchWithAnEmptyLibraryOpensTheLibrary() throws {
         let app = XCUIApplication.launchJovra {
             $0.appearance = .light
+            $0.library = .fresh
             $0.startRoute = "replay"
         }
-        XCTAssertTrue(app.heading("Smart replay").waitForExistence(timeout: 8))
+        XCTAssertTrue(app.heading("Match replay").waitForExistence(timeout: 8))
+        let missing = app.staticTexts["replay.error"]
+        XCTAssertTrue(missing.waitForExistence(timeout: 8))
+        XCTAssertEqual(missing.label, "Couldn't open the session. Try again.")
 
         app.open(try XCTUnwrap(URL(string: "jovra://sessions/last-match")))
 
         XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["library.empty"].exists)
         XCTAssertTrue(app.buttons["tab.sessions"].isSelected)
     }
 }

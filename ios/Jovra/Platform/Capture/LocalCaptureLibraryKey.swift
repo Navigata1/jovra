@@ -13,17 +13,25 @@ enum LocalCaptureAvailability: Sendable {
 /// fixtures) and `-demo sample` (the shipped Sample library, installed through SampleContent).
 /// `-library relaunchable` starts an empty fixed temporary library; `-library relaunch` reopens it
 /// unchanged for process-interruption tests.
-/// `-importStall` (a T26 UI-test seam) only pauses an import just before it publishes; on its own it keeps
+/// In Debug, `-importStall` (a T26 UI-test seam) only pauses an import just before it publishes; on its own it keeps
 /// the library saved on the device.
 struct LocalCaptureLibraryKey: ServiceKey {
     static let defaultValue: LocalCaptureAvailability = resolve(.current)
     /// The fixed test library inside this app's temporary directory (V00).
     static let relaunchableFolder = "JOVRA-relaunchable"
     static func usesFake(_ configuration: LaunchConfiguration) -> Bool {
+        #if DEBUG
         usesTemporaryLibrary(configuration) || configuration.importStall
+        #else
+        usesTemporaryLibrary(configuration)
+        #endif
     }
     static func fake(for configuration: LaunchConfiguration) -> LocalCaptureAvailability {
+        #if DEBUG
         let stall: (@Sendable (SessionWriteCheckpoint) throws -> Void)? = configuration.importStall ? stallBeforePublishing : nil
+        #else
+        let stall: (@Sendable (SessionWriteCheckpoint) throws -> Void)? = nil
+        #endif
         guard usesTemporaryLibrary(configuration) else { return live(writeFault: stall) }
         let temporary = FileManager.default.temporaryDirectory
         switch configuration.library {
@@ -45,11 +53,13 @@ struct LocalCaptureLibraryKey: ServiceKey {
     }
     static func live() -> LocalCaptureAvailability { live(writeFault: nil) }
 
+    #if DEBUG
     /// The staged copy and its document are on disk but unpublished: the state a crash must clean up.
     @Sendable private static func stallBeforePublishing(_ checkpoint: SessionWriteCheckpoint) throws {
         guard case .documentRenamed(let url) = checkpoint, url.pathComponents.contains(".files-imports") else { return }
         Thread.sleep(forTimeInterval: 600)
     }
+    #endif
 
     private static func live(writeFault: (@Sendable (SessionWriteCheckpoint) throws -> Void)?) -> LocalCaptureAvailability {
         do {

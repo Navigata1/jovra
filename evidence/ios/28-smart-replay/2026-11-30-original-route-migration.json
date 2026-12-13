@@ -1,0 +1,381 @@
+{
+  "date": "2026-11-30",
+  "scope": "Original Replay route regression tests only; no product changes",
+  "base": "0e2399b1002c4e9a0addaba5a6095473f683fcdb",
+  "testedSourceHead": "32248e07e2c0e2c42bfbb6f5bad74278a9984d73",
+  "sourceInputsSHA256": {
+    "ios/JovraUITests/Navigation/DeepLinkUITests.swift": "dc6124e50857d68d5c0860b18953ec97ca0874ac8f8917fd55f5bb1d7cd923f6",
+    "ios/JovraUITests/Sessions/NativeLibraryUITests.swift": "01b7c4ab86bcef22ed392acc1151050e2db08f9e3c3e4dfa9b965ef45afd4742",
+    "ios/JovraUITests/Sessions/PartialRecoveryRelaunchUITests.swift": "2b36fde12211e75ee250b0113c5a876ada86ef6f718e2ca014ce35d29823f13e",
+    "ios/JovraUITests/Sessions/SessionLibraryUITests.swift": "cfc8da4fe625069e4925c1a8b67069f8c3cae1313e5a0dfd54f258f1ba1374b8",
+    "ios/JovraUITests/Support/ReplayJourneyControls.swift": "b4e9d33769405fcd0a5b941bdcada7229c24b413c7068c74f646acf00e5419b8"
+  },
+  "preservedHistoricalFailures": [
+    {
+      "device": "iPad",
+      "source": "f2900dfeb28efc129a46d5f1621944ac5b2170e7",
+      "result": "Failed",
+      "seconds": 34.934,
+      "assertion": "Stale Smart replay heading, after correct wording assertions",
+      "rawLogSHA256": "bbf9f14b1be94967bf954f77478df74f828a1c4497369d29fef671fb304212aa"
+    },
+    {
+      "device": "iPhone",
+      "source": "f2900dfeb28efc129a46d5f1621944ac5b2170e7",
+      "result": "Failed",
+      "seconds": 36.794,
+      "assertion": "Stale Smart replay heading, after correct wording assertions",
+      "rawLogSHA256": "fdec7a65319e2390b5e4326da81cbfa025745fbd9bbaa6b5b8913a75ff0ddfb5"
+    }
+  ],
+  "baselineQualification": "Test-only route-contract maintenance; existing genuine REDs executed at f290, not at the new base. Replay product bytes are identical to 0e; wording/resources differ. Other stale callsites identified in source, not claimed separately baseline-executed.",
+  "normalNativeCounts": {
+    "passedTests": 10,
+    "failedTests": 0,
+    "skippedTests": 0,
+    "expectedFailures": 0
+  },
+  "normalNativePhases": [
+    {
+      "phase": "normal-ipad-seed",
+      "counts": {
+        "passedTests": 1,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      },
+      "cases": [
+        {
+          "duration": "3m 49s",
+          "nodeIdentifier": "NativeLibraryUITests/testSavedFixtureRemainsInLibraryAfterRelaunchAndOpensReplay()",
+          "result": "Passed"
+        }
+      ],
+      "device": {
+        "modelName": "iPad Pro 11-inch (M5)",
+        "osVersion": "27.2",
+        "osBuildNumber": "24B8117",
+        "architecture": "arm64",
+        "platform": "iOS Simulator"
+      },
+      "artifactPostflight": "Unchanged frozen app, runner and embedded unit trees; strict deep signatures verified",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+        }
+      ],
+      "hashes": {
+        "summary": "eb99bb0b0ef59ef8e169d85af31285225844bb08ad17eccb6e2a4b275c0842d1",
+        "tests": "16d5db191676ded7fe53104f130ac622aa8218ba9855f3db9015f5ef3a0cae4b",
+        "sealedResult": "325083a18849341d3578b26f1fd182cf5c482904424a0c0853626adf6bfdc9e9",
+        "nativeLog": "36b63b45a6b563ce20c7a2ae04f21284eec440c7e1f2030e2ee3f4a5678c8ad7"
+      }
+    },
+    {
+      "phase": "normal-ipad-rest",
+      "counts": {
+        "passedTests": 4,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      },
+      "cases": [
+        {
+          "duration": "17s",
+          "nodeIdentifier": "DeepLinkUITests/testShowLastMatchWithAnEmptyLibraryOpensTheLibrary()",
+          "result": "Passed"
+        },
+        {
+          "duration": "3m 10s",
+          "nodeIdentifier": "NativeLibraryUITests/testRealStoredLibraryIsAccessibleAtAX5()",
+          "result": "Passed"
+        },
+        {
+          "duration": "19s",
+          "nodeIdentifier": "SessionLibraryUITests/testRecordFixtureSessionArgumentRecordsThroughTheEngineAndOpensReplay()",
+          "result": "Passed"
+        },
+        {
+          "duration": "20s",
+          "nodeIdentifier": "SessionLibraryUITests/testSavedRecordingCardOpensReplayWithTheLibraryInLandscape()",
+          "result": "Passed"
+        }
+      ],
+      "device": {
+        "modelName": "iPad Pro 11-inch (M5)",
+        "osVersion": "27.2",
+        "osBuildNumber": "24B8117",
+        "architecture": "arm64",
+        "platform": "iOS Simulator"
+      },
+      "artifactPostflight": "Unchanged frozen app, runner and embedded unit trees; strict deep signatures verified",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+        },
+        {
+          "issueType": "Runtime Warning",
+          "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+        }
+      ],
+      "hashes": {
+        "summary": "983813a26874962151335bb8c8c409b7694409f325e34d4890f585557df57469",
+        "tests": "e9c677fec884e648efd05c5ee6629964301edf1562133142e9da8357848c653a",
+        "sealedResult": "6ccef637fd5d4ba6a5dddac51151134d825856b96445763ca71d069118fede77",
+        "nativeLog": "e5cea67ae7d158c392d7ecd4cd23a649889e27920d2ea2c493baf0082d743ee0"
+      }
+    },
+    {
+      "phase": "normal-iphone-seed",
+      "counts": {
+        "passedTests": 1,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      },
+      "cases": [
+        {
+          "duration": "5m 40s",
+          "nodeIdentifier": "NativeLibraryUITests/testSavedFixtureRemainsInLibraryAfterRelaunchAndOpensReplay()",
+          "result": "Passed"
+        }
+      ],
+      "device": {
+        "modelName": "iPhone 17 Pro",
+        "osVersion": "27.2",
+        "osBuildNumber": "24B8117",
+        "architecture": "arm64",
+        "platform": "iOS Simulator"
+      },
+      "artifactPostflight": "Unchanged frozen app, runner and embedded unit trees; strict deep signatures verified",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+        }
+      ],
+      "hashes": {
+        "summary": "07b8a4652e9f9b6a1e1acb6a17c894ca3a75f04b1c83fe8c6492061d1a952f55",
+        "tests": "57326b49214616406be2c73746a8234ca7fc970bcf252e5a8a54ea05434af403",
+        "sealedResult": "9448271a24300988856ee25f216d9626e3f0a3803ff882fa1344ddeb0055ab67",
+        "nativeLog": "d084acfca0587d40119d3f4c342002e124f87514ce8af5285a1e50c952dc2104"
+      }
+    },
+    {
+      "phase": "normal-iphone-rest",
+      "counts": {
+        "passedTests": 4,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      },
+      "cases": [
+        {
+          "duration": "14s",
+          "nodeIdentifier": "DeepLinkUITests/testShowLastMatchWithAnEmptyLibraryOpensTheLibrary()",
+          "result": "Passed"
+        },
+        {
+          "duration": "6m 52s",
+          "nodeIdentifier": "NativeLibraryUITests/testRealStoredLibraryIsAccessibleAtAX5()",
+          "result": "Passed"
+        },
+        {
+          "duration": "17s",
+          "nodeIdentifier": "SessionLibraryUITests/testRecordFixtureSessionArgumentRecordsThroughTheEngineAndOpensReplay()",
+          "result": "Passed"
+        },
+        {
+          "duration": "19s",
+          "nodeIdentifier": "SessionLibraryUITests/testSavedRecordingCardOpensReplayWithTheLibraryInLandscape()",
+          "result": "Passed"
+        }
+      ],
+      "device": {
+        "modelName": "iPhone 17 Pro",
+        "osVersion": "27.2",
+        "osBuildNumber": "24B8117",
+        "architecture": "arm64",
+        "platform": "iOS Simulator"
+      },
+      "artifactPostflight": "Unchanged frozen app, runner and embedded unit trees; strict deep signatures verified",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+        },
+        {
+          "issueType": "Runtime Warning",
+          "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+        },
+        {
+          "issueType": "Runtime Warning",
+          "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+        }
+      ],
+      "hashes": {
+        "summary": "d2f25bcd677469697ca0085f03500c7cdc0ad30d326b86305d5fd2b0f406f164",
+        "tests": "6436ccc8961d2a77fbd1cf786a9ee6b7cde7be6060fed09e8dd3d5c6aadf34f1",
+        "sealedResult": "944f43bd06b7f76e4bdeaced2a516ab818db1b4df2076118b9682adb5a640918",
+        "nativeLog": "3b9737b060f7baab1c56a7141a40a45dc891bb5d4e93249ad893af1417daa8f0"
+      }
+    }
+  ],
+  "assignedDeviceRestoration": {
+    "iPad": "Verified Shutdown/unpaired",
+    "iPhone": "Verified Booted/unpaired"
+  },
+  "setupOutcomes": [
+    "Original iPad seed test passed1/0 but supervisor failed its incorrect Booted-state expectation after Xcode restored the initially-Shutdown device; original script and observed receipt retained, no seed retry. Only the phase-boundary expectation was corrected.",
+    "Initial helper import missing PYTHONPATH was zero-test setup failure; direct import-only command exited0 with zero tests; proper unittest discovery ran seven unchanged helper controls successfully.",
+    "Initial iPad type preflight refused before any device action; corrected exact observed16GB type and separate xcresult display model, without generic match."
+  ],
+  "helperHostTests": {
+    "passed": 7,
+    "logSHA256": "2de9dcd66a4fe5c79741386de1cee6ff1d4bb4b473a2815e7440dbd8df0f40e9"
+  },
+  "recovery": {
+    "status": "Passed",
+    "sourceHead": "32248e07e2c0e2c42bfbb6f5bad74278a9984d73",
+    "sourceChanges": "Generated isolated app identifier only, per existing opt-in protocol; tracked source unchanged",
+    "phases": [
+      {
+        "phase": "record",
+        "counts": {
+          "passedTests": 1,
+          "failedTests": 0,
+          "skippedTests": 0,
+          "expectedFailures": 0
+        },
+        "case": {
+          "duration": "1m 13s",
+          "nodeIdentifier": "PartialRecoveryRelaunchUITests/testRecordTwoSegmentsAndTerminateBeforeSave()",
+          "result": "Passed"
+        },
+        "summarySHA256": "10afd5cf10e3acb16f38a6489ae5002be7ed9d68b36dd92d4f6c06499bc01ef8",
+        "testsSHA256": "ef5b1bef3b9e54e6ca78a6e0d051faf741e05f115aedd2748c51e1158cac29c7",
+        "runtimeWarnings": [
+          {
+            "issueType": "Runtime Warning",
+            "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+          }
+        ]
+      },
+      {
+        "phase": "adoption",
+        "counts": {
+          "passedTests": 1,
+          "failedTests": 0,
+          "skippedTests": 0,
+          "expectedFailures": 0
+        },
+        "case": {
+          "duration": "17s",
+          "nodeIdentifier": "PartialRecoveryRelaunchUITests/testFirstColdLaunchRecoversAndOpensPartialRecording()",
+          "result": "Passed"
+        },
+        "summarySHA256": "5899d028d64dea5bf9710f54dedc065e55d3c4e9aac24554a1edfdd05b90527e",
+        "testsSHA256": "a43e8281e736e0dec199e5a37c53e331b80d860c82ee44425c3f2fc37d5b3605",
+        "runtimeWarnings": [
+          {
+            "issueType": "Runtime Warning",
+            "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+          }
+        ]
+      },
+      {
+        "phase": "reopen",
+        "counts": {
+          "passedTests": 1,
+          "failedTests": 0,
+          "skippedTests": 0,
+          "expectedFailures": 0
+        },
+        "case": {
+          "duration": "16s",
+          "nodeIdentifier": "PartialRecoveryRelaunchUITests/testNextColdLaunchKeepsPartialRecordingWithoutAnnouncingAgain()",
+          "result": "Passed"
+        },
+        "summarySHA256": "f7684bc5850e01da2eaa010c6c608d1393a44556b9a395d68410f25b3e3d17ff",
+        "testsSHA256": "8a38e15f541adcafcf7c3b5e15d7924fd3bbe1e48d0c386af4beaa2ed8fa4755",
+        "runtimeWarnings": [
+          {
+            "issueType": "Runtime Warning",
+            "message": "[Internal] Thread running at User-initiated quality-of-service class waiting on a lower QoS thread running at Utility quality-of-service class. Investigate ways to avoid priority inversions"
+          }
+        ]
+      }
+    ],
+    "helperSHA256": "bd087b6549926fe2028729da7dd4b4a52c9ce31dbbc7605d91dddd088689ae2f",
+    "nativeResultClaim": true,
+    "initialAttempt": {
+      "recordCounts": {
+        "passedTests": 1,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "expectedFailures": 0
+      },
+      "operatorOutcome": "Failed before pending/damage because plistlib rejected actual OpenStep listapps; no adoption/reopen attempt or fixture damage",
+      "ownedSimulatorCleanup": "Verified removed",
+      "rawSummarySHA256": "663f334afb3b36f6eea1ad57091d5e5bcfe6c21eb1158f727c16de5b1be577cc",
+      "rawTestsSHA256": "d37fcdaff8a080a5645c7b89b635cc7b6b3b73516d562a8f644dc45b7c44ec63",
+      "supervisorLogSHA256": "eb1ce513e013caf31e251826b686627e3ec757ca2646c6b322f27df6b9fcff30",
+      "correction": "Bounded Apple plutil conversion checked against captured output with five offline controls, same exact app-ID/stopped assertions; replacement independently authorized",
+      "correctionControlReceiptSHA256": "8a3e88d80a13835ffd45ce4b05eb6b6e4f5d6963a9583e63bc0427fc5bcc54f5",
+      "cleanupReceiptSHA256": "b1232c2fa7437ba1cd7c362495430da60f6dc075903739c90f19e5e0a2b0534b",
+      "recordSealedReceiptSHA256": "09c6f3f8040921e00c494dfc604c6294278c972477df0af828adbcb692f469a1"
+    },
+    "counts": {
+      "passedTests": 3,
+      "failedTests": 0,
+      "skippedTests": 0
+    },
+    "snapshotByteIdentity": true,
+    "correctedSupervisorSHA256": "02cee964f29b51356b620d81e0cd32e0161f48dc99c9dbd38fb32f15cab9b172",
+    "launchBindingSHA256": "89a7b3f71730861b52d03816a7f75bfd251cf076c776155c34d166b070a59b70",
+    "receiptHashes": {
+      "seed.json": "2386c311b0b04b77118b05a5684fb9cbf49673923508379fa621fc5b4ace20f8",
+      "adopted.json": "95e114257138b8cccc0bbdc00999b4d80869e53ef99816764b7499969fbdb4b4",
+      "reopened.json": "95e114257138b8cccc0bbdc00999b4d80869e53ef99816764b7499969fbdb4b4",
+      "complete.json": "14fd2a94b0c253486bdc20af6e44a2a9728cc2762349d40aad092a86b5362b8c",
+      "cleanup.json": "1aef513ee3e4e35334fe650d5e93ff4145c642b7882e6e07975f86fd068390ce"
+    },
+    "cleanup": "Fresh owned simulator deleted after separate exact identity/runtime/no-pair checks before shutdown and deletion",
+    "exclusiveScope": "Same immutable generated app/test artifacts; replacement UUID and app container were fresh and distinct after original owned simulator deletion. Stopped-app checks are observations/operator attestation, not a hostile-process lock."
+  },
+  "limits": [
+    "Readout frame advancement is not independent decoded-pixel evidence.",
+    "No physical-device, whole-suite, full T28, or original-failure causation claim.",
+    "Runtime priority-inversion warnings retained above, not assertion failures.",
+    "Historical wording-branch failures, current normal-source results and isolated recovery app are separately attributed."
+  ],
+  "remainingFollowup": {
+    "base": "32248e07e2c0e2c42bfbb6f5bad74278a9984d73",
+    "status": "separate follow-up after bounded route lane publication; no edits yet",
+    "files": [
+      "ios/JovraUITests/Processing/ProcessingQueueUITests.swift",
+      "ios/JovraUITests/Processing/VisionPipelineUITests.swift"
+    ],
+    "obsolete": [
+      "replay.frame",
+      "replay.frame.next"
+    ],
+    "authoritative": {
+      "readout": "app.buttons[\"playback.readout\"].value string prefix f N \u00b7",
+      "next": "app.buttons[\"transport.nextFrame\"]"
+    },
+    "evidenceLimits": "Readout existence is route/control presence. A verified f0\u2192f1 is actual frame-state advancement, not independent decoded pixel proof."
+  },
+  "publicationSourceRebind": {
+    "headBeforeEvidence": "8a7f56d275716837eb2f8d9e3183ce15b01b7e8e",
+    "base": "18a63266068a7ef090e6f3183a2d3cc7bb1cf08c",
+    "treeBeforeEvidence": "00083c5a4b99a1cbba73b1ae88c53b717d7cf3be",
+    "changedUITestAndSupportBytesExactHistoricalTestHead": true,
+    "entireAppProductTreeExactCurrentMain": true,
+    "runtimeAtReboundHead": "Not claimed; source reconciliation only, fresh hosted checks pending",
+    "preservedOriginalBranch": "codex/t28-route-tested-32248-20261130"
+  },
+  "evidenceRevisionOf": "13701517181d27294901ed87b580e29d65bce76e"
+}

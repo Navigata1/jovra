@@ -101,7 +101,7 @@ final class VisionPipelineUITests: XCTestCase {
         XCTAssertTrue(value(of: stage("saved", in: app)).hasPrefix("Done"), "the second recording is saved")
         XCTAssertTrue(app.buttons["processing.viewSession"].isEnabled, "the saved original can be watched at once")
 
-        // Replay while analysis runs: the second session's original opens, decodes and steps frame by frame
+        // Replay while analysis runs: the second session's original opens and its frame-state control steps
         // while the first session's analysis keeps writing checkpoints.
         XCTAssertTrue(waitFor(analyze, timeout: 30) { _ in
             AppFiles.windowsDone(in: firstAnalysis, stages: Self.stages) > 0 && !FileManager.default.fileExists(atPath: firstOutput.path)
@@ -110,16 +110,26 @@ final class VisionPipelineUITests: XCTestCase {
         let view = app.buttons["processing.viewSession"]
         for _ in 0..<6 where !view.isHittable { app.swipeUp() }
         view.tap()
-        let frame = app.staticTexts["replay.frame"]
-        XCTAssertTrue(frame.waitForExistence(timeout: 20), "the original decodes during analysis")
-        XCTAssertTrue(frame.label.hasPrefix("f 0 ·"), frame.label)
-        let next = app.buttons["replay.frame.next"]
-        for _ in 0..<6 where !next.isHittable { app.swipeUp() }
+        assertReplayFrame(0, in: app, timeout: 20)
+        let next = app.buttons["transport.nextFrame"]
+        revealReplayControl(next, in: app)
         next.tap()
-        XCTAssertTrue(waitFor(frame, timeout: 10) { _ in frame.label.hasPrefix("f 1 ·") }, "steps to the next frame: \(frame.label)")
-        app.buttons["replay.play"].tap()
+        assertReplayFrame(1, in: app)
+        XCTAssertFalse(app.staticTexts["replay.error"].exists)
+        let toggle = app.buttons["transport.playPause"]
+        revealReplayControl(toggle, in: app)
+        XCTAssertEqual(toggle.label, "Play")
+        toggle.tap()
+        let playing = NSPredicate { _, _ in toggle.label == "Pause" }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: playing, object: nil)], timeout: 10), .completed)
         attachScreenshot(app, name: "v00-replay-dark-during-analysis")
-        app.buttons["replay.pause"].tap()
+        toggle.tap()
+        let paused = NSPredicate { _, _ in toggle.label == "Play" }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: paused, object: nil)], timeout: 10), .completed)
+        let display = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        display.name = "v00-replay-during-analysis-display"
+        display.lifetime = .keepAlways
+        add(display)
         let during = AppFiles.windowsDone(in: firstAnalysis, stages: Self.stages)
         XCTAssertGreaterThan(during, before, "analysis kept checkpointing windows while the video played")
 

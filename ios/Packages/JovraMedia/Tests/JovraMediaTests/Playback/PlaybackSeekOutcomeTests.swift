@@ -72,6 +72,38 @@ struct PlaybackSeekOutcomeTests {
     }
 
     @Test
+    func everySettledCallerSeesTheActualFrameAfterRefusedLoopPositioning() async throws {
+        let (controller, truth) = try await open()
+        defer { controller.close() }
+        await controller.seek(toFrame: 5)
+        let displayed = DisplayedFrame(controller, truth: truth)
+        try #require(try await displayed.code(controller) == 5)
+        let gate = GatedOriginalSeek(frame: 80)
+        controller.seekPlayer = { await gate.perform($0, time: $1, tolerance: $2) }
+        defer { gate.finish(false) }
+        let loop = try #require(FrameLoop(start: 80, end: 100, frameCount: controller.frameCount))
+        // A lower-priority loop request must not let a settled caller outrun its readout update.
+        Task(priority: .background) { controller.setLoop(loop) }
+        try await waitUntil("loop positioning is held at the player boundary") { gate.isWaiting }
+        var entered = 0
+        var frames: [Int] = []
+        let callers = (0..<8).map { _ in
+            Task(priority: .high) {
+                entered += 1
+                await controller.settle()
+                frames.append(controller.readout.frame)
+            }
+        }
+        try await waitUntil("all settled callers are waiting for the held seek") { entered == 8 }
+        gate.finish(false)
+        for caller in callers { await caller.value }
+        #expect(frames == [5, 5, 5, 5, 5, 5, 5, 5])
+        #expect(controller.player.currentTime().frameIndex(at: .fps60) == 5)
+        #expect(try await displayed.code(controller) == 5)
+        #expect(!controller.isPlaying)
+    }
+
+    @Test
     func failedActiveLoopPositioningStopsOutsideTheLoop() async throws {
         let (controller, _) = try await open()
         defer { controller.close() }

@@ -21,6 +21,7 @@ final class NativeCaptureCoordinatorTests: XCTestCase {
         setup.firstServer = .opponent
         let seed = try XCTUnwrap(CaptureSetupChoices(setup)).seed
         try await capture.prepare(seed: seed, preset: .init(width: 1280, height: 720), microphone: .denied)
+        XCTAssertEqual(capture.preflight?.format.hasAudio, false)
         try await capture.start()
         try await camera.waitUntilFinished()
         try await capture.stop()
@@ -46,6 +47,34 @@ final class NativeCaptureCoordinatorTests: XCTestCase {
         XCTAssertNotEqual(try Data(contentsOf: original), try Data(contentsOf: sourceURL), "Capture re-encodes; it never copies the bundled source")
         let frames = try await Self.decodedFrames(original)
         XCTAssertEqual(frames, 120)
+    }
+
+    @MainActor
+    func testPreparedFixtureWithSoundSavesAnAudioTrack() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let clock = VirtualCaptureClock()
+        let camera = FixtureCamera(url: url, duration: CMTime(value: 2, timescale: 1), clock: clock)
+        let capture = NativeCaptureCoordinator(library: library, source: camera, clock: clock)
+        try await capture.prepare(seed: CaptureSetupChoices.defaultSinglesDraft.seed,
+                                  preset: .init(width: 1280, height: 720), microphone: .granted)
+        XCTAssertEqual(capture.preflight?.format.hasAudio, true)
+        try await capture.start()
+        try await camera.waitUntilFinished()
+        try await capture.stop()
+
+        let id = try XCTUnwrap(capture.sessionID)
+        let reopened = try LocalCaptureLibrary(root: root)
+        let session = try await reopened.load(id)
+        let segment = try XCTUnwrap(session.recording.segments.first)
+        XCTAssertTrue(segment.finalized && segment.hasAudio)
+        let original = try await reopened.fileURL(id, relativePath: segment.file.path)
+        let info = try await MediaProbe.probe(original)
+        let audio = try XCTUnwrap(info.audio)
+        XCTAssertGreaterThan(audio.sampleRate, 0)
+        XCTAssertGreaterThan(audio.channels, 0)
     }
 
     private static func decodedFrames(_ url: URL) async throws -> Int {

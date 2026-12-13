@@ -63,3 +63,40 @@ private final class JournalWriteFault: @unchecked Sendable {
     #expect(throws: CaptureJournalError.invalidSegment) { try journal.beginSegment(overlap) }
     #expect(journal.snapshot().segments.count == 1)
 }
+
+@Test func aFailedResumeNeverCommitsAnInterruptionGapOnItsOwn() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("journal.json")
+    let journal = try CaptureJournal(url: url, sessionID: "resume", mode: .camera, microphone: .denied)
+    let first = SessionSegment(id: "first", index: 0, file: RecordFileReference(path: "originals/first.mp4"),
+                               startMs: 0, durationMs: 0, frameRate: .init(num: 60, den: 1),
+                               width: 1920, height: 1080, codec: .h264, hasAudio: false, finalized: false)
+    try journal.beginSegment(first)
+    try journal.confirmDurableMedia(segmentID: first.id, segmentDurationMs: 5267,
+                                    sessionTime: MediaTime(value: 3160, timescale: 600), bytes: 1000)
+    var next = first
+    next.id = "second"; next.index = 1; next.file.path = "originals/second.mp4"; next.startMs = 6000
+    let gap = SessionGap(startMs: 5267, endMs: 6000, reason: .interruption)
+    let before = journal.snapshot()
+    for _ in 0..<2 {
+        #expect(throws: CaptureJournalError.invalidSegment) { try journal.beginSegment(next, after: gap) }
+    }
+    #expect(try CaptureJournal.open(url: url).snapshot() == before)
+    try journal.finalizeSegment(id: first.id)
+    try journal.beginSegment(next, after: gap)
+    let saved = try CaptureJournal.open(url: url).snapshot()
+    #expect(saved.gaps == [gap])
+    #expect(saved.segments.map(\.id) == ["first", "second"])
+    #expect(saved.revision == before.revision + 2)
+    try journal.finalizeSegment(id: next.id)
+    try journal.appendGap(.init(startMs: 6000, endMs: 7000, reason: .interruption))
+    var third = next
+    third.id = "third"; third.index = 2; third.file.path = "originals/third.mp4"; third.startMs = 9000
+    let prior = journal.snapshot()
+    #expect(throws: CaptureJournalError.invalidGap) {
+        try journal.beginSegment(third, after: .init(startMs: 6500, endMs: 9000, reason: .interruption))
+    }
+    #expect(try CaptureJournal.open(url: url).snapshot() == prior)
+
+}

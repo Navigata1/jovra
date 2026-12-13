@@ -33,7 +33,7 @@ final class NativeLibraryUITests: XCTestCase {
         assertHitTargets(in: app)
         try auditScreen(app)
         row.tap()
-        XCTAssertTrue(app.heading("Smart replay").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.heading("Match replay").waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -60,6 +60,6 @@ final class NativeLibraryUITests: XCTestCase {
         assertFitsTheScreenWidth(app, identifierPrefixes: ["library.session.", "library.delete."])
         attachScreenshot(app, name: "s08-ax5-stored-card")
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 40)).tap()
-        XCTAssertTrue(app.heading("Smart replay").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.heading("Match replay").waitForExistence(timeout: 5))
     }
 }

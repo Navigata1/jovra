@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Clear %@" : {
+      "comment" : "Clears the named player or session field"
+    },
     "%@ & %@" : {
       "comment" : "A doubles team",
       "localizations" : {

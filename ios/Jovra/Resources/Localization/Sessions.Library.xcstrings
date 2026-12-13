@@ -2,7 +2,27 @@
   "sourceLanguage": "en",
   "strings": {
     "%@ on this iPhone": {
-      "comment": "Storage a session uses, e.g. “1.2 GB on this iPhone”"
+      "comment": "Storage a session uses, e.g. “1.2 GB on this iPhone”",
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ on this iPad"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ on this iPhone"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld local copies and cached files (%@)": {
       "comment": "Exports and cache removed with a session"
@@ -52,7 +72,28 @@
     "Fixture recording": {},
     "Google Drive is full": {},
     "Google Drive: a verified copy of the original is kept.": {},
-    "Google Drive: no verified copy. No copy of the original video exists on this iPhone or in Google Drive.": {},
+    "Google Drive: no verified copy. No copy of the original video exists on this iPhone or in Google Drive.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Google Drive: no verified copy. No copy of the original video exists on this iPad or in Google Drive."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Google Drive: no verified copy. No copy of the original video exists on this iPhone or in Google Drive."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Google Drive: no verified copy. This is the only copy of the original video.": {},
     "Google Drive: only a rallies-only copy is kept. The full original video is not.": {},
     "Import": {},
@@ -75,7 +116,28 @@
     "Needs review": {},
     "No local copies": {},
     "No matches yet": {},
-    "No original video is on this iPhone": {},
+    "No original video is on this iPhone": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "No original video is on this iPad"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "No original video is on this iPhone"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "No practice sessions yet": {},
     "No sessions match “%@”": {},
     "No sessions yet": {},
@@ -91,7 +153,27 @@
     "Nothing is deleted until you delete it there. Your Google Drive copy is not affected.": {},
     "On device": {},
     "Only on this iPhone": {
-      "comment": "A session whose original has no second copy"
+      "comment": "A session whose original has no second copy",
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Only on this iPad"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Only on this iPhone"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Open library": {},
     "Opens replay": {},
@@ -136,10 +218,52 @@
     "The session and its points move to Trash.": {},
     "The session is where it was. Try again.": {},
     "The video (%@) and its points move to Trash.": {},
-    "Their files were set aside on this iPhone, not deleted, so the rest of your library still opens.": {},
+    "Their files were set aside on this iPhone, not deleted, so the rest of your library still opens.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Their files were set aside on this iPad, not deleted, so the rest of your library still opens."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Their files were set aside on this iPhone, not deleted, so the rest of your library still opens."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "The media could not be measured. Any original video, exports and cached files in this session will be deleted.": {},
     "This can't be undone.": {},
-    "This removes from this iPhone:": {},
+    "This removes from this iPhone:": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This removes from this iPad:"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This removes from this iPhone:"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Tiebreak": {},
     "Trash": {},
     "Trash could not be loaded": {},

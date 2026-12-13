@@ -331,17 +331,6 @@
         }
       }
     },
-    "No sound · Video records without microphone access": {
-      "comment": "Bounded singles setup or capture control",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No sound · Video records without microphone access"
-          }
-        }
-      }
-    },
     "No-ad scoring": {
       "comment": "Bounded singles setup or capture control",
       "localizations": {
@@ -393,6 +382,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Part of this recording could not be recovered"
+          }
+        }
+      }
+    },
+    "Partially saved. Some video could not be verified.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partially saved. Some video could not be verified."
           }
         }
       }
@@ -964,6 +964,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try deleting again"
+          }
+        }
+      }
+    },
+    "Video and sound": {
+      "comment": "Capture preflight status after the recording source is prepared",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video and sound"
+          }
+        }
+      }
+    },
+    "Video only · Sound is off": {
+      "comment": "Capture preflight status after the recording source is prepared",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video only · Sound is off"
           }
         }
       }

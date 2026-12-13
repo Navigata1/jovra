@@ -8,11 +8,13 @@ protocol ReplayToolbarPresenter {
     var id: String { get }
     var title: String { get }
     var symbol: String { get }
+    var subtitle: String? { get }
     func isAvailable(in context: ReplayContext) -> Bool
     func present(_ context: ReplayContext, router: AppRouter)
 }
 
 extension ReplayToolbarPresenter {
+    var subtitle: String? { nil }
     func isAvailable(in context: ReplayContext) -> Bool { true }
 }
 
@@ -41,6 +43,8 @@ struct SessionExportPresenter: ReplayToolbarPresenter {
     let id = "sessionExport"
     var title: String { String(localized: "Export clip and data", table: "Replay") }
     let symbol = "square.and.arrow.up"
+    // A one-line system menu entry can be only 42 pt tall on compact displays.
+    var subtitle: String? { String(localized: "One clip and your match data, saved on this iPhone.", table: "Export") }
 
     func present(_ context: ReplayContext, router: AppRouter) {
         router.present(sheet: .clipExport(context.session, nil))

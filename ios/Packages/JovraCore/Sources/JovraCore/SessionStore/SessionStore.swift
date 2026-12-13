@@ -130,6 +130,18 @@ public actor SessionStore {
         try write(document, to: folder(id))
     }
 
+    /// The queue owns state and reason only. Merge on this actor so a concurrent analyzer
+    /// or player edit cannot be replaced with a snapshot read before an await.
+    func updateAnalysisStatus(_ id: String, state: SessionAnalysisState, reason: String?) throws {
+        var document = try load(id)
+        var analysis = document.analysis ?? SessionAnalysis(state: state, runs: [])
+        analysis.state = state
+        analysis.reason = reason
+        guard document.analysis != analysis else { return }
+        document.analysis = analysis
+        try write(document, to: folder(id))
+    }
+
     public func append(_ events: [SessionLogEvent], to id: String) throws {
         guard !events.isEmpty else { return }
         var document = try load(id)
@@ -173,9 +185,10 @@ public actor SessionStore {
         try persistCapture(recording, marks: marks, original: original, for: id)
     }
 
-    public func needsCaptureRecovery(_ id: String) throws -> Bool { canReconcileCapture(try load(id)) }
+    public func needsCaptureRecovery(_ id: String) throws -> Bool { Self.canReconcileCapture(try load(id)) }
 
-    private func canReconcileCapture(_ document: SessionDocument) -> Bool {
+    /// Evaluate the same eligibility rule on a snapshot already read by the startup scanner.
+    public static func canReconcileCapture(_ document: SessionDocument) -> Bool {
         switch document.original?.state {
         case .recording, .recovering, .partial:
             return document.recording.mode == .camera || document.recording.mode == .simulatorFixture
@@ -190,7 +203,7 @@ public actor SessionStore {
                                          original: SessionOriginalState, for id: String,
                                          verifyOriginals: @Sendable (URL) throws -> Void) throws -> Bool {
         let document = try load(id)
-        guard canReconcileCapture(document) else { return false }
+        guard Self.canReconcileCapture(document) else { return false }
         guard document.recording.mode == recording.mode, recording.mediaAvailable,
               !recording.segments.isEmpty, let report = recording.recovery else { throw SessionStoreError.invalidCapture }
         switch (report.outcome, original.state) {

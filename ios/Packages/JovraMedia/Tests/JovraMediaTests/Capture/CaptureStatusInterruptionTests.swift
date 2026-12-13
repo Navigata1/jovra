@@ -62,3 +62,40 @@ private func fixtureURL() throws -> URL {
     _ = try await engine.stop()
     #expect(engine.status.gaps.map(\.reason) == [.userPaused])
 }
+
+private actor TemporarilyUnavailableDecoder {
+    var unavailable = true
+    func allowDecoding() { unavailable = false }
+    func decode(_ url: URL) async throws -> DecodedCapture {
+        if unavailable { throw CaptureError.decodeFailed("Device decoder unavailable") }
+        return try await decodeCaptureToEnd(url)
+    }
+}
+
+@Test func interruptedVerificationCanResumeWithoutLosingVideoOrDuplicatingTheGap() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let clock = VirtualCaptureClock()
+    let camera = FixtureCamera(url: try fixtureURL(), duration: CMTime(value: 1, timescale: 1), clock: clock)
+    let decoder = TemporarilyUnavailableDecoder()
+    let engine = CaptureEngine(source: camera, clock: clock, sink: DiscardingSink(),
+                               decodeSegment: { try await decoder.decode($0) })
+    _ = try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .denied)
+    try await engine.start(sessionID: "foreground-verification", folder: folder)
+    try await camera.waitUntilFinished()
+    await #expect(throws: CaptureError.self) { try await engine.interrupt(reason: .backgrounded) }
+    await #expect(throws: CaptureError.self) { try await engine.resume() }
+    #expect(engine.status.phase == .paused)
+    #expect(engine.status.gaps.isEmpty)
+    await decoder.allowDecoding()
+    clock.advance(by: CMTimeSubtract(CMTime(value: 5, timescale: 1), clock.now()))
+    try await engine.resume()
+    try await camera.waitUntilFinished()
+    let saved = try await engine.stop()
+    #expect(saved.gaps == [SessionGap(startMs: 1000, endMs: 5000, reason: .backgrounded)])
+    #expect(saved.segments.map(\.finalized) == [true, true])
+    for part in saved.segments {
+        let decoded = try await decodeCaptureToEnd(folder.appendingPathComponent(part.file.path))
+        #expect(decoded.videoFrames == 30)
+    }
+}

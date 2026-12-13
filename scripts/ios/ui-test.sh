@@ -82,6 +82,29 @@ boot_simulator
 
 status=0
 RESULT="$DERIVED_DATA/ui-tests-$STAMP.xcresult"
+# A stale simulator can have a working video decoder and a broken output device.
+# Record that infrastructure failure separately before starting the playback journeys.
+needs_audio_output() {
+  if [ "$#" -eq 0 ]; then return 0; fi
+  local filter
+  for filter in "$@"; do
+    case "$filter" in
+      JovraUITests|JovraUITests/*Replay*|JovraUITests/*Playback*|JovraUITests/CoreFlowUITests*)
+        return 0 ;;
+    esac
+  done
+  return 1
+}
+
+if needs_audio_output ${FILTERS[@]+"${FILTERS[@]}"}; then
+  AUDIO_RESULT="$DERIVED_DATA/audio-output-$STAMP.xcresult"
+  echo "==> Checking simulator audio output"
+  if ! run_tests "$AUDIO_RESULT" JovraTests/SimulatorAudioOutputTests/testSilentBufferReachesAudioOutput || ! summarize "$AUDIO_RESULT"; then
+    echo "Simulator audio preflight failed. Inspect $AUDIO_RESULT before running the UI suite." >&2
+    exit 1
+  fi
+fi
+
 if [ ${#FILTERS[@]} -gt 0 ]; then
   echo "==> JovraUITests on $SIMULATOR_ID, only: ${FILTERS[*]}"
   run_tests "$RESULT" "${FILTERS[@]}" || status=$?

@@ -29,3 +29,14 @@ import XCTest
     }
     XCTAssertTrue(element.isHittable, "Cannot reach \(element.identifier) at \(element.frame) inside \(scroll.frame)")
 }
+
+/// The actual frame readout is a button whose spoken value names the current frame.
+@MainActor func assertReplayFrame(_ index: Int, in app: XCUIApplication, timeout: TimeInterval = 10,
+                                  file: StaticString = #filePath, line: UInt = #line) {
+    let readout = app.buttons["playback.readout"]
+    let expected = NSPredicate { _, _ in
+        readout.exists && (readout.value as? String)?.hasPrefix("f \(index) ·") == true
+    }
+    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: nil)], timeout: timeout),
+                   .completed, "Expected frame \(index), actual value: \(readout.exists ? String(describing: readout.value) : "<missing>")", file: file, line: line)
+}

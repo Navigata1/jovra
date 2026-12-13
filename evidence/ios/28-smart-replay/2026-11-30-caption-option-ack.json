@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "issue": 600,
+  "base": "751d07d1af5dd760c007b4617a59aff0b2d91a69",
+  "testSource": "dc16d7d299ad350985ddf353ef5df4bb1cc58c77",
+  "scope": "Test-only actual selected-option acknowledgment; no production changes or claim that preference loss was reproduced locally.",
+  "hostedFailure": {
+    "head": "447d7a0f8f01922e70a7b92ad9a6538d138439c7",
+    "run": "https://github.com/Navigata1/jovra/actions/runs/46536776399",
+    "attempt": 1,
+    "logSHA256": "8fbd910b888c585d1f328ccaddab49c8e617b0a30ba3c089ca7043e0ae8432c8",
+    "XCTest": {
+      "executed": 109,
+      "failed": 1
+    },
+    "SwiftTesting": {
+      "passed": 209
+    },
+    "failure": "ReplayCaptionPlaybackTests.testLatestPreferenceWinsAndClosedPlayersCannotApplyLateCaptionReplies line92: On preference survives an uncaptioned video",
+    "scope": "Immediate currentMediaSelection read after new VFR item selection dispatch; cause under investigation, no retry"
+  },
+  "hostPlatform": {
+    "xcode": "27.2 (27B52)",
+    "swift": "6.4.2",
+    "target": "arm64-apple-macosx27.2.0"
+  },
+  "diagnosticObservation": {
+    "source": "ce38ef49",
+    "initialItemStatus": 0,
+    "initialExactOptionSelected": true,
+    "laterItemStatus": 1,
+    "laterExactOptionSelected": true,
+    "interpretation": "This host did not reproduce the hosted immediate nil. New fallback item status changed after open; no product cause attribution."
+  },
+  "phases": [
+    {
+      "phase": "01-actual-item-diagnostic",
+      "scope": "Harness setup failure: LocalCaptureLibrary now imports JovraVision, omitted from historical host package.",
+      "exit": 1,
+      "passed": 0,
+      "failedMethods": 0,
+      "assertionFailures": 0,
+      "rawLogSHA256": "5947f6e469af17b4621a326e749c554656c035b374bc6a1d015cf816e2b10d8d",
+      "sourceReceiptSHA256": "325cc7c66f6be842ae6f236ac8b5208ca37a0a613c78d8e6de3f89461e7f1728"
+    },
+    {
+      "phase": "02-actual-item-diagnostic",
+      "scope": "Original immediate assertion retained with actual subsequent item observation; no host reproduction of hosted nil.",
+      "exit": 0,
+      "passed": 4,
+      "failedMethods": 0,
+      "assertionFailures": 0,
+      "rawLogSHA256": "7b23c6f663b105ce4c767c746fe06b737d07ccdcfa760ec10c2193800b8b04bc",
+      "sourceReceiptSHA256": "325cc7c66f6be842ae6f236ac8b5208ca37a0a613c78d8e6de3f89461e7f1728"
+    },
+    {
+      "phase": "03-caption-selection-ack-green",
+      "scope": "Exact corrected test source, real synthetic imports and actual item readbacks.",
+      "exit": 0,
+      "passed": 4,
+      "failedMethods": 0,
+      "assertionFailures": 0,
+      "rawLogSHA256": "3b8fad87f03c145cc338175bdea38980c4a69acd44a853dea638f51e7bce3192",
+      "sourceReceiptSHA256": "154a808f59a600f5c3fe0cd3e8ef892fcf998ee74550acba772a030cb21155e8"
+    },
+    {
+      "phase": "04-missing-preference-mutation",
+      "scope": "Copied host model only: drop latest-preference assignment. Must fail, not accept nil.",
+      "exit": 1,
+      "passed": 0,
+      "failedMethods": 1,
+      "assertionFailures": 7,
+      "rawLogSHA256": "31546d7c72cc01da53b6af18986372e936c9245e8327aece8256ef0a33031b36",
+      "sourceReceiptSHA256": "547c040b4951ace7810820493d00fbf2ab6faff497b9522b0cde928f2bfc382d"
+    }
+  ],
+  "unchangedProductSHA256": "0db20180b7cabd2c4e8eecd985196c6204a2d6e9d3806912fc06984ee7cb6a50",
+  "testSHA256": "350fbe298b96200971b5574a0fc84ec0b29f33facf0b00a40f1b639594be3912",
+  "packageTrees": {
+    "JovraCore": "bb5538e3e2faaf7436753e3afd4c7c649983654e",
+    "JovraMedia": "d7293cebe218b36ddd100f9a6b48ea4c63e8837b",
+    "JovraVision": "066a51899dd317bc6596345b74ce545cfe4cab48"
+  },
+  "limits": [
+    "Host-focused class only; fresh exact-head Xcode16 hosted confirmation pending.",
+    "No new simulator, physical device, caption rendering, or whole Replay acceptance.",
+    "Original hosted attempt remains failed; actual option must become selected within the existing five-second observation budget or the test fails.",
+    "No production readiness change, arbitrary sleep, repeated invocation or timeout increase."
+  ]
+}

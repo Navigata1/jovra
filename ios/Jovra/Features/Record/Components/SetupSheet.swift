@@ -141,10 +141,24 @@ struct SetupTextField: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityHidden(true)
             }
-            JovraTextInput(text: $text, title: label, identifier: identifier)
-                .padding(.horizontal, Space.x2)
-                .frame(minHeight: 56)
-                .background(Color.jovra(.surfaceSunken), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+            HStack(spacing: 0) {
+                JovraTextInput(text: $text, title: label, identifier: identifier)
+                    .padding(.leading, Space.x2)
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.jovra(.textSecondary))
+                            .frame(width: HitTarget.minimum, height: HitTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Clear \(label)", tableName: "Record"))
+                    .accessibilityIdentifier(identifier + ".clear")
+                }
+            }
+            .padding(.trailing, Space.x1)
+            .frame(minHeight: 56)
+            .background(Color.jovra(.surfaceSunken), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: label))

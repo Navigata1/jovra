@@ -58,6 +58,7 @@ struct ReplayScreen: View {
         .font(.jovraBody)
         .foregroundStyle(.jovra(.textPrimary))
         .background(Color.jovra(.background).ignoresSafeArea())
+        .playbackSoundNotice(isPlayingWithoutSound: playback.controller?.isPlayingWithoutSound == true)
         .toastHost(toasts)
         .overlay {
             if horizontalSizeClass == .regular,
@@ -178,13 +179,22 @@ struct ReplayScreen: View {
 
     @ViewBuilder private var surface: some View {
         if let content = surfaceContent {
+            let board = scoreboard
             VideoSurface(content: content, zoom: $zoom) {
-                if let board = scoreboard { ScoreboardOverlay(state: board) }
+                if let board { ScoreboardOverlay(state: board) }
             } topTrailing: {
                 if playback.isSample {
-                    ViewThatFits(in: .horizontal) {
-                        SampleBadge.video.fixedSize(horizontal: true, vertical: false)
-                        SampleBadge(size: .small, onForest: true)
+                    Group {
+                        // Beside the score on compact screens, offer only the whole-word badge.
+                        // The rejected long caption can still clip during Dynamic Type audits.
+                        if horizontalSizeClass == .compact && board != nil {
+                            SampleBadge(size: .small, onForest: true)
+                        } else {
+                            ViewThatFits(in: .horizontal) {
+                                SampleBadge.video.fixedSize(horizontal: true, vertical: false)
+                                SampleBadge(size: .small, onForest: true)
+                            }
+                        }
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("Sample video (synthetic)", tableName: "DesignSystem.Video"))
@@ -458,6 +468,7 @@ struct ReplayScreen: View {
                     presenter.present(context, router: router)
                 } label: {
                     Label(presenter.title, systemImage: presenter.symbol)
+                    if let subtitle = presenter.subtitle { Text(verbatim: subtitle) }
                 }
                 .accessibilityIdentifier("replay.menu." + presenter.id)
             }

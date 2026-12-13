@@ -29,11 +29,19 @@ extension XCUIApplication {
     /// Replaces a text field's contents (the remembered setup may already hold a name).
     @MainActor
     func replaceText(in field: XCUIElement, with text: String) {
+        let current = field.value as? String ?? ""
+        if !current.isEmpty, current != field.placeholderValue {
+            let clear = buttons[field.identifier + ".clear"]
+            XCTAssertTrue(clear.waitForExistence(timeout: 5))
+            XCTAssertGreaterThanOrEqual(clear.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(clear.frame.height, 44)
+            clear.tap()
+            XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+            let remaining = field.value as? String ?? ""
+            XCTAssertTrue(remaining.isEmpty || remaining == field.placeholderValue)
+        }
         field.tap()
-        let current = (field.value as? String) ?? ""
-        let placeholder = field.placeholderValue ?? ""
-        let deletes = current == placeholder ? 0 : current.count
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: deletes) + text + "\n")
+        field.typeText(text + "\n")
     }
 
     /// Opens the players sheet from the Record tab and fills the names in play; returns with the sheet open.

@@ -21,31 +21,49 @@ struct MatchOverviewMetric: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: HitTarget.minimum, alignment: .leading)
             .jovraCard()
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("matchOverview.metric.\(identifier)")
         .accessibilityElement(children: .combine)
+        // The combined control must include the metric title, not just the spoken value.
+        .contentShape(.accessibility, Rectangle())
         .accessibilityHint(Text("Shows the fraction, definition and source", tableName: "Sessions.MatchOverview"))
         .sheet(isPresented: $showingDetails) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.x2) {
-                    Text(label).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
-                    value.font(.jovraMetricLarge)
-                    if let fraction = presentation.fraction { Text(verbatim: fraction) }
-                    Text(definition).font(.jovraBody)
-                    if let stat, stat.value != nil {
-                        Text(String(localized: "Based on \(JovraFormat.count(stat.evidence.contributingPointIDs.count)) points", table: "Sessions.MatchOverview"))
-                    }
-                    evidence
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
                     Button(String(localized: "Done", table: "Sessions.MatchOverview")) { showingDetails = false }
-                        .buttonStyle(.jovraCompact)
+                        .buttonStyle(JovraButtonStyle(kind: .secondary))
                         .accessibilityIdentifier("matchOverview.metricDetails.close")
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(Space.screenMargin)
+                .padding(.horizontal, Space.screenMargin)
+                .padding(.top, Space.x2)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.x2) {
+                        Text(label).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("screen.title")
+                        value.font(.jovraMetricLarge)
+                            .contentShape(.accessibility, Rectangle().inset(by: -2))
+                        if let fraction = presentation.fraction { Text(verbatim: fraction) }
+                        Text(definition).font(.jovraBody)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, Space.half)
+                            .contentShape(.accessibility, Rectangle())
+                        if let stat, stat.value != nil {
+                            Text(String(localized: "Based on \(JovraFormat.count(stat.evidence.contributingPointIDs.count)) points", table: "Sessions.MatchOverview"))
+                        }
+                        evidence
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Space.screenMargin)
+                }
+                .accessibilityIdentifier("matchOverview.metricDetails")
             }
-            .accessibilityIdentifier("matchOverview.metricDetails")
-            .presentationDetents([.medium, .large])
+            // On iPad the narrow form sheet bisects the underlying score and metric labels.
+            .presentationSizing(.page)
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(Color.jovra(.surface))
         }
@@ -54,7 +72,7 @@ struct MatchOverviewMetric: View {
     private var presentation: MatchOverviewMetricPresentation { .init(stat) }
     @ViewBuilder private var value: some View {
         if presentation.value == "—" {
-            Text(verbatim: "—").accessibilityLabel(Text("No data", tableName: "Sessions.MatchOverview"))
+            MatchOverviewNoDataValue()
         } else { Text(verbatim: presentation.value) }
     }
 

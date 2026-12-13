@@ -84,7 +84,7 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
         try lock.withLock {
             if let failure { throw failure }
             guard writer.status == .completed else { throw CaptureError.writerFailed(writer.error?.localizedDescription ?? "finishWriting") }
-            try synchronizeMediaLocation(); try handle.close()
+            try synchronizeMediaLocation()
         }
     }
     /// Crash emulation: stop at whatever fragments are already synchronized, as a killed process would. No
@@ -95,7 +95,7 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
         lock.withLock { try? handle.close() }
     }
     /// An orphaned descriptor is not durable media at the path promised by the journal.
-    private func synchronizeMediaLocation() throws {
+    func synchronizeMediaLocation() throws {
         try handle.synchronize()
         var declared = stat(), opened = stat()
         guard lstat(mediaURL.path, &declared) == 0, fstat(handle.fileDescriptor, &opened) == 0 else {

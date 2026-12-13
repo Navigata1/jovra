@@ -111,6 +111,17 @@
         }
       }
     },
+    "Playing without sound": {
+      "comment": "The original video is playable, but its audio output could not start.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing without sound"
+          }
+        }
+      }
+    },
     "Position": {
       "comment": "Shared video playback component (T14)",
       "localizations": {
