@@ -105,7 +105,10 @@ final class LabelToolWindowTests: LabelWindowTestCase {
         XCTAssertTrue(candidates.items.allSatisfy { $0.decision == .pending })
 
         // N: the first candidate is the serve at frame 90. H confirms it as a hit by the near player; 1 tags a serve.
+        // The picture can arrive before the seek completion. Confirm only after both,
+        // just as in the adjacent-candidate navigation tests.
         press("n")
+        await session.seekSettled()
         try await wait("the first candidate's frame") { self.session.displayedTime == SampleVideo.frame(90) }
         press("h")
         XCTAssertEqual(session.labels?.hits, [.init(time: SampleVideo.frame(90), player: .near)])
@@ -169,8 +172,11 @@ final class LabelToolWindowTests: LabelWindowTestCase {
 
         // A second hit by the far player on the next candidate (frame 151), a rally around both, and undo / redo.
         press("n")
+        await session.seekSettled()
         try await wait("the second candidate's frame") { self.session.displayedTime == SampleVideo.frame(151) }
         press("j")
+        XCTAssertEqual(session.selection, .hit(time: SampleVideo.frame(151), player: .far),
+                       session.notice?.text ?? "The far-player hit was not selected")
         press("3")
         XCTAssertEqual(session.labels?.hits.map(\.player), [.near, .far])
         XCTAssertEqual(session.labels?.hits.last?.stroke, .backhand)
@@ -381,6 +387,7 @@ final class LabelToolWindowTests: LabelWindowTestCase {
             try await openSample()
             controller.window.appearance = NSAppearance(named: appearance)
             press("n")
+            await session.seekSettled()
             try await wait("frame 90") { self.session.displayedTime == SampleVideo.frame(90) }
             press("h")
             press("1")
