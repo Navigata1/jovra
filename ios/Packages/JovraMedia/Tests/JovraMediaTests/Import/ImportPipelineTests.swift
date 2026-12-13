@@ -256,6 +256,13 @@ struct ImportPipelineTests {
         #expect(frame.index == 2)
         #expect(frame.image.width == 720)
         #expect(frame.image.height == 1280)
+        let asset = try await ImportRotation.presentationAsset(AVURLAsset(url: source), saved: .value90)
+        let reference = AVAssetImageGenerator(asset: asset)
+        reference.appliesPreferredTrackTransform = true
+        reference.requestedTimeToleranceBefore = .zero
+        reference.requestedTimeToleranceAfter = .zero
+        let expected = try await reference.image(at: CMTime(value: 2, timescale: 30)).image
+        try Self.comparePicture(expected, frame.image)
     }
 
     @Test("All quarter turns map the original top-left clockwise and preserve reflections")
@@ -274,6 +281,15 @@ struct ImportPipelineTests {
         let turned = ImportRotation.displayTransform(reflected, size: size, saved: .value270)
         #expect(CGPoint.zero.applying(turned) == CGPoint(x: 40, y: 80))
         #expect(CGPoint(x: 80, y: 40).applying(turned) == .zero)
+    }
+
+    private static func comparePicture(_ image: CGImage, _ exported: CGImage) throws {
+        let expected = try Self.lumaGrid(image)
+        let actual = try Self.lumaGrid(exported)
+        let difference = zip(expected, actual).reduce(0) { $0 + abs($1.0 - $1.1) }
+        let opposite = zip(expected.reversed(), actual).reduce(0) { $0 + abs($1.0 - $1.1) }
+        #expect(difference < 8 * actual.count)
+        #expect(difference < opposite)
     }
 
     private static func lumaGrid(_ image: CGImage) throws -> [Int] {
@@ -319,12 +335,7 @@ struct ImportPipelineTests {
         let decoder = AVAssetImageGenerator(asset: AVURLAsset(url: clip.clip))
         decoder.appliesPreferredTrackTransform = true
         let exported = try await decoder.image(at: .zero).image
-        let expected = try Self.lumaGrid(image)
-        let actual = try Self.lumaGrid(exported)
-        let difference = zip(expected, actual).reduce(0) { $0 + abs($1.0 - $1.1) }
-        let opposite = zip(expected.reversed(), actual).reduce(0) { $0 + abs($1.0 - $1.1) }
-        #expect(difference < 8 * actual.count)
-        #expect(difference < opposite)
+        try Self.comparePicture(image, exported)
         #expect(video.displayWidth == width)
         #expect(video.displayHeight == height)
         #expect(clip.videoFrames == 30)
