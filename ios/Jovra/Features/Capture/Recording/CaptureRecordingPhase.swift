@@ -129,6 +129,14 @@ struct CaptureRecordingPhase: View {
     // MARK: Pieces
 
     private var preview: some View {
+        Group {
+            // After a failed final save, detach the camera or looping fixture behind the message.
+            if stopFailure == nil { livePreview } else { Color.black }
+        }
+        .ignoresSafeArea(edges: verticalSizeClass == .compact ? [.leading, .vertical] : .top)
+    }
+
+    private var livePreview: some View {
         ZStack {
             Color.black
             // Court mode says the preview is off, so the preview is removed, not only covered.
@@ -138,7 +146,6 @@ struct CaptureRecordingPhase: View {
             }
             CaptureCourtModeSlot(previewMode: previewMode)
         }
-        .ignoresSafeArea(edges: verticalSizeClass == .compact ? [.leading, .vertical] : .top)
     }
 
     /// Top row and the slots that sit over the preview.

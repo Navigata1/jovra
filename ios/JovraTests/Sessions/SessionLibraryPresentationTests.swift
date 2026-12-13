@@ -108,6 +108,29 @@ struct SessionLibraryPresentationTests {
         #expect(card.metadata == "Oct 7 · 10 sec · Singles")
     }
 
+    @Test("Imported sessions show the recording date and source and sort by when they were played")
+    func importedSessionMetadata() {
+        var document = LibraryFixtures.document(
+            id: "import", title: "Court 3", kind: .match, players: ["A", "B"], notes: nil,
+            createdAt: Self.day, durationMs: 60_000, original: .saved, analysis: .notRequested,
+            review: .notStarted, archive: .localOnly, archiveCopy: nil, exports: 0)
+        document.recording.mode = .import
+        document.recording.startedAt = "2024-02-28T22:12:34.123Z"
+        document.recording.importSource = .files
+        let imported = LibraryEntry(document: document, bytes: nil)
+        let card = SessionCardPresentation(imported, calendar: .gregorianUTC, now: Self.day, locale: Locale(identifier: "en_US"))
+        #expect(card.metadata == "Feb 28, 2024 · 1 min · Singles · Files")
+        #expect(card.accessibilityLabel.contains(card.metadata))
+        let visible = LibraryListing.visible([imported, entry("yesterday", daysAgo: 1)], search: "", filter: .all)
+        #expect(visible.map(\.id) == ["yesterday", "import"])
+
+        document.recording.importSource = .photos
+        document.recording.startedAt = nil
+        let undated = SessionCardPresentation(LibraryEntry(document: document, bytes: nil),
+                                              calendar: .gregorianUTC, now: Self.day, locale: Locale(identifier: "en_US"))
+        #expect(undated.metadata == "Date not in file · 1 min · Singles · Photos")
+    }
+
     // MARK: Listing
 
     @Test("search finds players, titles and notes; filters split matches from practice; newest first")
