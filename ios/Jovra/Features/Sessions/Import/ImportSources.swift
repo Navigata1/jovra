@@ -79,6 +79,7 @@ struct PickedVideo: Transferable {
     }
 }
 
+#if DEBUG
 /// UI-test seam behind `-importSelection`: paths prefixed `cloud:` report "not downloaded" for six seconds
 /// after first being asked, then become available, like an iCloud Drive file arriving.
 actor SimulatedImportAvailability: ImportSourceAvailability {
@@ -115,3 +116,4 @@ actor SimulatedImportAvailability: ImportSourceAvailability {
         return (urls, cloud)
     }
 }
+#endif

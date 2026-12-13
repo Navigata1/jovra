@@ -143,7 +143,8 @@ final class ImportModel {
         rows[index].status = .working
         do {
             let id = try await library.importAnyway(duplicate)
-            await setStatus(rowID, to: (try? await saved(id, library: library)).map(Status.saved) ?? .actionFailed)
+            let result = try? await saved(id, library: library)
+            setStatus(rowID, to: result.map(Status.saved) ?? .actionFailed)
             await onSaved(id)
         } catch {
             setStatus(rowID, to: .actionFailed)
@@ -210,7 +211,7 @@ final class ImportModel {
     private func saved(_ id: SessionID, library: LocalCaptureLibrary) async throws -> SavedVideo {
         let document = try await library.load(id)
         let segment = document.recording.segments.first
-        return SavedVideo(session: id, title: document.title ?? "", durationMs: document.recording.durationMs,
+        return SavedVideo(session: id, title: document.title, durationMs: document.recording.durationMs,
                           shortSide: min(segment?.width ?? 0, segment?.height ?? 0),
                           recordedAt: document.recording.startedAt.flatMap { try? Date($0, strategy: .iso8601) },
                           source: document.recording.importSource, rotationDegrees: segment?.rotationDegrees?.rawValue ?? 0)

@@ -32,8 +32,10 @@ struct LaunchConfiguration: Equatable, Sendable {
         static let recordFixtureSession = "-recordFixtureSession"
         static let profile = "-profile"
         static let appleSignIn = "-appleSignIn"
+        #if DEBUG
         static let importSelection = "-importSelection"
         static let importStall = "-importStall"
+        #endif
     }
 
     enum Appearance: String, CaseIterable, Sendable {
@@ -219,8 +221,10 @@ struct LaunchConfiguration: Equatable, Sendable {
         if let recordFixtureSessionSeconds { result += [Key.recordFixtureSession, String(recordFixtureSessionSeconds)] }
         if let profile { result += [Key.profile, profile.rawValue] }
         if let appleSignIn { result += [Key.appleSignIn, appleSignIn.rawValue] }
+        #if DEBUG
         if !importSelection.isEmpty { result += [Key.importSelection, importSelection.joined(separator: "|")] }
         if importStall { result += [Key.importStall, "YES"] }
+        #endif
         return result
     }
 
@@ -230,11 +234,17 @@ struct LaunchConfiguration: Equatable, Sendable {
 
     // MARK: Parsing
 
-    private static let knownKeys: Set<String> = [
+    private static let standardKeys: Set<String> = [
         Key.appearance, Key.demo, Key.fixtureCamera, Key.permissions,
         Key.archiveState, Key.reduceMotion, Key.pseudoLocale, Key.startRoute, Key.library, Key.processingAnalyzer,
-        Key.processingDevice, Key.recordFixtureSession, Key.profile, Key.appleSignIn, Key.importSelection, Key.importStall,
+        Key.processingDevice, Key.recordFixtureSession, Key.profile, Key.appleSignIn,
     ]
+
+    #if DEBUG
+    private static let knownKeys = standardKeys.union([Key.importSelection, Key.importStall])
+    #else
+    private static let knownKeys = standardKeys
+    #endif
 
     private mutating func apply(key: String, value: String) {
         switch key {
@@ -254,6 +264,7 @@ struct LaunchConfiguration: Equatable, Sendable {
         case Key.recordFixtureSession: parseFixtureSeconds(value)
         case Key.profile: profile = parse(ProfileStoreChoice.self, value, for: key)
         case Key.appleSignIn: appleSignIn = parse(AppleSignInFixture.self, value, for: key)
+        #if DEBUG
         case Key.importSelection: importSelection = value.split(separator: "|").map(String.init)
         case Key.importStall:
             guard value == "YES" || value == "NO" else {
@@ -261,6 +272,7 @@ struct LaunchConfiguration: Equatable, Sendable {
                 return
             }
             importStall = value == "YES"
+        #endif
         default: break
         }
     }

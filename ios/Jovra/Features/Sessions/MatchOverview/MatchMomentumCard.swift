@@ -272,6 +272,7 @@ private struct MomentumTable: View {
         .padding(.top, Space.x2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheet.container")
+        .presentationSizing(.page)
     }
 }
 

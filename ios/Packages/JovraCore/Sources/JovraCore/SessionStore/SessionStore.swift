@@ -130,6 +130,18 @@ public actor SessionStore {
         try write(document, to: folder(id))
     }
 
+    /// The queue owns state and reason only. Merge on this actor so a concurrent analyzer
+    /// or player edit cannot be replaced with a snapshot read before an await.
+    func updateAnalysisStatus(_ id: String, state: SessionAnalysisState, reason: String?) throws {
+        var document = try load(id)
+        var analysis = document.analysis ?? SessionAnalysis(state: state, runs: [])
+        analysis.state = state
+        analysis.reason = reason
+        guard document.analysis != analysis else { return }
+        document.analysis = analysis
+        try write(document, to: folder(id))
+    }
+
     public func append(_ events: [SessionLogEvent], to id: String) throws {
         guard !events.isEmpty else { return }
         var document = try load(id)

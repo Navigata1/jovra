@@ -210,6 +210,7 @@ struct ImportScreen: View {
 
     private func choose() {
         pickerIssue = nil
+        #if DEBUG
         if !launch.importSelection.isEmpty {
             // UI-test seam: the named files stand in for the system picker's selection.
             let selection = SimulatedImportAvailability.selection(launch.importSelection)
@@ -218,6 +219,7 @@ struct ImportScreen: View {
                   availability: SimulatedImportAvailability(cloudPaths: selection.cloud))
             return
         }
+        #endif
         if source == .photos { showPhotos = true } else { showFiles = true }
     }
 
