@@ -352,13 +352,13 @@ actor LocalCaptureLibrary: RecordingSink {
     }
 }
 
-
 private extension MediaLibrary {
     /// Reopening or restoring a document is not proof its video is still local.
     /// Only inspect finalized parts. A partial recovery can include rejected parts.
     func hasProcessingOriginals(_ document: SessionDocument) async -> Bool {
         for part in document.recording.segments where part.finalized {
-            guard let url = try? await fileURL(sessionID: document.id, relativePath: part.file.path),
+            guard part.durationMs > 0, part.file.path.hasPrefix("originals/"),
+                  let url = try? await fileURL(sessionID: document.id, relativePath: part.file.path),
                   let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
                   values.isRegularFile == true, let size = values.fileSize, size > 0,
                   part.file.bytes == nil || part.file.bytes == size else { return false }

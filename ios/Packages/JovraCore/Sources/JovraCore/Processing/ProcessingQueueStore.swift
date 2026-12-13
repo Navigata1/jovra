@@ -15,6 +15,7 @@ public actor ProcessingQueueStore {
     private var parked: [String: ProcessingJob] = [:]
     private var changing: Set<String> = []
     private var libraryRevision: UInt64 = 0
+    private var cleanupPending = false
     private let hasMedia: @Sendable (SessionDocument) async -> Bool
     private var libraryObserver: (@Sendable (String) async -> Void)?
 
@@ -62,6 +63,7 @@ public actor ProcessingQueueStore {
 
     /// Brings the analysis facets in line with the queue (after a relaunch, a running facet becomes queued).
     public func synchronizeFacets() async {
+        if cleanupPending { try? commit(queue) }
         for id in Set(queue.jobs.keys).union(parked.keys) where !changing.contains(id) {
             await reconcile(id)
         }
@@ -93,35 +95,48 @@ public actor ProcessingQueueStore {
     private func reconcile(_ id: String) async {
         do {
             let document = try await sessions.load(id)
-            guard Self.eligible(document), await hasMedia(document) else { park(id); return }
+            let saved = (parked[id] ?? queue.job(id))?.originalSaved == true
+            guard await eligible(document, saved: saved) else { park(id); return }
             if let job = parked.removeValue(forKey: id) { queue.restore(job) }
             try? await mirror(id)
         } catch SessionStoreError.notFound {
             park(id)
-            if parked.removeValue(forKey: id) != nil { try? commit(queue) }
+            if parked.removeValue(forKey: id) != nil {
+                // Never re-admit a purged job. Retry a failed cleanup on the
+                // next synchronization, write or relaunch.
+                cleanupPending = true
+                try? commit(queue)
+            }
         } catch {
             // Unreadable may be temporary. Preserve the checkpoint but do not run it.
             park(id)
         }
     }
 
-    private static func eligible(_ document: SessionDocument) -> Bool {
+    private func eligible(_ document: SessionDocument, saved: Bool) async -> Bool {
         switch document.original?.state {
-        case .trashed, .missing, .archiveOnly: false
-        default: true
+        case .trashed, .missing, .archiveOnly: return false
+        case .recording, .recovering, .importing: return !saved
+        default: break
         }
+        guard saved else { return true }
+        guard document.recording.mediaAvailable,
+              document.recording.segments.contains(where: { $0.finalized && $0.durationMs > 0 }) else { return false }
+        return await hasMedia(document)
     }
 
     public func enqueue(_ sessionID: String, originalSaved: Bool) async throws {
-        // Do not accept a stale save notification across a Trash/restore/purge
-        // while the media lookup is suspended.
+        // A pending request can precede its first media. A save acknowledgement
+        // requires a playable original, including when a parked job returns.
         while true {
             let revision = libraryRevision
-            guard !changing.contains(sessionID), parked[sessionID] == nil,
-                  let document = try? await sessions.load(sessionID), Self.eligible(document),
-                  await hasMedia(document) else { return }
+            let saved = originalSaved || (parked[sessionID] ?? queue.job(sessionID))?.originalSaved == true
+            guard !changing.contains(sessionID),
+                  let document = try? await sessions.load(sessionID),
+                  await eligible(document, saved: saved) else { return }
             if revision == libraryRevision { break }
         }
+        if let job = parked.removeValue(forKey: sessionID) { queue.restore(job) }
         try await apply(sessionID) { $0.enqueue(sessionID, originalSaved: originalSaved) }
     }
 
@@ -197,6 +212,7 @@ public actor ProcessingQueueStore {
         var persisted = next
         for job in parked.values { persisted.restore(job) }
         try Self.write(persisted, to: root)
+        cleanupPending = false
         queue = next
     }
 
