@@ -160,7 +160,7 @@ extension XCTestCase {
         if foreground, !scrollView.exists || !title.exists {
             XCTFail("Missing foreground scroll view or marker: " + (scrollAnchor ?? scrollIdentifier ?? "")); return
         }
-        let initialY = bottomMarker != nil ? title.frame.minY : nil
+        let initialY = bottomMarker == nil ? 0 : title.frame.minY
         try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, companion: companion, foregroundModal: foreground,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
@@ -171,18 +171,22 @@ extension XCTestCase {
         }
         // The audit itself may move the scroll position, so each step starts again from the top and
         // scrolls `step` slow swipes down; it stops once another swipe no longer moves the page.
-        var previousTitleY = bottomMarker == nil ? title.frame.minY : try XCTUnwrap(initialY)
+        var previousTitleY = bottomMarker == nil ? title.frame.minY : initialY
         var coveredBottom = false
         for step in 1...AccessibilityAudit.maximumSteps {
             scrollToTop(scrollView, foregroundTitle: foreground ? title : nil)
             for _ in 0..<step {
-                if bottomMarker != nil {
-                    // A free swipe can stop just short of the last row, leaving
-                    // the system audit scrolling back and forth. Pan with no
-                    // momentum and measure overlap before auditing each page.
-                    let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
-                    let end = scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.20))
-                    start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+                if let bottomMarker {
+                    // Place the last row inside the viewport without overscrolling
+                    // to the end. Every page must overlap its predecessor.
+                    let last = scrollView.descendants(matching: .any)[bottomMarker]
+                    let frame = scrollView.frame.intersection(app.frame)
+                    let distance = min(frame.height * 0.6, max(0, last.frame.maxY - frame.maxY + 24))
+                    if distance > 1 {
+                        let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                        start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                                    withVelocity: .slow, thenHoldForDuration: 0.1)
+                    }
                 } else {
                     scrollView.swipeUp(velocity: .slow)
                 }

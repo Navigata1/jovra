@@ -86,21 +86,33 @@ final class ProcessingQueueUITests: XCTestCase {
                             screenshot: "s07-replay-after-analysis-retry")
     }
 
-    /// A successful retry must not be the reason Replay opens. Keep the stage
-    /// failed throughout the accessibility audit and leave Retry untouched.
-    @MainActor
-    func testFailedAnalysisStillOpensTheOriginalBeforeRetryInDarkMode() throws {
+    @MainActor private func openFailureInDarkMode() -> XCUIApplication {
         let app = XCUIApplication.launchJovra {
             $0.appearance = .dark
             $0.library = .fresh
             $0.processingAnalyzer = .failsOnce
         }
-        recordAndOpenProcessing(app, title: "Before retry " + UUID().uuidString.prefix(6))
+        recordAndOpenProcessing(app, title: "Before retry")
         let analysis = stage("analyze", in: app)
         XCTAssertTrue(waitFor(analysis, toStartWith: "Failed", timeout: 30))
         XCTAssertTrue(app.buttons["processing.retry"].exists)
         XCTAssertTrue(value(of: stage("prepareReplay", in: app)).hasPrefix("Done"))
+        return app
+    }
+
+    @MainActor
+    func testFailedAnalysisPassesTheDarkAccessibilityAudit() throws {
+        let app = openFailureInDarkMode()
         try auditScreen(app, scrollIdentifier: "processing.scroll", bottomMarker: "processing.status.wifi")
+        XCTAssertTrue(value(of: stage("analyze", in: app)).hasPrefix("Failed"))
+        XCTAssertTrue(app.buttons["processing.retry"].exists)
+    }
+
+    /// Opening Replay must not require a successful retry.
+    @MainActor
+    func testFailedAnalysisStillOpensTheOriginalBeforeRetryInDarkMode() throws {
+        let app = openFailureInDarkMode()
+        let analysis = stage("analyze", in: app)
         let view = app.buttons["processing.viewSession"]
         for _ in 0..<6 where !view.isHittable { app.swipeUp() }
         XCTAssertTrue(view.isHittable)
