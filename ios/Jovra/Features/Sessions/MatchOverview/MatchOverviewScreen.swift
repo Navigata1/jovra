@@ -85,6 +85,9 @@ struct MatchOverviewScreen: View {
                                 definition: localized("Points won by this side when its first serve was in, out of all such service points."))
             MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
                                 definition: localized("Reviewed points out of all played points before the match ended."))
+            if !data.momentum.series.isEmpty {
+                MatchMomentumCard(snapshot: data)
+            }
             toggle($showsBreakdown, id: "breakdown", show: "Show serve and return statistics", hide: "Hide serve and return statistics")
             if showsBreakdown { breakdown(data) }
             if !data.doublesServers.isEmpty {
