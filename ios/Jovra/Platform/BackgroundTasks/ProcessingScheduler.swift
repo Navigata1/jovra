@@ -25,7 +25,7 @@ final class ProcessingScheduler {
     var conditions: ProcessingConditions {
         // Capture can start before its notification reaches the main actor.
         var snapshot = monitor.conditions
-        snapshot.captureActive = CaptureActivity.app.isActive
+        snapshot.captureActive = captureActive()
         return snapshot
     }
 
@@ -42,7 +42,9 @@ final class ProcessingScheduler {
     @ObservationIgnored private var running: Running?
     /// Cleared by a pause arriving while the store is still committing the start.
     @ObservationIgnored private var startingAnalysis: String?
+    @ObservationIgnored var captureActive: () -> Bool = { CaptureActivity.app.isActive }
     @ObservationIgnored private var pumping = false
+    @ObservationIgnored private var pumpRequested = false
     @ObservationIgnored private var activation: Task<Void, Never>?
     @ObservationIgnored private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var inBackground = false
@@ -105,17 +107,20 @@ final class ProcessingScheduler {
         pump()
     }
 
-    func pauseAnalysis(_ session: SessionID) async {
-        guard let store else { return }
+    @discardableResult
+    func pauseAnalysis(_ session: SessionID) async -> Bool {
+        guard let store else { return false }
         if startingAnalysis == session.rawValue { startingAnalysis = nil }
         let task = running.flatMap { $0.session == session.rawValue && $0.stage == .analyze ? $0.task : nil }
         task?.cancel()
         // A pause is a durable player action, not a cancellation reason. The store
         // accepts it from running or queued, and interrupt never requeues paused work.
-        try? await store.pauseAnalysis(for: session.rawValue)
+        do { try await store.pauseAnalysis(for: session.rawValue) }
+        catch { log.error("Could not write analysis pause or its session status") }
         await task?.value
         await refresh(session.rawValue)
         pump()
+        return job(session)?.analyze.status == .paused
     }
 
     func resumeAnalysis(_ session: SessionID) async {
@@ -173,18 +178,24 @@ final class ProcessingScheduler {
     // MARK: Scheduling
 
     private func pump() {
-        guard availability != .unavailable, running == nil, !pumping, let store else { return }
+        guard availability != .unavailable, running == nil, let store else { return }
+        guard !pumping else { pumpRequested = true; return }
         pumping = true
         Task {
             // Re-checked on every turn: JOVRA may leave the foreground while a decision is being made.
             while running == nil, policy.mayStart {
-                let decision = await store.next(under: conditions, stages: Self.scheduledStages)
+                pumpRequested = false
+                let snapshot = conditions
+                let decision = await store.next(under: snapshot, stages: Self.scheduledStages)
+                // An enqueue or a capture ending can invalidate even an idle/held result.
+                if pumpRequested || snapshot != conditions { continue }
                 guard case .run(let stage, let session) = decision else {
                     if case .hold(let reason) = decision { hold = reason } else { hold = nil }
                     break
                 }
                 hold = nil
-                guard await begin(stage, session, store: store) else { break }
+                let started = await begin(stage, session, store: store)
+                if !started && !pumpRequested && snapshot == conditions { break }
             }
             pumping = false
             requestOvernightIfNeeded()
@@ -231,9 +242,16 @@ final class ProcessingScheduler {
             // The player paused the selected job before the start reached the store.
             await refresh(session)
             return true
-        } catch {
-            log.error("start failed: \(String(describing: error), privacy: .public)")
+        } catch is ProcessingQueueError {
             return false
+        } catch {
+            // The store commits the queue before mirroring the status into the
+            // session. Only a committed start can proceed to the worker below.
+            guard await store.job(session)?[stage].status == .running else {
+                log.error("Could not persist processing start")
+                return false
+            }
+            log.warning("Processing started but its session status could not be mirrored")
         }
         await refresh(session)
         guard let state = jobs[session]?[stage], state.status == .running else { return true }

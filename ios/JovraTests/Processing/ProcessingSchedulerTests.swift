@@ -171,6 +171,62 @@ final class ProcessingSchedulerTests: XCTestCase {
         }
     }
 
+    func testAnAcknowledgedQueueStartStillRunsAfterTheSessionMirrorThrows() async throws {
+        let library = try LocalCaptureLibrary(root: root, writeFault: { checkpoint in
+            guard case .documentRenamed(let url) = checkpoint, url.lastPathComponent == "session.json" else { return }
+            let session = try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: url))
+            if session.analysis?.state == .running { throw CocoaError(.fileWriteUnknown) }
+        })
+        var launch = LaunchConfiguration()
+        launch.processingAnalyzer = .steady
+        let scheduler = ProcessingScheduler(launch: launch, library: .ready(library))
+        schedulers.append(scheduler)
+        let id = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        await scheduler.activate()
+        await scheduler.enqueue(id)
+        try await waitUntil("the committed analysis job has a worker") {
+            (scheduler.job(id)?.analyze.progress ?? 0) > 0
+        }
+        let stored = try await library.processing().job(id.rawValue)
+        XCTAssertGreaterThan(stored?.analyze.progress ?? 0, 0)
+        await scheduler.pauseAnalysis(id)
+        let paused = try await library.load(id)
+        XCTAssertEqual(paused.analysis?.state, .paused)
+    }
+
+    func testCaptureEndingDuringQueueSelectionDoesNotLeaveAStaleHold() async throws {
+        let (scheduler, session) = try await scheduled(device: nil, analyzer: .steady, background: true)
+        // A short capture overlaps the decision. The monitor receives both edges
+        // when the camera is already idle, so it has no condition change to send.
+        var capturing = true
+        scheduler.captureActive = {
+            defer { capturing = false }
+            return capturing
+        }
+        scheduler.backgroundChanged(false)
+        try await waitUntil("the decision has returned") {
+            scheduler.hold == .captureActive || (scheduler.job(session)?.analyze.progress ?? 0) > 0
+        }
+        XCTAssertGreaterThan(scheduler.job(session)?.analyze.progress ?? 0, 0)
+    }
+
+    func testPauseReportsFailedQueueWriteAndCanBeRetried() async throws {
+        let (scheduler, session) = try await scheduled(device: nil, analyzer: .steady, background: true)
+        let file = root.appendingPathComponent(ProcessingQueueStore.fileName)
+        let held = root.appendingPathComponent("held.json")
+        let manager = FileManager.default
+        try manager.moveItem(at: file, to: held)
+        try manager.createDirectory(at: file, withIntermediateDirectories: false)
+        let failed = await scheduler.pauseAnalysis(session)
+        XCTAssertFalse(failed)
+        XCTAssertEqual(scheduler.job(session)?.analyze.status, .queued)
+        try manager.removeItem(at: file)
+        try manager.moveItem(at: held, to: file)
+        let saved = await scheduler.pauseAnalysis(session)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(scheduler.job(session)?.analyze.status, .paused)
+    }
+
     // MARK: Leaving JOVRA without continued processing
 
     func testLeavingJOVRAStopsAnalysisDoesNotRestartItInTheBackgroundAndAsksForTheOvernightTask() async throws {
