@@ -96,14 +96,28 @@ final class ProcessingSchedulerTests: XCTestCase {
     }
 
     func testLeavingWhileStartIsBeingSavedPreventsTheAnalyzerFromStarting() async throws {
+        try await leaveDuringStart(failMirror: false)
+    }
+
+    func testOvernightRequestSurvivesAFailedInterruptionMirror() async throws {
+        try await leaveDuringStart(failMirror: true)
+    }
+
+    private func leaveDuringStart(failMirror: Bool) async throws {
+        let started = DispatchSemaphore(value: 0)
+        let injected = DispatchSemaphore(value: 0)
         // Suspend the real session write after rename, before the scheduler can see it return.
         let (writes, signal) = AsyncStream<Void>.makeStream()
         let resumeWrite = DispatchSemaphore(value: 0)
         let library = try LocalCaptureLibrary(root: root, writeFault: { checkpoint in
-            guard case .documentRenamed(let url) = checkpoint,
-                  url.lastPathComponent == "session.json",
-                  try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: url)).analysis?.state == .running
-            else { return }
+            guard case .documentRenamed(let url) = checkpoint, url.lastPathComponent == "session.json" else { return }
+            let state = try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: url)).analysis?.state
+            if failMirror, state == .queued, started.wait(timeout: .now()) == .success {
+                injected.signal()
+                throw CocoaError(.fileWriteUnknown)
+            }
+            guard state == .running else { return }
+            started.signal()
             signal.yield()
             if resumeWrite.wait(timeout: .now() + 5) != .success { throw CocoaError(.fileWriteUnknown) }
         })
@@ -132,6 +146,8 @@ final class ProcessingSchedulerTests: XCTestCase {
         XCTAssertEqual(overnight.count, 1)
         XCTAssertEqual(stored?.analyze.status, .queued)
         XCTAssertEqual(stored?.analyze.progress, 0)
+        XCTAssertEqual(scheduler.job(session)?.analyze.status, .queued)
+        if failMirror { XCTAssertEqual(injected.wait(timeout: .now()), .success) }
     }
 
     func testFixtureCaptureSuspendsAnalysisAndStopResumesFromItsCheckpoint() async throws {

@@ -259,9 +259,12 @@ final class ProcessingScheduler {
         // a stale foreground, capture, thermal, power or player decision.
         guard policy.mayStart, ProcessingQueue.hold(for: stage, under: conditions) == nil,
               stage != .analyze || startingAnalysis == session else {
-            do { try await store.interrupt(stage, for: session) } catch { return false }
+            do { try await store.interrupt(stage, for: session) }
+            catch { log.error("Could not write interruption or its session status") }
+            // The queue can already be committed when its session mirror fails.
+            // Refresh even then so overnight planning sees the waiting job.
             await refresh(session)
-            return true
+            return jobs[session]?[stage].status != .running
         }
         let saved = state.progress
         let attempt = state.attempts
