@@ -132,7 +132,8 @@ struct CaptureRecordingPhase: View {
         ZStack {
             Color.black
             // Court mode says the preview is off, so the preview is removed, not only covered.
-            if previewMode != .courtMode {
+            // A failed final save is terminal. Do not leave a live or looping preview behind its message.
+            if stopFailure == nil && previewMode != .courtMode {
                 CapturePreview(session: previewSession, fixture: fixture)
                     .accessibilityHidden(true)
             }

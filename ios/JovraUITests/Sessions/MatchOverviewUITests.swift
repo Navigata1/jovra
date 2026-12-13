@@ -58,6 +58,7 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(app.buttons["replay.close"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10),
                       "Replay must be bound to this exact saved session, regardless of original availability")
+        XCTAssertFalse(app.heading("Match overview").exists, "The pushed overview is covered by Replay")
         app.buttons["replay.close"].tap()
         XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))

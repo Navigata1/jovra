@@ -121,8 +121,22 @@ extension XCTestCase {
     @MainActor
     /// `pageTop` is where a full-screen page without a tab bar stops scrolling under its status-bar
     /// backdrop (the component gallery passes it); content above it is clipped, not shown.
+    func auditPanes(_ app: XCUIApplication, first: String, second: String) throws {
+        // The system inspects the whole window during each scroll. Require both panes
+        // and sweep each one, using each element's own viewport for cropped pixels.
+        for (anchor, peer) in [(first, second), (second, first)] {
+            let other = app.scrollViews.containing(.any, identifier: peer)
+            guard other.count == 1 else { return XCTFail("Expected one companion pane containing " + peer) }
+            guard !other.firstMatch.descendants(matching: .any).matching(identifier: anchor).firstMatch.exists else {
+                return XCTFail("Both audit markers are inside one pane: " + anchor + ", " + peer)
+            }
+            try auditScreen(app, scrollAnchor: anchor, companion: (other.firstMatch, peer))
+        }
+    }
+
+    @MainActor
     func auditScreen(_ app: XCUIApplication, for types: XCUIAccessibilityAuditType = .all, scrollIdentifier: String? = nil,
-                     scrollAnchor: String? = nil, pageTop: CGFloat? = nil, allowUnplacedContrastUnderTabBar: Bool = false,
+                     scrollAnchor: String? = nil, companion: (pane: XCUIElement, anchor: String)? = nil, pageTop: CGFloat? = nil, allowUnplacedContrastUnderTabBar: Bool = false,
                      allowUnattributedCropContrast: Bool = false, retryTimedOutAudit: Bool = true) throws {
         // On a tab screen the lockup is the first row, Space.x1 (8 pt) below the status-bar backdrop.
         let lockup = app.descendants(matching: .any).matching(identifier: "brand.lockup").firstMatch
@@ -145,11 +159,14 @@ extension XCTestCase {
         if foreground, !scrollView.exists || !title.exists {
             XCTFail("Missing foreground scroll view or marker: " + (scrollAnchor ?? scrollIdentifier ?? "")); return
         }
-        try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, foregroundModal: foreground,
+        try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, companion: companion, foregroundModal: foreground,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
                                    retryTimedOutAudit: retryTimedOutAudit)
-        guard scrollView.exists, title.exists else { return }
+        guard scrollView.exists, title.exists else {
+            if foreground { XCTFail("Foreground scroll view or marker vanished during the audit") }
+            return
+        }
         // The audit itself may move the scroll position, so each step starts again from the top and
         // scrolls `step` slow swipes down; it stops once another swipe no longer moves the page.
         var previousTitleY = title.frame.minY
@@ -160,7 +177,7 @@ extension XCTestCase {
             let titleY = title.frame.minY
             guard abs(titleY - previousTitleY) > 1 else { break }
             previousTitleY = titleY
-            try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, foregroundModal: foreground,
+            try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, companion: companion, foregroundModal: foreground,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
                                    retryTimedOutAudit: retryTimedOutAudit)
@@ -224,7 +241,7 @@ extension XCTestCase {
     /// repeat's result is the one that counts.
     @MainActor
     private func auditVisibleScreen(_ app: XCUIApplication, for types: XCUIAccessibilityAuditType, visibleTop: CGFloat,
-                                    marker: XCUIElement, scrollView: XCUIElement, foregroundModal: Bool,
+                                    marker: XCUIElement, scrollView: XCUIElement, companion: (pane: XCUIElement, anchor: String)?, foregroundModal: Bool,
                                     allowUnplacedContrastUnderTabBar: Bool = false, allowUnattributedCropContrast: Bool = false,
                                     retryTimedOutAudit: Bool = true,
                                     isRepeat: Bool = false) throws {
@@ -235,7 +252,18 @@ extension XCTestCase {
         let barTop = bottomBar.exists ? bottomBar.frame.minY : app.frame.maxY
         let visibleBottom = min(hasForegroundTabBar ? tabBar.frame.minY : app.frame.maxY, barTop)
         let tabBarFrame = hasForegroundTabBar ? tabBar.frame : .null
-        let markerY = marker.exists ? marker.frame.minY : nil
+        let peer = companion.map { $0.pane.descendants(matching: .any).matching(identifier: $0.anchor).firstMatch }
+        let markers = [marker, peer].compactMap { $0 }.filter { $0.exists }
+        if companion != nil, markers.count != 2 { return XCTFail("A paired audit lost a pane marker") }
+        let origins = markers.map { $0.frame.minY }
+        @MainActor
+        func movement() -> CGFloat? {
+            for (element, y) in zip(markers, origins) {
+                let distance = element.frame.minY - y
+                if abs(distance) > 1 { return distance }
+            }
+            return nil
+        }
         var setAside: [String] = []
         var textUnderTabBar: [String]?
         func textUnderTabBarNow() -> [String] {
@@ -256,8 +284,8 @@ extension XCTestCase {
                 // A rendered finding with no element (text recognition) cannot be placed; if the page
                 // moved during the audit it was read from stale pixels, so it is set aside like the rest.
                 let isRendered = issue.auditType == .contrast || issue.auditType == .elementDetection
-                if isRendered, !isRepeat, let markerY, abs(marker.frame.minY - markerY) > 1 {
-                    print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue with no element set aside: the audit moved the page by \(marker.frame.minY - markerY) pt (\(issue.compactDescription))")
+                if isRendered, !isRepeat, let distance = movement() {
+                    print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue with no element set aside: the audit moved the page by \(distance) pt (\(issue.compactDescription))")
                     setAside.append(issue.compactDescription)
                     return true
                 }
@@ -294,18 +322,18 @@ extension XCTestCase {
             }
             let frame = element.frame
             let isRendered = issue.auditType == .contrast || issue.auditType == .elementDetection
-            if isRendered, !isRepeat, let markerY, abs(marker.frame.minY - markerY) > 1 {
-                print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame) set aside: the audit moved the page by \(marker.frame.minY - markerY) pt")
+            if isRendered, !isRepeat, let distance = movement() {
+                print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame) set aside: the audit moved the page by \(distance) pt")
                 setAside.append(element.label)
                 return true
             }
-            if isRendered, scrollView.exists {
-                let viewport = scrollView.frame.intersection(app.frame)
+            for pane in [scrollView, companion?.pane].compactMap({ $0 }) where isRendered && pane.exists {
+                let viewport = pane.frame.intersection(app.frame)
                 // Resolving each matching XCTest element can cross the process boundary.
                 // Check membership only when the finding crosses the viewport edge.
                 @MainActor
                 func belongsToScroll() -> Bool {
-                    let matches = scrollView.descendants(matching: element.elementType).matching(
+                    let matches = pane.descendants(matching: element.elementType).matching(
                         NSPredicate(format: "identifier == %@ AND label == %@", element.identifier, element.label)
                     ).allElementsBoundByIndex
                     return matches.contains { $0.frame == frame }
@@ -339,9 +367,9 @@ extension XCTestCase {
             }
         }
         guard !setAside.isEmpty else { return }
-        waitForScrollingToSettle(marker)
+        for element in markers { waitForScrollingToSettle(element) }
         print("audit: repeating the audit at the settled position for \(setAside)")
-        try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: marker, scrollView: scrollView, foregroundModal: foregroundModal,
+        try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: marker, scrollView: scrollView, companion: companion, foregroundModal: foregroundModal,
                                allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
                                allowUnattributedCropContrast: allowUnattributedCropContrast,
                                retryTimedOutAudit: retryTimedOutAudit, isRepeat: true)

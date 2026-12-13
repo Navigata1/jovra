@@ -96,7 +96,7 @@ final class CaptureRecordingUITests: XCTestCase {
         XCTAssertTrue(keep.waitForExistence(timeout: 5), "deleting asks first")
         waitForSheetToSettle()
         attachScreenshot(app, name: "s06-dark-delete-confirmation")
-        try auditScreen(app)
+        try auditScreen(app, scrollAnchor: "capture.deleteSheet.title")
         app.buttons["capture.confirmDelete"].tap()
         XCTAssertTrue(app.otherElements["tabBar"].waitForExistence(timeout: 15), "the route closes after deleting")
         app.buttons["tab.sessions"].tap()
@@ -191,10 +191,19 @@ final class CaptureRecordingUITests: XCTestCase {
     }
 
     @MainActor
+    private func auditRecordingPanes(_ app: XCUIApplication, paused: Bool) throws {
+        // In landscape the status is part of the preview scroll, with a separate control rail.
+        let status = paused ? "capture.pausedBanner" : "capture.confirmedTime"
+        let preview = app.scrollViews.containing(.any, identifier: "capture.recPill").firstMatch
+        let hasInlineStatus = preview.descendants(matching: .any).matching(identifier: status).firstMatch.exists
+        // A regular-height tablet keeps the portrait layout even when rotated.
+        try auditPanes(app, first: "capture.recPill", second: hasInlineStatus ? "capture.markPoint" : status)
+    }
+
+    @MainActor
     private func auditStoppedPanes(_ app: XCUIApplication) throws {
         XCTAssertFalse(app.heading("Home").exists)
-        try auditScreen(app, scrollAnchor: "capture.recPill")
-        try auditScreen(app, scrollAnchor: "capture.stoppedBanner")
+        try auditPanes(app, first: "capture.recPill", second: "capture.stoppedBanner")
     }
 
     /// The stopped state says it is stopped, says what is still on the iPhone, and has a way out.
@@ -402,19 +411,19 @@ final class CaptureRecordingUITests: XCTestCase {
             XCTAssertTrue(app.buttons["capture.stop"].waitForExistence(timeout: 5))
             Thread.sleep(forTimeInterval: 1)
             shot(app, "s06-\(name)\(suffix)-recording")
-            try auditScreen(app)
+            try auditRecordingPanes(app, paused: false)
 
             app.buttons["capture.pause"].tap()
             XCTAssertTrue(app.buttons["capture.resume"].waitForExistence(timeout: 40))
             shot(app, "s06-\(name)\(suffix)-paused")
-            try auditScreen(app)
+            try auditRecordingPanes(app, paused: true)
             app.buttons["capture.resume"].tap()
             XCTAssertTrue(app.buttons["capture.pause"].waitForExistence(timeout: 30))
 
             interrupt(app)
             waitForSheetToSettle()
             shot(app, "s06-\(name)\(suffix)-interrupted")
-            try auditScreen(app)
+            try auditScreen(app, scrollAnchor: "capture.interruptionSheet.title")
             app.buttons["capture.interruption.resume"].tap()
             XCTAssertTrue(app.buttons["capture.pause"].waitForExistence(timeout: 30))
 
@@ -422,7 +431,7 @@ final class CaptureRecordingUITests: XCTestCase {
             XCTAssertTrue(app.buttons["capture.keepRecording"].waitForExistence(timeout: 5))
             waitForSheetToSettle()
             shot(app, "s06-\(name)\(suffix)-stop-confirmation")
-            try auditScreen(app)
+            try auditScreen(app, scrollAnchor: "capture.stopSheet.title")
             app.buttons["capture.keepRecording"].tap()
             XCTAssertTrue(app.buttons["capture.keepRecording"].waitForNonExistence(timeout: 5))
         }
