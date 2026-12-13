@@ -15,7 +15,7 @@ final class ImportModel {
         var recordedAt: Date?
         var source: SessionRecordingImportSource?
         var rotationDegrees: Int
-        /// Quarter turns the player added on this screen (shown as "Turned 90° clockwise").
+        /// Quarter turns the player added on this screen (shown as "Turn saved: 90° clockwise").
         var manualQuarterTurns = 0
     }
 
@@ -62,20 +62,29 @@ final class ImportModel {
 
     var hasRows: Bool { !rows.isEmpty }
 
-    /// Rows still waiting for the player (a held duplicate) or for the pipeline.
-    var needsAttention: Bool {
-        rows.contains { if case .duplicate = $0.status { true } else { false } }
+    private var heldCopies: [FilesImportDuplicate] {
+        rows.compactMap { row in
+            guard case .duplicate(let copy, _) = row.status else { return nil }
+            return copy
+        }
     }
+
+    var needsAttention: Bool { !heldCopies.isEmpty }
 
     /// Show rows for Photos items while the picker hands their files over. `handOver` loads them and then calls
     /// `start` or `finishReceiving`; "Cancel import" cancels it (an iCloud Photos download can take minutes).
-    func beginReceiving(_ count: Int, handOver: @escaping @MainActor () async -> Void) {
+    func beginReceiving(_ count: Int, library: LocalCaptureLibrary, handOver: @escaping @MainActor () async -> Void) {
         guard !isRunning else { return }
+        let replaced = heldCopies
         rows = (0..<count).map { Row(id: UUID(), name: String(localized: "Video \($0 + 1)", table: "Sessions.Import"), status: .receiving) }
         isRunning = true
         isCancelling = false
         isReceiving = true
-        task = Task { await handOver() }
+        task = Task {
+            // Photos might never deliver a usable file, so release superseded copies here.
+            for copy in replaced { await library.discardHeldImport(copy) }
+            await handOver()
+        }
     }
 
     /// Run the pipeline. `onFinished` receives the one saved session when a single video imported cleanly,
@@ -90,7 +99,12 @@ final class ImportModel {
             onFinished(nil)
             return
         }
-        if !isReceiving { task?.cancel() }
+        guard !isRunning || isReceiving else {
+            cleanup()
+            onFinished(nil)
+            return
+        }
+        let replaced = heldCopies
         isReceiving = false
         rows = items.map { Row(id: $0.id, name: $0.displayName, status: .queued) }
             + Self.failedRows(failedBeforeCopy, startingAt: items.count)
@@ -98,6 +112,7 @@ final class ImportModel {
         isCancelling = false
         // The import holds the model until it finishes, so late results still reach their rows.
         task = Task { [self] in
+            for copy in replaced { await library.discardHeldImport(copy) }
             let report = await library.runImport(items, intent: intent, availability: availability) { id, phase in
                 await self.apply(phase, to: id, library: library)
             }
@@ -106,7 +121,7 @@ final class ImportModel {
             isCancelling = false
             task = nil
             let saved = report.importedSessionIDs
-            onFinished(rows.count == 1 && saved.count == 1 ? SessionID(rawValue: saved[0]) : nil)
+            onFinished(!Task.isCancelled && rows.count == 1 && saved.count == 1 ? SessionID(rawValue: saved[0]) : nil)
         }
     }
 
@@ -176,10 +191,8 @@ final class ImportModel {
 
     /// Leaving the screen never publishes a held duplicate; its private copy is removed.
     func discardHeldCopies(library: LocalCaptureLibrary) async {
-        task?.cancel()
-        for row in rows {
-            if case .duplicate(let duplicate, _) = row.status { await library.discardHeldImport(duplicate) }
-        }
+        cancel()
+        for copy in heldCopies { await library.discardHeldImport(copy) }
     }
 
     private func apply(_ phase: ImportItemPhase, to id: UUID, library: LocalCaptureLibrary) async {
@@ -194,6 +207,12 @@ final class ImportModel {
                 await onSaved(SessionID(rawValue: session))
             case .duplicate(let duplicate):
                 let title = try? await library.load(SessionID(rawValue: duplicate.sessionID)).title
+                // The screen may have closed while the existing session was loading.
+                guard !Task.isCancelled else {
+                    await library.discardHeldImport(duplicate)
+                    setStatus(id, to: .cancelled)
+                    return
+                }
                 setStatus(id, to: .duplicate(duplicate, existingTitle: title))
             case .unsupported(let reason): setStatus(id, to: .unsupported(reason))
             case .failed(let failure): setStatus(id, to: .failed(failure))
@@ -212,7 +231,7 @@ final class ImportModel {
         let segment = document.recording.segments.first
         return SavedVideo(session: id, title: document.title ?? "", durationMs: document.recording.durationMs,
                           shortSide: min(segment?.width ?? 0, segment?.height ?? 0),
-                          recordedAt: document.recording.startedAt.flatMap { try? Date($0, strategy: .iso8601) },
+                          recordedAt: document.recording.importedDate,
                           source: document.recording.importSource, rotationDegrees: segment?.rotationDegrees?.rawValue ?? 0)
     }
 }

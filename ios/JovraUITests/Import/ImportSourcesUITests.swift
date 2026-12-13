@@ -45,8 +45,15 @@ final class ImportSourcesUITests: XCTestCase {
         attachScreenshot(app, name: "s07-light-import-saved")
 
         app.buttons["import.back"].tap()
-        let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Court 3 rally \(run)")).firstMatch
+        let search = app.textFields["library.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText(run)
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.' AND label CONTAINS %@",
+                                                   "Court 3 rally \(run)")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 10), "The session is in the library: \(app.debugDescription)")
+        XCTAssertTrue(saved.label.contains("Oct 6"), saved.label)
+        XCTAssertTrue(saved.label.contains("Files"), saved.label)
     }
 
     @MainActor

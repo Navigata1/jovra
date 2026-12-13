@@ -7,7 +7,11 @@ import JovraCore
 struct LibraryEntry: Equatable, Sendable, Identifiable {
     var id: String
     var title: String
-    var createdAt: Date?
+    /// Use the file date for imported footage. If it is unknown the import timestamp
+    /// still gives a stable list position but is never shown as the day of play.
+    var sortDate: Date?
+    var displayDate: Date?
+    var importSource: SessionRecordingImportSource?
     var kind: SessionDocumentSessionKind
     var isDoubles: Bool
     var playerNames: [String]
@@ -32,7 +36,11 @@ struct LibraryEntry: Equatable, Sendable, Identifiable {
     init(document: SessionDocument, bytes: SessionBytes?) {
         id = document.id
         title = document.title
-        createdAt = ISO8601DateFormatter().date(from: document.createdAt)
+        let created = ISO8601DateFormatter().date(from: document.createdAt)
+        let imported = document.recording.mode == .import
+        displayDate = imported ? document.recording.importedDate : created
+        sortDate = displayDate ?? created
+        importSource = imported ? document.recording.importSource : nil
         kind = document.sessionKind
         isDoubles = (document.sides?.A.count ?? 1) > 1
         playerNames = document.players.map(\.displayName)

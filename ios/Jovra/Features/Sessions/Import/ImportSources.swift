@@ -44,6 +44,24 @@ enum ImportSourceKind: String, CaseIterable, Identifiable {
     }
 }
 
+extension SessionRecordingImportSource {
+    var displayName: String {
+        switch self {
+        case .photos: ImportSourceKind.photos.title
+        case .files: ImportSourceKind.files.title
+        case .googleDrive: ImportSourceKind.drive.title
+        }
+    }
+}
+
+extension SessionRecording {
+    var importedDate: Date? {
+        guard mode == .import, let startedAt else { return nil }
+        return (try? Date(startedAt, strategy: .iso8601))
+            ?? (try? Date(startedAt, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+    }
+}
+
 /// App-owned temporary folders for files the Photos picker hands over. The picker deletes its own copy when
 /// the transfer handler returns, so each file is copied here inside the handler and removed after import.
 enum ImportInbox {
@@ -56,8 +74,11 @@ enum ImportInbox {
     }
 
     static func remove(_ urls: [URL]) {
-        for url in urls where url.path.hasPrefix(root.path) {
-            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+        for url in urls where url.isFileURL {
+            let folder = url.standardizedFileURL.deletingLastPathComponent()
+            guard UUID(uuidString: folder.lastPathComponent) != nil,
+                  folder.deletingLastPathComponent().path == root.standardizedFileURL.path else { continue }
+            try? FileManager.default.removeItem(at: folder)
         }
     }
 
