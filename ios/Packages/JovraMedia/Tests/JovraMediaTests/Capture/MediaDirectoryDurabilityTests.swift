@@ -86,6 +86,13 @@ func interruptedFinishCanVerifyTheRestoredOriginalBeforeResuming(seconds: Int) a
     try await engine.start(sessionID: "finish-retry", folder: folder)
     try await camera.waitUntilFinished()
 
+    if seconds == 3 {
+        // Finishing the source does not guarantee that AVAssetWriter delivered its first
+        // fragment. Fault only the tail, after the earlier checkpoint is visible on disk.
+        let checkpoint = try await journalOnDisk(folder) { ($0.lastConfirmedMediaTime?.value ?? 0) > 0 }
+        try #require((checkpoint.lastConfirmedMediaTime?.value ?? 0) > 0, "Missing first fragment checkpoint")
+    }
+
     // Prevent the final checkpoint from committing while the movie remains writable.
     let url = folder.appendingPathComponent("originals/segment-0.mp4")
     let retained = folder.appendingPathComponent("retained.mp4")
