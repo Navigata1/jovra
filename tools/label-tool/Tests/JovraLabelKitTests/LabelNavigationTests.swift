@@ -158,6 +158,38 @@ final class LabelNavigationTests: LabelWindowTestCase {
 
     // MARK: Next and previous candidate
 
+    func testCheckingAFrameBeforeTheNextDisplayPollDoesNotConsumeIt() async throws {
+        let movie = try await write(SyntheticClip.thirtyFramesPerSecond, named: "display-poll.mov")
+        let player = FramePlayer(muted: true)
+        var tick: CheckedContinuation<Void, Never>?
+        var shown: [CMTime] = []
+        player.onFrame = { shown.append($0.time) }
+        var hold = true
+        let normalTick = player.waitForDisplayTick
+        player.waitForDisplayTick = {
+            if hold { await withCheckedContinuation { tick = $0 } } else { await normalTick() }
+        }
+        defer { player.stop(); tick?.resume() }
+        await player.load(movie, duration: CMTime(value: 135, timescale: 30), rotationDegrees: 0)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while tick == nil, ContinuousClock.now < deadline { await Task.yield() }
+        let paused = try XCTUnwrap(tick)
+        let sound = CMTime(value: 1027, timescale: 1000)
+        let expected = CMTime(value: 30, timescale: 30)
+        await player.seek(to: sound)
+        let decoded = ContinuousClock.now + .seconds(5)
+        while !player.isShowing(expected, at: sound), ContinuousClock.now < decoded { await Task.yield() }
+        XCTAssertTrue(player.isShowing(expected, at: sound), "The target picture is decoded")
+        XCTAssertFalse(shown.contains(expected))
+        XCTAssertFalse(player.isShowing(.zero, at: sound), "A decision on the previous picture must wait")
+        hold = false
+        tick = nil
+        paused.resume()
+        let next = ContinuousClock.now + .seconds(5)
+        while shown.last != expected, ContinuousClock.now < next { await Task.yield() }
+        XCTAssertEqual(shown.last, expected, "Display polling must still deliver the target picture")
+    }
+
     func testDecisionsUseTheReachedSoundWhenAnotherIsCloserToTheFrameStart() async throws {
         let shape = SyntheticClip.thirtyFramesPerSecond
         let movie = try await write(shape, named: "neighbors.mov")
