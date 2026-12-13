@@ -1,0 +1,58 @@
+import AVFoundation
+import Testing
+@testable import JovraMedia
+
+@Test func previewSamplesCannotEstablishTheRecordingEpoch() throws {
+    // A delayed preview frame arrives after Record. The following real frame
+    // would be held nine seconds away if this preview frame established zero.
+    let boundary = CMTime(value: 600, timescale: 60)
+    let first = CMTime(value: 601, timescale: 60)
+    let next = CMTime(value: 602, timescale: 60)
+    var timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: .zero)
+
+    #expect(timeline.offset(for: CMTime(value: 60, timescale: 60), mediaType: .video) == nil)
+    #expect(timeline.offset(for: boundary, mediaType: .audio) == nil)
+    let startOffsetValue = timeline.offset(for: first, mediaType: .video)
+    let startOffset = try #require(startOffsetValue)
+    #expect(CMTimeAdd(first, startOffset) == .zero)
+    let nextOffsetValue = timeline.offset(for: next, mediaType: .video)
+    let nextOffset = try #require(nextOffsetValue)
+    #expect(CMTimeAdd(next, nextOffset) == CMTime(value: 1, timescale: 60))
+}
+
+@Test func resumedVideoAndAudioStayInsideTheNewSegment() throws {
+    let boundary = CMTime(value: 1500, timescale: 60)
+    let start = CMTime(value: 240, timescale: 60)
+    var timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: start)
+    #expect(timeline.offset(for: .invalid, mediaType: .video) == nil)
+    let offsetValue = timeline.offset(for: boundary, mediaType: .video)
+    let offset = try #require(offsetValue)
+    #expect(CMTimeAdd(boundary, offset) == start)
+    let earlier = CMTime(value: 1499, timescale: 60)
+    #expect(timeline.offset(for: earlier, mediaType: .audio) == nil)
+    let later = CMTime(value: 1501, timescale: 60)
+    #expect(timeline.offset(for: later, mediaType: .audio) == offset)
+}
+
+@Test func interruptionDuringCameraStartupReachesTheRecording() async throws {
+    let source = CameraSource()
+    try await confirmation(expectedCount: 1) { observed in
+        try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
+            #expect(error as? CaptureSourceFailure == .interrupted)
+            observed()
+        }) {
+            source.reportFailure(CaptureSourceFailure.interrupted)
+            return .zero
+        }
+    }
+}
+
+@Test func failedCameraStartupReleasesTheFailureHandler() async {
+    let source = CameraSource()
+    await confirmation(expectedCount: 0) { unexpected in
+        #expect(throws: CaptureError.self) {
+            try source.beginDelivery(at: .zero, onSample: { _ in }, onFailure: { _ in unexpected() }) { nil }
+        }
+        source.reportFailure(CaptureSourceFailure.interrupted)
+    }
+}
