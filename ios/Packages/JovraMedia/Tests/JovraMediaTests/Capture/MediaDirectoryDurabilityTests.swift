@@ -70,3 +70,67 @@ func movingDeclaredMediaAfterFirstCheckpointRefusesFurtherAcknowledgment(replace
         #expect(try Data(contentsOf: folder.appendingPathComponent(path)) == Data("replacement remains untouched".utf8))
     }
 }
+
+@Test(arguments: [1, 3])
+func interruptedFinishCanVerifyTheRestoredOriginalBeforeResuming(seconds: Int) async throws {
+    let catalog = MediaFixtureCatalog.repository(filePath: #filePath)
+    let source = try catalog.mediaURL(for: catalog.truth(id: "fixtureCamera/fixture-camera"))
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let files = FileManager.default
+    defer { try? files.removeItem(at: folder) }
+    let clock = VirtualCaptureClock()
+    let camera = FixtureCamera(url: source, duration: CMTime(value: Int64(seconds), timescale: 1), clock: clock)
+    let sink = DirectoryFaultSink()
+    let engine = CaptureEngine(source: camera, clock: clock, sink: sink)
+    try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .denied)
+    try await engine.start(sessionID: "finish-retry", folder: folder)
+    try await camera.waitUntilFinished()
+
+    // Prevent the final checkpoint from committing while the movie remains writable.
+    let url = folder.appendingPathComponent("originals/segment-0.mp4")
+    let retained = folder.appendingPathComponent("retained.mp4")
+    let journal = folder.appendingPathComponent("capture-journal.json")
+    let backup = folder.appendingPathComponent("retained.json")
+    try files.moveItem(at: journal, to: backup)
+    try files.createDirectory(at: journal, withIntermediateDirectories: false)
+    await #expect(throws: CaptureJournalError.self) { try await engine.interrupt(reason: .backgrounded) }
+    try files.removeItem(at: journal)
+    try files.moveItem(at: backup, to: journal)
+    try files.moveItem(at: url, to: retained)
+    let before = try await decodeCaptureToEnd(retained)
+    #expect(before.videoFrames == seconds * 30)
+    // Even a byte-identical file is not the descriptor held by this writer.
+    try files.copyItem(at: retained, to: url)
+    await #expect(throws: CaptureError.storageUnavailable) { try await engine.resume() }
+    #expect(engine.status.phase == .paused)
+    #expect(engine.status.gaps.isEmpty)
+    #expect(await sink.calls == 0)
+    try files.removeItem(at: url)
+    try files.moveItem(at: retained, to: url)
+    if seconds == 3 {
+        // A complete first fragment still decodes after losing the tail of the same inode.
+        let original = try Data(contentsOf: url)
+        let ends = try FragmentedMovieLayout.inspect(url).completeFragmentEnds
+        try #require(ends.count >= 2)
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: ends[0])
+        try handle.synchronize()
+        let shortened = try await decodeCaptureToEnd(url)
+        #expect(shortened.videoFrames > 0 && shortened.videoFrames < before.videoFrames)
+        await #expect(throws: CaptureError.storageUnavailable) { try await engine.resume() }
+        #expect(engine.status.phase == .paused)
+        #expect(engine.status.gaps.isEmpty)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: original.dropFirst(Int(ends[0])))
+        try handle.synchronize()
+        try handle.close()
+    }
+    clock.advance(by: CMTimeSubtract(CMTime(value: 5, timescale: 1), clock.now()))
+    try await engine.resume()
+    try await camera.waitUntilFinished()
+    let result = try await engine.stop()
+    #expect(result.gaps == [.init(startMs: seconds * 1000, endMs: 5000, reason: .backgrounded)])
+    #expect(result.segments.map(\.finalized) == [true, true])
+    #expect(result.segments.map(\.durationMs) == [seconds * 1000, seconds * 1000])
+    #expect(await sink.calls == 1)
+}

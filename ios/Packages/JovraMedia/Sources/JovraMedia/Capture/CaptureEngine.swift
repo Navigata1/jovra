@@ -355,7 +355,15 @@ public final class CaptureEngine: @unchecked Sendable {
             try journal?.resolveEmptySegment(segment, firstPictureMs: nil)
             return
         }
-        try await writer.finish()
+        do { try await writer.finish() }
+        catch {
+            // Retain the descriptor, but leave the failed interrupt visible and paused.
+            // Resume must re-sync, decode and journal this exact original before proceeding.
+            if writer.completedOutputBytes != nil {
+                queue.sync { closedAwaitingVerification = (writer, segment) }
+            }
+            throw error
+        }
         queue.sync { closedAwaitingVerification = (writer, segment) }
         try await verifyClosedSegment(writer, segment: segment)
     }
@@ -366,6 +374,7 @@ public final class CaptureEngine: @unchecked Sendable {
         let decoded = try await decodeSegment(url)
         try writer.synchronizeMediaLocation()
         let bytes = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard writer.completedOutputBytes == bytes else { throw CaptureError.storageUnavailable }
         let confirmed = CMTimeAdd(CMTime(value: Int64(segment.startMs), timescale: 1000), decoded.duration)
         try journal.confirmDurableMedia(segmentID: segment.id, segmentDurationMs: Int(decoded.duration.convertScale(1000, method: .roundHalfAwayFromZero).value),
             sessionTime: MediaTime(value: confirmed.value, timescale: confirmed.timescale), bytes: bytes)
