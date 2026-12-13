@@ -459,6 +459,9 @@ struct ReplayScreen: View {
                     presenter.present(context, router: router)
                 } label: {
                     Label(presenter.title, systemImage: presenter.symbol)
+                    if presenter is SessionExportPresenter {
+                        Text("One clip and your match data, saved on this iPhone.", tableName: "Export")
+                    }
                 }
                 .accessibilityIdentifier("replay.menu." + presenter.id)
             }
