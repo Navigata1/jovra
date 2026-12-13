@@ -332,6 +332,66 @@ final class ProcessingQueueTests: XCTestCase {
 
     // MARK: Persistence across an app kill
 
+    func testTrashAfterInterruptionKeepsTheCheckpointButCannotBeScheduledOrMirrored() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sessions = try SessionStore(root: root)
+        let id = try Self.sampleDocument().id
+        try await sessions.create(Self.sampleDocument())
+        let before = try await ProcessingQueueStore.open(root: root, sessions: sessions)
+        try await before.enqueue(id, originalSaved: true)
+        try await before.start(.analyze, for: id, under: idle)
+        try await before.report(.analyze, for: id, progress: 0.45)
+        try await sessions.trash(id)
+        let held = try await sessions.load(id)
+        let reopened = try await ProcessingQueueStore.open(root: root, sessions: sessions)
+        let next = await reopened.next(under: idle)
+        XCTAssertEqual(next, .idle)
+        try await reopened.enqueue(id, originalSaved: true)
+        try await reopened.markQueuedUnavailable(.analyze, reason: .noAnalyzerRegistered)
+        let unchanged = try await sessions.load(id)
+        XCTAssertEqual(unchanged.analysis, held.analysis)
+        do {
+            try await reopened.start(.prepareReplay, for: id, under: idle)
+            XCTFail("A stale start must not claim a job in Trash")
+        } catch ProcessingQueueError.unknownSession {}
+        try await sessions.restoreFromTrash(id)
+        let restored = try await ProcessingQueueStore.open(root: root, sessions: sessions)
+        let job = await restored.job(id)
+        XCTAssertEqual(job?.analyze.status, .queued)
+        XCTAssertEqual(job?.analyze.progress, 0.45)
+        let visible = await restored.next(under: idle)
+        XCTAssertEqual(visible, .run(.prepareReplay, id))
+    }
+
+    func testPurgeRetriesRemovingThePersistedJobAfterAQueueWriteFails() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let manager = FileManager.default
+        defer { try? manager.removeItem(at: root) }
+        let sessions = try SessionStore(root: root)
+        let document = try Self.sampleDocument()
+        let id = document.id
+        try await sessions.create(document)
+        let queue = try await ProcessingQueueStore.open(root: root, sessions: sessions)
+        try await queue.enqueue(id, originalSaved: true)
+        try await queue.beginLibraryChange(id)
+        try await sessions.trash(id)
+        let confirmation = try await sessions.purgeConfirmation(for: id)
+        try await sessions.purge(id, confirmation: confirmation)
+        let file = root.appendingPathComponent(ProcessingQueueStore.fileName)
+        let held = root.appendingPathComponent("saved.json")
+        try manager.moveItem(at: file, to: held)
+        try manager.createDirectory(at: file, withIntermediateDirectories: false)
+        await queue.endLibraryChange(id)
+        let blocked = await queue.next(under: idle)
+        XCTAssertEqual(blocked, .idle)
+        try manager.removeItem(at: file)
+        try manager.moveItem(at: held, to: file)
+        await queue.synchronizeFacets()
+        let persisted = try JSONDecoder().decode(ProcessingQueue.self, from: Data(contentsOf: file))
+        XCTAssertNil(persisted.job(id))
+    }
+
     func testStatePersistedBeforeAnAppKillResumesAfterRelaunch() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -375,7 +435,15 @@ final class ProcessingQueueTests: XCTestCase {
     private static func sampleDocument() throws -> SessionDocument {
         var url = URL(fileURLWithPath: #filePath)
         for _ in 0..<7 { url.deleteLastPathComponent() }
-        return try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: url.appendingPathComponent("spec/fixtures/sample/jon-vs-alex.session.json")))
+        var document = try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: url.appendingPathComponent("spec/fixtures/sample/jon-vs-alex.session.json")))
+        document.original = .init(state: .saved)
+        document.recording.mediaAvailable = true
+        document.recording.segments = [
+            SessionSegment(id: "first", index: 0, file: .init(path: "originals/first.mp4"), startMs: 0,
+                           durationMs: 1_000, frameRate: .init(num: 30, den: 1), width: 1280, height: 720,
+                           codec: .h264, hasAudio: false, finalized: true)
+        ]
+        return document
     }
 }
 

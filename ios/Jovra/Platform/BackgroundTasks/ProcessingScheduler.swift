@@ -79,6 +79,9 @@ final class ProcessingScheduler {
             availability = .unavailable
             return
         }
+        await store?.observeLibraryChanges { [weak self] id in
+            await self?.libraryChanged(id)
+        }
         monitor.onChange = { [weak self] conditions in self?.conditionsChanged(conditions) }
         monitor.onBackground = { [weak self] background in self?.backgroundChanged(background) }
         monitor.start()
@@ -343,6 +346,23 @@ final class ProcessingScheduler {
         if stage == .analyze, let progress = jobs[session]?.analyze.progress {
             ProcessingBackgroundTasks.updateContinuedProcessing(progress: progress)
         }
+    }
+
+    /// Admission closes before Trash or purge touches the files. Drain only this
+    /// worker. The second notification follows the durable library change.
+    private func libraryChanged(_ id: String) async {
+        if startingAnalysis == id { startingAnalysis = nil }
+        if let worker = running, worker.session == id {
+            worker.task.cancel()
+            await worker.task.value
+        }
+        await refresh(id)
+        if jobs[id] != nil {
+            try? await store?.updateBackup(monitor.conditions.backup)
+            await markUnanalyzable()
+            await refresh(id)
+        }
+        pump()
     }
 
     private func conditionsChanged(_ conditions: ProcessingConditions) {

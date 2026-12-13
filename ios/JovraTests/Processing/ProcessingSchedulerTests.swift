@@ -129,7 +129,7 @@ final class ProcessingSchedulerTests: XCTestCase {
         let overnight = Counter()
         scheduler.submitOvernightRequest = { overnight.count += 1 }
         await scheduler.activate()
-        let session = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        let session = try await savedFixture(in: library)
         let interruption = Task { @MainActor in
             for await _ in writes {
                 scheduler.backgroundChanged(true)
@@ -197,7 +197,7 @@ final class ProcessingSchedulerTests: XCTestCase {
         launch.processingAnalyzer = .steady
         let scheduler = ProcessingScheduler(launch: launch, library: .ready(library))
         schedulers.append(scheduler)
-        let id = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        let id = try await savedFixture(in: library)
         await scheduler.activate()
         await scheduler.enqueue(id)
         try await waitUntil("the committed analysis job has a worker") {
@@ -243,6 +243,92 @@ final class ProcessingSchedulerTests: XCTestCase {
         XCTAssertEqual(scheduler.job(session)?.analyze.status, .paused)
     }
 
+    func testTrashStopsActiveWorkKeepsAPlayerPauseAndRestoreWakesOnlyEligibleSessions() async throws {
+        let library = try library()
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let id = try await library.importFile(source, playerName: "P")
+        var launch = LaunchConfiguration()
+        launch.processingAnalyzer = .steady
+        let scheduler = ProcessingScheduler(launch: launch, library: .ready(library))
+        schedulers.append(scheduler)
+        await scheduler.enqueue(id)
+        try await waitUntil("analysis has a checkpoint") { (scheduler.job(id)?.analyze.progress ?? 0) > 0 }
+        let progress = try XCTUnwrap(scheduler.job(id)?.analyze.progress)
+        try await library.trash(id)
+        XCTAssertNil(scheduler.job(id))
+        await scheduler.enqueue(id)
+        XCTAssertNil(scheduler.job(id), "a late save must not restart a trashed session")
+        let other = try await savedFixture(in: library)
+        await scheduler.enqueue(other)
+        try await waitUntil("the next session can run") { (scheduler.job(other)?.analyze.progress ?? 0) > 0 }
+        await scheduler.pauseAnalysis(other)
+        scheduler.backgroundChanged(true)
+        try await library.restore(id)
+        let restored = try XCTUnwrap(scheduler.job(id)?.analyze)
+        XCTAssertEqual(restored.status, .queued)
+        XCTAssertGreaterThanOrEqual(restored.progress, progress)
+        scheduler.backgroundChanged(false)
+        try await waitUntil("restored work resumes") { (scheduler.job(id)?.analyze.progress ?? 0) > restored.progress }
+        await scheduler.pauseAnalysis(id)
+        let paused = try XCTUnwrap(scheduler.job(id)?.analyze)
+        try await library.trash(id)
+        try await library.restore(id)
+        XCTAssertEqual(scheduler.job(id)?.analyze, paused)
+        XCTAssertEqual(paused.status, .paused)
+        try await library.trash(id)
+        try await library.purge(id)
+        await scheduler.enqueue(id)
+        XCTAssertNil(scheduler.job(id))
+        let persisted = try JSONDecoder().decode(ProcessingQueue.self,
+            from: Data(contentsOf: root.appendingPathComponent(ProcessingQueueStore.fileName)))
+        XCTAssertNil(persisted.job(id.rawValue))
+        XCTAssertEqual(persisted.job(other.rawValue)?.analyze.status, .paused)
+    }
+
+    func testRestoringWithoutTheOriginalKeepsWorkDormantUntilTheFileReturns() async throws {
+        let library = try library()
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let id = try await library.importFile(source, playerName: "P")
+        let queue = try await library.processing()
+        try await queue.enqueue(id.rawValue, originalSaved: true)
+        try await queue.pauseAnalysis(for: id.rawValue)
+        let document = try await library.load(id)
+        let path = try XCTUnwrap(document.recording.segments.first?.file.path)
+        let original = try await library.fileURL(id, relativePath: path)
+        let held = root.appendingPathComponent("temporarily-offline.mp4")
+        try await library.trash(id)
+        try FileManager.default.moveItem(at: original, to: held)
+        try await library.restore(id)
+        try await queue.enqueue(id.rawValue, originalSaved: true)
+        let unavailable = await queue.job(id.rawValue)
+        XCTAssertNil(unavailable)
+        let reopened = try LocalCaptureLibrary(root: root)
+        let missing = try await reopened.processing().job(id.rawValue)
+        XCTAssertNil(missing)
+        try FileManager.default.moveItem(at: held, to: original)
+        try await queue.enqueue(id.rawValue, originalSaved: true)
+        let inProcess = await queue.job(id.rawValue)
+        XCTAssertEqual(inProcess?.analyze.status, .paused)
+        let available = try LocalCaptureLibrary(root: root)
+        let restored = try await available.processing().job(id.rawValue)
+        XCTAssertEqual(restored?.analyze.status, .paused)
+    }
+
+    func testAnUnfinishedCaptureCanWaitForMediaButCannotClaimAnOriginal() async throws {
+        let library = try library()
+        let id = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        let queue = try await library.processing()
+        try await queue.enqueue(id.rawValue, originalSaved: true)
+        let rejected = await queue.job(id.rawValue)
+        XCTAssertNil(rejected)
+        try await queue.enqueue(id.rawValue, originalSaved: false)
+        try await queue.pauseAnalysis(for: id.rawValue)
+        try await queue.enqueue(id.rawValue, originalSaved: true)
+        let pending = await queue.job(id.rawValue)
+        XCTAssertEqual(pending?.originalSaved, false)
+        XCTAssertEqual(pending?.analyze.status, .paused)
+    }
+
     // MARK: Leaving JOVRA without continued processing
 
     func testLeavingJOVRAStopsAnalysisDoesNotRestartItInTheBackgroundAndAsksForTheOvernightTask() async throws {
@@ -277,7 +363,7 @@ final class ProcessingSchedulerTests: XCTestCase {
         let (scheduler, session) = try await scheduled(device: nil, analyzer: .steady, background: true, overnight: overnight)
         // Enqueued while JOVRA is already in the background (an import finishing, say).
         let library = try library()
-        let other = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        let other = try await savedFixture(in: library)
         await scheduler.enqueue(other)
         try await Task.sleep(for: .milliseconds(500))
         for id in [session, other] {
@@ -311,8 +397,15 @@ final class ProcessingSchedulerTests: XCTestCase {
         return library
     }
 
-    /// A scheduler over a fresh library with one session queued. Its original has no media, so prepare
-    /// replay fails on its own; analysis does not wait for it.
+    private func savedFixture(in library: LocalCaptureLibrary) async throws -> SessionID {
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        do { return try await library.importFile(source, playerName: "P") }
+        catch FilesImportError.duplicate(let candidate) {
+            return try await library.importFile(source, playerName: "P", importingAgain: candidate.fingerprint)
+        }
+    }
+
+    /// A scheduler over a fresh library with one playable session queued.
     private func scheduled(device: LaunchConfiguration.ProcessingDevice?, analyzer: LaunchConfiguration.ProcessingAnalyzer?,
                            background: Bool = false, overnight: Counter = Counter()) async throws -> (ProcessingScheduler, SessionID) {
         var launch = LaunchConfiguration()
@@ -324,7 +417,7 @@ final class ProcessingSchedulerTests: XCTestCase {
         scheduler.submitOvernightRequest = { overnight.count += 1 }
         await scheduler.activate()
         scheduler.backgroundChanged(background)
-        let session = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        let session = try await savedFixture(in: library)
         await scheduler.enqueue(session)
         return (scheduler, session)
     }
