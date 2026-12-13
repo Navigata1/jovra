@@ -7,6 +7,45 @@ final class MatchOverviewUITests: XCTestCase {
     private let demoID = "b75c57d3-04df-5b4d-b969-32ed5cbfd97a"
 
     @MainActor
+    func testMomentumTableOpensFromTheSavedMatchAndReturnsToItsChart() throws {
+        try checkStory("light")
+    }
+
+    @MainActor func testMomentumInDark() throws { try checkStory("dark") }
+    @MainActor func testMomentumAtAX5() throws { try checkStory("ax5") }
+
+    @MainActor private func checkStory(_ variant: String) throws {
+        let app = XCUIApplication.jovra(contentSize: variant == "ax5" ? .accessibility5 : nil) {
+            $0.appearance = variant == "dark" ? .dark : .light
+            $0.demo = .sample
+            $0.startRoute = "sessions"
+        }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 15))
+        let overview = app.buttons["library.overview.\(demoID)"]
+        try reveal(overview, in: app)
+        overview.tap()
+        let table = app.buttons["matchOverview.momentum.table"]
+        XCTAssertTrue(table.waitForExistence(timeout: 10))
+        try reveal(table, in: app)
+        let chart = app.descendants(matching: .any)["matchOverview.momentum.chart"]
+        XCTAssertTrue(chart.exists)
+        attachScreenshot(app, name: "s09-\(variant)-match-story")
+        table.tap()
+        let first = app.descendants(matching: .any)["matchOverview.momentum.row.1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.label.contains("Point 1"))
+        XCTAssertTrue(first.label.contains("of 1."))
+        attachScreenshot(app, name: "s09-\(variant)-match-story-table")
+        try auditSheet(app)
+        app.buttons["matchOverview.momentum.done"].tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(chart.exists)
+    }
+
+    @MainActor
     func testLibraryOverviewFractionsReplayAndExistingReviewRoute() throws {
         let app = XCUIApplication.jovra { $0.appearance = .light; $0.demo = .sample; $0.startRoute = "sessions" }
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

@@ -15,6 +15,8 @@ struct MatchOverviewSnapshot: Sendable {
     let matchDurationMs: Int?
     let videoDurationMs: Int?
     let points: DerivedStat
+    let momentum: StatsResultMomentum
+    let setStarts: [Int: Int]
     struct DoublesServer: Sendable {
         let id: String
         let displayName: String
@@ -44,9 +46,21 @@ struct MatchOverviewSnapshot: Sendable {
         focus = selfID.map { document.sides?.B.contains($0) == true } == true ? .b : .a
         match = timeline.match
         sets = timeline.sets
-        matchDurationMs = try StatsEngine.compute(timeline).durationMs.value
+        let stats = try StatsEngine.compute(timeline)
+        matchDurationMs = stats.durationMs.value
+        momentum = stats.momentum
         videoDurationMs = document.recording.durationMs
         points = try StatsEngine.stat(.points, in: timeline, sample: isSample)
+        // Use the engine’s contributor order so gaps and post-match events never shift the chart.
+        let setsByID = timeline.points.reduce(into: [String: Int]()) { $0[$1.id] = $1.set.value }
+        var boundaries = [Int: Int]()
+        var previousSet: Int?
+        for (offset, id) in points.evidence.contributingPointIDs.enumerated() {
+            guard let set = setsByID[id], set != previousSet else { continue }
+            boundaries[offset + 1] = set
+            previousSet = set
+        }
+        setStarts = boundaries
         lines = try StatsEngine.lines(timeline, sample: isSample)
         try Task.checkCancellation()
     }

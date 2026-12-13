@@ -19,6 +19,11 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertEqual(overview.match.winner.value, .a)
         XCTAssertFalse(overview.match.provisional)
         XCTAssertEqual(overview.points.value, .count(124))
+        XCTAssertEqual(overview.momentum.window, 10)
+        XCTAssertEqual(overview.momentum.series.count, 124)
+        XCTAssertEqual(overview.momentum.series.map(\.pointsInWindow), (1...124).map { min($0, 10) })
+        XCTAssertEqual(overview.setStarts[1], 0)
+        XCTAssertEqual(overview.setStarts.values.sorted(), [0, 1])
         let won = try XCTUnwrap(overview.stat("totalPointsWon", side: overview.focus))
         XCTAssertEqual(won.value, .ratio(try Percent.ratio(n: 72, d: 124)))
         XCTAssertEqual(overview.stat("firstServeIn", side: .a)?.value, .ratio(try Percent.ratio(n: 40, d: 60)))
@@ -31,6 +36,29 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertTrue(won.evidence.sample)
         XCTAssertEqual(try CanonicalJSON.encode(document), before)
     }
+
+    #if !SWIFT_PACKAGE
+    @MainActor
+    func testMatchStoryFollowsPlayerAndAudioGraphSharesEveryDenominator() throws {
+        var document = try demo()
+        let first = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        for i in document.players.indices { document.players[i].isSelf = i == 1 }
+        let second = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        XCTAssertEqual(first.player, "Jon")
+        XCTAssertEqual(second.player, "Alex")
+        XCTAssertEqual(first.rows.count, 124)
+        XCTAssertEqual(second.rows.map(\.balance), first.rows.map { -$0.balance })
+        XCTAssertEqual(first.rows.first?.total, 1)
+        XCTAssertEqual(first.rows.last?.total, 10)
+        XCTAssertEqual(first.rows.compactMap(\.setStart), [0, 1])
+        let graph = MomentumAudioGraph(story: second).makeChartDescriptor()
+        XCTAssertEqual(graph.series.count, 1)
+        let series = try XCTUnwrap(graph.series.first)
+        XCTAssertEqual(series.name, second.player)
+        XCTAssertEqual(series.dataPoints.count, 124)
+        XCTAssertEqual(series.dataPoints.map(\.label), second.rows.map(\.fraction))
+    }
+    #endif
 
     func testServeReturnAndPressureFollowTheFocusPlayerAndReportUnobservedRates() throws {
         var document = try demo()
@@ -112,6 +140,9 @@ final class MatchOverviewTests: XCTestCase {
         let corrected = try await SessionStore(root: root).load(document.id)
         let refreshed = try MatchOverviewSnapshot(document: corrected)
         XCTAssertEqual(refreshed.points.value, .count(2))
+        XCTAssertEqual(overview.momentum.series.map(\.pointsWon), [1, 2])
+        XCTAssertEqual(refreshed.momentum.series.map(\.pointsWon), [0, 1])
+        XCTAssertEqual(refreshed.momentum.series.map(\.pointsInWindow), [1, 2])
         XCTAssertEqual(overview.stat("winners", side: .a)?.value, .count(2))
         XCTAssertEqual(refreshed.stat("winners", side: .a)?.value, .count(1))
         XCTAssertEqual(refreshed.stat("winners", side: .b)?.value, .count(1))
@@ -143,6 +174,8 @@ final class MatchOverviewTests: XCTestCase {
         XCTAssertTrue(unknown.match.provisional)
         XCTAssertNil(unknown.winner)
         XCTAssertNil(unknown.points.value)
+        XCTAssertTrue(unknown.momentum.series.isEmpty)
+        XCTAssertTrue(unknown.setStarts.isEmpty)
         document.match?.log = [.retirement(.init(id: UUID().uuidString, seq: 1, type: .walkover,
             player: document.players[0].id))]
         let walkover = try MatchOverviewSnapshot(document: document)

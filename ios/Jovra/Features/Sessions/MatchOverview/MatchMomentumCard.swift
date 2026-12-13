@@ -1,0 +1,221 @@
+import Accessibility
+import Foundation
+import Charts
+import JovraCore
+import SwiftUI
+
+/// All counts use the engine's own trailing windows, including the shorter opening windows.
+struct MatchMomentum {
+    struct Row: Identifiable {
+        let id: Int
+        let setStart: Int?
+        let won: Int
+        let total: Int
+        var balance: Int { won - (total - won) }
+        var point: String { String(localized: "Point \(id)", table: "Sessions.MatchOverview") }
+        var fraction: String { String(localized: "\(won) of \(total)", table: "Sessions.MatchOverview") }
+    }
+
+    let player: String
+    let opponent: String
+    let window: Int
+    let rows: [Row]
+
+    init(_ snapshot: MatchOverviewSnapshot) {
+        let focus = snapshot.focus
+        player = snapshot.sideNames[focus] ?? ""
+        opponent = snapshot.sideNames[focus == .a ? .b : .a] ?? ""
+        window = snapshot.momentum.window
+        rows = snapshot.momentum.series.enumerated().map { index, pair in
+            let won = focus == .a ? pair.pointsWon : pair.pointsInWindow - pair.pointsWon
+            return Row(id: index + 1, setStart: snapshot.setStarts[index + 1], won: won, total: pair.pointsInWindow)
+        }
+    }
+
+    func score(_ set: TimelineSetRecord, focus: Side) -> String {
+        let a = focus == .a ? set.games.A : set.games.B
+        let b = focus == .a ? set.games.B : set.games.A
+        return String(localized: "\(MatchOverviewLabels.set(index: set.index)) · \(a)–\(b)", table: "Sessions.MatchOverview")
+    }
+
+    var definition: String {
+        String(localized: "Over the last \(window) points, \(player) leads above zero and \(opponent) leads below.",
+               table: "Sessions.MatchOverview")
+    }
+}
+
+struct MatchMomentumCard: View {
+    let snapshot: MatchOverviewSnapshot
+    @State private var showingTable = false
+
+    var body: some View {
+        let story = MatchMomentum(snapshot)
+        VStack(alignment: .leading, spacing: Space.x2) {
+            Text("Match story", tableName: "Sessions.MatchOverview")
+                .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+            Text(story.definition).font(.jovraBody)
+            if let latest = story.rows.last, latest.total > 1 {
+                Text(String(localized: "\(story.player) won \(latest.won) of the last \(latest.total) points.",
+                            table: "Sessions.MatchOverview")).font(.jovraLabel)
+            }
+            chart(story)
+            HStack {
+                Text("Point 1", tableName: "Sessions.MatchOverview")
+                Spacer()
+                if let last = story.rows.last, last.id > 1 { Text(last.point) }
+            }
+            .font(.jovraLabel)
+            if snapshot.setStarts.count > 1 {
+                Text("Dashed lines mark new sets.", tableName: "Sessions.MatchOverview").font(.jovraLabel)
+            }
+            ForEach(snapshot.sets, id: \.index) { set in
+                Text(story.score(set, focus: snapshot.focus)).font(.jovraLabel)
+            }
+            if let duration = snapshot.matchDurationMs {
+                Text(String(localized: "From first serve to final point · \(JovraFormat.clock(seconds: Double(duration) / 1_000))",
+                            table: "Sessions.MatchOverview")).font(.jovraLabel)
+            }
+            MomentumEvidence(snapshot: snapshot)
+            Button(String(localized: "Show as table", table: "Sessions.MatchOverview")) { showingTable = true }
+                .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
+                .accessibilityIdentifier("matchOverview.momentum.table")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .jovraCard()
+        .sheet(isPresented: $showingTable) { MomentumTable(snapshot: snapshot, story: story) }
+    }
+
+    private func chart(_ story: MatchMomentum) -> some View {
+        Chart {
+            RuleMark(y: .value("Balance", 0)).foregroundStyle(Color.jovra(.textSecondary))
+            ForEach(story.rows) { row in
+                if row.setStart != nil && row.id > 1 {
+                    RuleMark(x: .value("Point", Double(row.id) - 0.5))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        .foregroundStyle(Color.jovra(.textSecondary))
+                }
+                if story.rows.count == 1 {
+                    PointMark(x: .value("Point", Double(row.id)), y: .value("Balance", row.balance))
+                        .foregroundStyle(Color.jovra(.chartLine))
+                } else {
+                    LineMark(x: .value("Point", Double(row.id)), y: .value("Balance", row.balance))
+                        .foregroundStyle(Color.jovra(.chartLine))
+                }
+            }
+        }
+        .chartXScale(domain: 1...Double(max(2, story.rows.count)), range: .plotDimension(padding: 0))
+        .chartPlotStyle { plot in
+            plot.background { BalanceFill(story: story).accessibilityHidden(true) }
+        }
+        .chartYScale(domain: -story.window...story.window)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [-story.window, 0, story.window]) { _ in
+                AxisGridLine().foregroundStyle(Color.jovra(.chartGrid))
+                AxisValueLabel().foregroundStyle(Color.jovra(.textSecondary))
+            }
+        }
+        .chartXAxis(.hidden)
+        .frame(height: 160)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Point balance", tableName: "Sessions.MatchOverview"))
+        .accessibilityChartDescriptor(MomentumAudioGraph(story: story))
+        .accessibilityIdentifier("matchOverview.momentum.chart")
+    }
+}
+
+/// The chart has explicit, unpadded linear axes. Clip the two tints and the hatch
+/// to the same polygon to keep zero crossings aligned with the line between points.
+private struct BalanceFill: View {
+    let story: MatchMomentum
+    var body: some View {
+        Canvas { context, size in
+            guard story.rows.count > 1, story.window > 0 else { return }
+            let mid = size.height / 2
+            var area = Path()
+            area.move(to: CGPoint(x: 0, y: mid))
+            for row in story.rows {
+                let x = size.width * CGFloat(row.id - 1) / CGFloat(story.rows.count - 1)
+                let y = mid - mid * CGFloat(row.balance) / CGFloat(story.window)
+                area.addLine(to: CGPoint(x: x, y: y))
+            }
+            area.addLine(to: CGPoint(x: size.width, y: mid))
+            area.closeSubpath()
+            context.clip(to: area)
+            context.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: mid)), with: .color(.jovra(.chartArea)))
+            context.fill(Path(CGRect(x: 0, y: mid, width: size.width, height: mid)), with: .color(Color.jovra(.clay).opacity(0.22)))
+            var stripes = Path()
+            for x in stride(from: -mid, through: size.width, by: 6) {
+                stripes.move(to: CGPoint(x: x, y: size.height))
+                stripes.addLine(to: CGPoint(x: x + mid, y: mid))
+            }
+            context.stroke(stripes, with: .color(Color.jovra(.textSecondary).opacity(0.65)), lineWidth: 1)
+        }
+    }
+}
+
+private struct MomentumEvidence: View {
+    let snapshot: MatchOverviewSnapshot
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.x2) {
+            if snapshot.isSample { SampleBadge(size: .small) }
+            if let method = snapshot.points.evidence.provenance { ProvenanceBadge(kind: .provenance(method), size: .small) }
+            if snapshot.points.evidence.unreviewedCount > 0 {
+                Text(String(localized: "Includes \(JovraFormat.count(snapshot.points.evidence.unreviewedCount)) unreviewed points",
+                            table: "Sessions.MatchOverview")).font(.jovraLabel)
+            }
+        }
+    }
+}
+
+private struct MomentumTable: View {
+    let snapshot: MatchOverviewSnapshot
+    let story: MatchMomentum
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.x2) {
+            Button(String(localized: "Done", table: "Sessions.MatchOverview")) { dismiss() }
+                .buttonStyle(JovraButtonStyle(kind: .secondary))
+                .accessibilityIdentifier("matchOverview.momentum.done")
+                .padding(.horizontal, Space.screenMargin)
+            List {
+                Text("Match story", tableName: "Sessions.MatchOverview").font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+                MomentumEvidence(snapshot: snapshot)
+                Text(story.definition).font(.jovraBody)
+                ForEach(story.rows) { row in
+                    if let set = row.setStart {
+                        Text(MatchOverviewLabels.set(index: set)).font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+                    }
+                    VStack(alignment: .leading, spacing: Space.half) {
+                        Text(row.point).font(.jovraLabel)
+                        Text(String(localized: "\(story.player) won \(row.fraction). Balance \(row.balance).",
+                                    table: "Sessions.MatchOverview")).font(.jovraBody)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("matchOverview.momentum.row.\(row.id)")
+                }
+            }
+            .listStyle(.plain)
+        }
+        .padding(.top, Space.x2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sheet.container")
+    }
+}
+
+struct MomentumAudioGraph: AXChartDescriptorRepresentable {
+    let story: MatchMomentum
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let title = String(localized: "Point balance", table: "Sessions.MatchOverview")
+        let axis = AXCategoricalDataAxisDescriptor(title: String(localized: "Point", table: "Sessions.MatchOverview"),
+                                                   categoryOrder: story.rows.map(\.point))
+        let limit = Double(story.window)
+        let values = AXNumericDataAxisDescriptor(title: title, range: -limit...limit, gridlinePositions: [-limit, 0, limit]) {
+            Int($0.rounded()).formatted()
+        }
+        let points = story.rows.map { AXDataPoint(x: $0.point, y: Double($0.balance), label: $0.fraction) }
+        return AXChartDescriptor(title: title, summary: story.definition, xAxis: axis, yAxis: values, additionalAxes: [],
+            series: [AXDataSeriesDescriptor(name: story.player, isContinuous: true, dataPoints: points)])
+    }
+}
