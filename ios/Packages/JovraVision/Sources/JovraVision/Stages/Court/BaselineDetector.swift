@@ -35,6 +35,23 @@ enum BaselineDetector {
             .map { CalibrationObservation(court: $0, pixel: $1) }
         let check = CalibrationCheck(homography: fit, tapped: tapped, observations: independent, frameHeight: height)
         guard check.verdict == .good else { throw Refusal.inconsistentGeometry }
+        // Service rows alone can agree with an unrelated pattern of horizontal bars.
+        // Require narrow bright support along both projected sidelines away from the baselines.
+        for x in [-d, d] {
+            let radius = max(2, width / 480)
+            var supported = 0
+            for sample in 1...19 {
+                let point = CourtPoint(x: x, y: length * (Double(sample) / 10 - 1))
+                guard let p = fit.project(point), p.x >= Double(radius * 3), p.x < Double(width - radius * 3 - 1),
+                      p.y >= 0, p.y < Double(height - 1) else { throw Refusal.inconsistentGeometry }
+                let i = Int(p.y.rounded()) * width + Int(p.x.rounded())
+                if luma[i - 3 * radius] < 190, luma[i + 3 * radius] < 190,
+                   luma[(i - radius)...(i + radius)].contains(where: { $0 >= 190 }) {
+                    supported += 1
+                }
+            }
+            guard supported >= 15 else { throw Refusal.inconsistentGeometry }
+        }
         return fit
     }
 
