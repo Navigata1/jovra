@@ -152,13 +152,13 @@ class SampleMediaTests(unittest.TestCase):
 
 
 class CorpusTests(unittest.TestCase):
-    def test_manifest_lists_tuning_and_held_out_seeds_separately_with_two_hours_of_no_nudge_footage(self):
+    def test_manifest_separates_tuning_seeds_from_two_hours_of_held_out_no_nudge_footage(self):
         doc = json.loads((ROOT / corpus.MANIFEST_PATH).read_text(encoding="utf-8"))
         tuning = {c["seed"] for c in doc["splits"]["tuning"]}
         held_out = {c["seed"] for c in doc["splits"]["heldOut"]}
         self.assertFalse(tuning & held_out)
         self.assertGreaterEqual(doc["totals"]["noNudgeMs"]["all"], 2 * 60 * 60 * 1000)
-        self.assertGreater(doc["totals"]["noNudgeMs"]["heldOut"], 0)
+        self.assertGreaterEqual(doc["totals"]["noNudgeMs"]["heldOut"], 2 * 60 * 60 * 1000)
         for kind in corpus.KINDS:
             for split in ("tuning", "heldOut"):
                 self.assertTrue(any(c["kind"] == kind for c in doc["splits"][split]), f"{kind} has no {split} clip")

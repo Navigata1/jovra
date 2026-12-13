@@ -10,7 +10,7 @@
   "minimumNoNudgeMs": 7200000,
   "renderer": {
     "script": "scripts/media/render.py",
-    "sourceHash": "2811f465811e97797fc8109e30380b47db353c6f17c521fcda040e64984409d0"
+    "sourceHash": "40d84f9fb87cdb63712e50ce4b26e86d55facfd11161845db019cf877d2ef730"
   },
   "schemaVersion": "1.0.0",
   "set": "corpus",
@@ -174,6 +174,70 @@
         "seed": 234,
         "serves": 0,
         "truthId": "corpus/static-s234",
+        "width": 320
+      },
+      {
+        "cameraMoves": 0,
+        "distractors": 0,
+        "durationMs": 900000,
+        "events": 257,
+        "frameRate": {
+          "den": 1,
+          "num": 30
+        },
+        "height": 180,
+        "kind": "noNudge",
+        "seed": 235,
+        "serves": 0,
+        "truthId": "corpus/static-s235",
+        "width": 320
+      },
+      {
+        "cameraMoves": 0,
+        "distractors": 0,
+        "durationMs": 900000,
+        "events": 266,
+        "frameRate": {
+          "den": 1,
+          "num": 30
+        },
+        "height": 180,
+        "kind": "noNudge",
+        "seed": 236,
+        "serves": 0,
+        "truthId": "corpus/static-s236",
+        "width": 320
+      },
+      {
+        "cameraMoves": 0,
+        "distractors": 0,
+        "durationMs": 900000,
+        "events": 276,
+        "frameRate": {
+          "den": 1,
+          "num": 30
+        },
+        "height": 180,
+        "kind": "noNudge",
+        "seed": 237,
+        "serves": 0,
+        "truthId": "corpus/static-s237",
+        "width": 320
+      },
+      {
+        "cameraMoves": 0,
+        "distractors": 0,
+        "durationMs": 900000,
+        "events": 270,
+        "frameRate": {
+          "den": 1,
+          "num": 30
+        },
+        "height": 180,
+        "kind": "noNudge",
+        "seed": 238,
+        "serves": 0,
+        "truthId": "corpus/static-s238",
         "width": 320
       }
     ],
@@ -342,12 +406,12 @@
   },
   "totals": {
     "clips": {
-      "heldOut": 10,
+      "heldOut": 14,
       "tuning": 10
     },
     "noNudgeMs": {
-      "all": 7200000,
-      "heldOut": 3600000,
+      "all": 10800000,
+      "heldOut": 7200000,
       "tuning": 3600000
     }
   }
