@@ -99,12 +99,7 @@ enum ImportRowCopy {
             parts.append(Duration.milliseconds(ms).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated)))
         }
         if video.shortSide > 0 { parts.append(video.shortSide >= 2160 ? "4K" : "\(video.shortSide)p") }
-        switch video.source {
-        case .photos: parts.append(String(localized: "Photos", table: "Sessions.Import"))
-        case .files: parts.append(String(localized: "Files", table: "Sessions.Import"))
-        case .googleDrive: parts.append(String(localized: "Google Drive", table: "Sessions.Import"))
-        case nil: break
-        }
+        if let source = video.source { parts.append(source.displayName) }
         if let date = video.recordedAt {
             parts.append(date.formatted(date: .abbreviated, time: .omitted))
         } else {
