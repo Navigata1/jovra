@@ -34,6 +34,17 @@ final class ProcessingSchedulerTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
+    func testStartedMonitorIsReleasedWithItsOwner() {
+        weak var retired: ProcessingConditionsMonitor?
+        autoreleasepool {
+            let monitor = ProcessingConditionsMonitor(launch: LaunchConfiguration())
+            retired = monitor
+            monitor.start()
+            monitor.start()
+        }
+        XCTAssertNil(retired, "App-wide activity must not retain a retired processing monitor")
+    }
+
     // MARK: No analyzer registered
 
     func testWithNoAnalyzerAQueuedAnalysisIsUnavailableUnderALowPowerModeHold() async throws {
