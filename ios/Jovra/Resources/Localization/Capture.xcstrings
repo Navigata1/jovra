@@ -254,13 +254,13 @@
         }
       }
     },
-    "JOVRA left the screen, so the camera stopped. Everything up to %@ is saved.": {
+    "JOVRA left the screen, so the camera stopped. %@": {
       "comment": "Capture route (T17)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "JOVRA left the screen, so the camera stopped. Everything up to %@ is saved."
+            "value": "JOVRA left the screen, so the camera stopped. %@"
           }
         }
       }
@@ -540,13 +540,24 @@
         }
       }
     },
-    "Recording interrupted. The last confirmed video ends at %@.": {
+    "Everything up to %@ is saved.": {
       "comment": "Capture route (T17)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording interrupted. The last confirmed video ends at %@."
+            "value": "Everything up to %@ is saved."
+          }
+        }
+      }
+    },
+    "The last confirmed video ends at %@.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last confirmed video ends at %@."
           }
         }
       }
@@ -782,13 +793,13 @@
         }
       }
     },
-    "Something else needed the camera, such as a call, Siri or an alarm. Everything up to %@ is saved.": {
+    "Something else needed the camera, such as a call, Siri or an alarm. %@": {
       "comment": "Capture route (T17)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Something else needed the camera, such as a call, Siri or an alarm. Everything up to %@ is saved."
+            "value": "Something else needed the camera, such as a call, Siri or an alarm. %@"
           }
         }
       }
@@ -913,13 +924,13 @@
         }
       }
     },
-    "The camera stopped working. Everything up to %@ is saved.": {
+    "The camera stopped working. %@": {
       "comment": "Capture route (T17)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The camera stopped working. Everything up to %@ is saved."
+            "value": "The camera stopped working. %@"
           }
         }
       }
@@ -935,13 +946,13 @@
         }
       }
     },
-    "This iPhone ran out of space. Everything up to %@ is saved.": {
+    "This iPhone ran out of space. %@": {
       "comment": "Capture route (T17)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This iPhone ran out of space. Everything up to %@ is saved."
+            "value": "This iPhone ran out of space. %@"
           }
         }
       }
@@ -1045,13 +1056,13 @@
         }
       }
     },
-    "Your phone got too hot. Everything up to %@ is saved.": {
+    "Your phone got too hot. %@": {
       "comment": "Capture route (T17)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your phone got too hot. Everything up to %@ is saved."
+            "value": "Your phone got too hot. %@"
           }
         }
       }

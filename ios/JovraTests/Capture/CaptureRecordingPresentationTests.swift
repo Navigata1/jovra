@@ -123,6 +123,7 @@ final class CaptureRecordingPresentationTests: XCTestCase {
         let empty = CaptureInterruption(startMs: 9000, reason: .cameraError)
         for saved in [nil, 0] as [Int?] {
             let feedback = CaptureRecordingCopy.feedback(empty, savedThroughMs: saved, hasGaps: true)
+            XCTAssertTrue(feedback.message.hasPrefix("The camera stopped working."))
             XCTAssertFalse(feedback.message.contains("0:09"))
             XCTAssertTrue(feedback.message.contains("Nothing from this recording was confirmed"))
             XCTAssertEqual(feedback.message, feedback.announcement)
@@ -137,6 +138,8 @@ final class CaptureRecordingPresentationTests: XCTestCase {
         let good = CaptureInterruption(startMs: 9000, reason: .cameraError, segmentFinalized: true)
         let gapped = CaptureRecordingCopy.feedback(good, savedThroughMs: 9000, hasGaps: true)
         XCTAssertEqual(gapped.confirmation, "Segment saved · Saved through 0:09")
+        XCTAssertEqual(gapped.message, "The camera stopped working. The last confirmed video ends at 0:09.")
+        XCTAssertEqual(gapped.message, gapped.announcement)
         XCTAssertFalse(gapped.message.contains("Everything"))
         XCTAssertFalse(gapped.announcement.contains("Everything"))
     }

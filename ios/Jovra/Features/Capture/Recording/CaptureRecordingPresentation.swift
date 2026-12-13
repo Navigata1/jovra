@@ -188,25 +188,32 @@ enum CaptureRecordingCopy {
     static func feedback(_ interruption: CaptureInterruption, savedThroughMs: Int?, hasGaps: Bool) -> InterruptionFeedback {
         guard let saved = savedThroughMs, saved > 0 else {
             let empty = stopFailureMessage(.saveFailed, savedThroughMs: nil)
-            return InterruptionFeedback(message: empty, announcement: empty, confirmation: nil)
+            let message = interruptionMessage(interruption, status: empty)
+            return InterruptionFeedback(message: message, announcement: message, confirmation: nil)
         }
         let time = clock(saved)
         let confirmation = interruption.segmentFinalized
             ? String(localized: "Segment saved · Saved through \(time)", table: "Capture") : nil
         guard interruption.segmentFinalized, !hasGaps, saved >= interruption.startMs else {
-            let last = String(localized: "Recording interrupted. The last confirmed video ends at \(time).", table: "Capture")
-            return InterruptionFeedback(message: last, announcement: last, confirmation: confirmation)
+            let last = String(localized: "The last confirmed video ends at \(time).", table: "Capture")
+            let message = interruptionMessage(interruption, status: last)
+            return InterruptionFeedback(message: message, announcement: message, confirmation: confirmation)
         }
-        let message: String = switch interruption.reason {
-        case .thermal: String(localized: "Your phone got too hot. Everything up to \(time) is saved.", table: "Capture")
-        case .backgrounded: String(localized: "JOVRA left the screen, so the camera stopped. Everything up to \(time) is saved.", table: "Capture")
-        case .lowStorage: String(localized: "This iPhone ran out of space. Everything up to \(time) is saved.", table: "Capture")
-        case .cameraError: String(localized: "The camera stopped working. Everything up to \(time) is saved.", table: "Capture")
-        case .interruption, .userPaused, .other:
-            String(localized: "Something else needed the camera, such as a call, Siri or an alarm. Everything up to \(time) is saved.", table: "Capture")
-        }
+        let status = String(localized: "Everything up to \(time) is saved.", table: "Capture")
         let spoken = String(localized: "Recording interrupted. Everything up to \(time) is saved.", table: "Capture")
-        return InterruptionFeedback(message: message, announcement: spoken, confirmation: confirmation)
+        return InterruptionFeedback(message: interruptionMessage(interruption, status: status),
+                                    announcement: spoken, confirmation: confirmation)
+    }
+
+    private static func interruptionMessage(_ interruption: CaptureInterruption, status: String) -> String {
+        switch interruption.reason {
+        case .thermal: String(localized: "Your phone got too hot. \(status)", table: "Capture")
+        case .backgrounded: String(localized: "JOVRA left the screen, so the camera stopped. \(status)", table: "Capture")
+        case .lowStorage: String(localized: "This iPhone ran out of space. \(status)", table: "Capture")
+        case .cameraError: String(localized: "The camera stopped working. \(status)", table: "Capture")
+        case .interruption, .userPaused, .other:
+            String(localized: "Something else needed the camera, such as a call, Siri or an alarm. \(status)", table: "Capture")
+        }
     }
 
     /// A recovery report names "originals/segment-0.mp4"; the player reads "Part 1".
