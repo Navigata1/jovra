@@ -15,7 +15,7 @@
     <string name="practice_resume">Resume practice</string>
     <string name="practice_manual">Manual · Enter each serve on the Record tab.</string>
     <string name="practice_local">Saved on this phone · No account required</string>
-    <string name="practice_summary">%1$d of %2$d in · %3$d%%</string>
+    <string name="practice_summary">%1$d of %2$d in · %3$d%% · Manual</string>
     <string name="practice_empty">No serves logged yet</string>
     <string name="practice_none">Finish a practice to see it here.</string>
     <string name="practice_in">In</string>
@@ -27,4 +27,5 @@
     <string name="practice_left">Left-handed</string>
     <string name="practice_right">Right-handed</string>
     <string name="practice_error">Could not save. Try again.</string>
+    <string name="shell_placeholder">This section is coming soon.</string>
 </resources>

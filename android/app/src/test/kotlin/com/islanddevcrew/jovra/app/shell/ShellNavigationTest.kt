@@ -57,15 +57,21 @@ class ShellNavigationTest {
         }
         tap("In")
         tap("Fault")
-        compose.waitUntil(5000) { compose.onAllNodes(hasText("1 of 2 in · 50%")).fetchSemanticsNodes().size == 1 }
+        compose.waitUntil(5000) { compose.onAllNodes(hasText("1 of 2 in · 50% · Manual")).fetchSemanticsNodes().size == 1 }
+        tap("In")
+        compose.waitUntil(5000) { compose.onAllNodes(hasText("2 of 3 in · 67% · Manual")).fetchSemanticsNodes().size == 1 }
+        tap("Undo")
+        compose.waitUntil(5000) { compose.onAllNodes(hasText("1 of 2 in · 50% · Manual")).fetchSemanticsNodes().size == 1 }
+        compose.activityRule.scenario.recreate()
+        destination("Record").assertIsSelected()
         destination("Insights").performClick()
-        compose.onNode(hasText("1 of 2 in · 50%")).assertIsDisplayed()
+        compose.onNode(hasText("1 of 2 in · 50% · Manual")).assertIsDisplayed()
         destination("Record").performClick()
         tap("Undo")
         tap("Finish practice")
         compose.waitUntil(5000) { compose.onAllNodes(hasText("Practice history")).fetchSemanticsNodes().size == 1 }
         destination("Sessions").assertIsSelected()
-        compose.onNode(hasText("1 of 1 in · 100%")).assertIsDisplayed()
+        compose.onNode(hasText("1 of 1 in · 100% · Manual")).assertIsDisplayed()
     }
 
     private fun assertDestinationsAndSelectSessions() {
