@@ -119,15 +119,27 @@ final class ProcessingQueueUITests: XCTestCase {
             $0.processingAnalyzer = .steady
         }
         recordAndOpenProcessing(app, title: "Paused " + UUID().uuidString.prefix(6))
+        let pane = app.scrollViews["processing.scroll"]
+        let title = pane.staticTexts["screen.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let top = title.frame.minY
+        let analysis = stage("analyze", in: app)
+        let moving = NSPredicate { _, _ in
+            let text = self.value(of: analysis)
+            return text.hasPrefix("In progress") && (self.percent(in: text) ?? 0) > 0
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moving, object: nil)], timeout: 15), .completed)
         let pause = app.buttons["processing.pause"]
-        XCTAssertTrue(pause.waitForExistence(timeout: 15))
-        for _ in 0..<8 where !pause.isHittable { app.swipeUp() }
+        for _ in 0..<8 where !pause.isHittable { pane.swipeUp() }
         XCTAssertTrue(pause.isHittable)
         pause.tap()
-        let analysis = stage("analyze", in: app)
         XCTAssertTrue(waitFor(analysis, toStartWith: "Paused", timeout: 10))
         let held = try XCTUnwrap(percent(in: value(of: analysis)))
+        XCTAssertGreaterThan(held, 0)
         XCTAssertTrue(app.buttons["processing.resume"].exists)
+        for _ in 0..<8 where title.frame.minY < top - 1 { pane.swipeDown() }
+        waitForScrollingToSettle(title)
+        XCTAssertEqual(title.frame.minY, top, accuracy: 1, "Start the audit at the header")
         try auditScreen(app, scrollIdentifier: "processing.scroll")
         XCTAssertTrue(value(of: analysis).hasPrefix("Paused"))
         XCTAssertEqual(percent(in: value(of: analysis)), held)
