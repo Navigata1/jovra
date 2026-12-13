@@ -8,11 +8,20 @@ import SwiftUI
 struct MatchMomentum {
     struct Row: Identifiable {
         let id: Int
+        let target: MatchOverviewSnapshot.StoryPoint
+        var pointID: PointID? { target.replayID.map { PointID(rawValue: $0) } }
         let setStart: Int?
         let won: Int
         let total: Int
         var balance: Int { won - (total - won) }
-        var point: String { String(localized: "Point \(id)", table: "Sessions.MatchOverview") }
+        var point: String {
+            target.penalty
+                ? String(localized: "Penalty point \(JovraFormat.count(target.number))", table: "Sessions.MatchOverview")
+                : String(localized: "Point \(JovraFormat.count(target.number))", table: "Sessions.MatchOverview")
+        }
+        var notice: String? {
+            pointID == nil ? String(localized: "\(point) · Replay unavailable", table: "Sessions.MatchOverview") : nil
+        }
         var fraction: String { String(localized: "\(won) of \(total)", table: "Sessions.MatchOverview") }
     }
 
@@ -26,9 +35,11 @@ struct MatchMomentum {
         player = snapshot.sideNames[focus] ?? ""
         opponent = snapshot.sideNames[focus == .a ? .b : .a] ?? ""
         window = snapshot.momentum.window
+        guard snapshot.storyPoints.count == snapshot.momentum.series.count else { rows = []; return }
         rows = snapshot.momentum.series.enumerated().map { index, pair in
             let won = focus == .a ? pair.pointsWon : pair.pointsInWindow - pair.pointsWon
-            return Row(id: index + 1, setStart: snapshot.setStarts[index + 1], won: won, total: pair.pointsInWindow)
+            return Row(id: index + 1, target: snapshot.storyPoints[index],
+                       setStart: snapshot.setStarts[index + 1], won: won, total: pair.pointsInWindow)
         }
     }
 
@@ -45,7 +56,10 @@ struct MatchMomentum {
 
 struct MatchMomentumCard: View {
     let snapshot: MatchOverviewSnapshot
+    let play: (PointID) -> Void
     @State private var showingTable = false
+    @State private var pendingPoint: PointID?
+    @State private var unavailable: String?
 
     var body: some View {
         let story = MatchMomentum(snapshot)
@@ -58,8 +72,9 @@ struct MatchMomentumCard: View {
                             table: "Sessions.MatchOverview")).font(.jovraLabel)
             }
             chart(story)
+            if let unavailable { Text(unavailable).font(.jovraBody) }
             HStack {
-                Text("Point 1", tableName: "Sessions.MatchOverview")
+                if let first = story.rows.first { Text(first.point) }
                 Spacer()
                 if let last = story.rows.last, last.id > 1 { Text(last.point) }
             }
@@ -81,7 +96,18 @@ struct MatchMomentumCard: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .jovraCard()
-        .sheet(isPresented: $showingTable) { MomentumTable(snapshot: snapshot, story: story) }
+        .sheet(isPresented: $showingTable, onDismiss: {
+            // Wait for the sheet to leave before presenting the full-screen player.
+            if let id = pendingPoint {
+                pendingPoint = nil
+                play(id)
+            }
+        }) {
+            MomentumTable(snapshot: snapshot, story: story) { id in
+                pendingPoint = id
+                showingTable = false
+            }
+        }
     }
 
     private func chart(_ story: MatchMomentum) -> some View {
@@ -114,10 +140,30 @@ struct MatchMomentumCard: View {
             }
         }
         .chartXAxis(.hidden)
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    .onTapGesture { location in
+                        guard let frame = proxy.plotFrame else { return }
+                        let plot = geometry[frame]
+                        guard plot.contains(location),
+                              let x = proxy.value(atX: location.x - plot.minX, as: Double.self),
+                              x.isFinite, x >= 1, x <= Double(max(2, story.rows.count)) else { return }
+                        let index = story.rows.count == 1 ? 0 : Int(x.rounded()) - 1
+                        guard story.rows.indices.contains(index) else { return }
+                        let row = story.rows[index]
+                        unavailable = row.notice
+                        if let id = row.pointID { play(id) }
+                    }
+            }
+        }
         .frame(height: 160)
         .accessibilityElement()
         .accessibilityLabel(Text("Point balance", tableName: "Sessions.MatchOverview"))
         .accessibilityChartDescriptor(MomentumAudioGraph(story: story))
+        .accessibilityAction(named: Text("Show as table", tableName: "Sessions.MatchOverview")) {
+            showingTable = true
+        }
         .accessibilityIdentifier("matchOverview.momentum.chart")
     }
 }
@@ -172,6 +218,7 @@ private struct MomentumEvidence: View {
 private struct MomentumTable: View {
     let snapshot: MatchOverviewSnapshot
     let story: MatchMomentum
+    let play: (PointID) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -192,10 +239,27 @@ private struct MomentumTable: View {
                         Divider()
                         let summary = String(localized: "\(story.player) won \(row.fraction). Balance \(row.balance).",
                                              table: "Sessions.MatchOverview")
-                        Text(verbatim: row.point + "\n" + summary)
-                            .font(.jovraBody)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if let id = row.pointID {
+                            Button { play(id) } label: {
+                                HStack {
+                                    Text(verbatim: row.point + "\n" + summary)
+                                        .font(.jovraBody)
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: Space.x1)
+                                    Image(systemName: "play.circle").font(.title2).accessibilityHidden(true)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(Text("Open this point in Replay", tableName: "Sessions.MatchOverview"))
                             .accessibilityIdentifier("matchOverview.momentum.row.\(row.id)")
+                        } else if let notice = row.notice {
+                            Text(verbatim: notice + "\n" + summary)
+                                .font(.jovraBody)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .scrollTargetLayout()

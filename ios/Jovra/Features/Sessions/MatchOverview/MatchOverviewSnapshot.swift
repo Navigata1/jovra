@@ -17,6 +17,12 @@ struct MatchOverviewSnapshot: Sendable {
     let points: DerivedStat
     let momentum: StatsResultMomentum
     let setStarts: [Int: Int]
+    struct StoryPoint: Sendable {
+        let number: Int
+        let penalty: Bool
+        let replayID: String?
+    }
+    let storyPoints: [StoryPoint]
     struct DoublesServer: Sendable {
         let id: String
         let displayName: String
@@ -24,7 +30,7 @@ struct MatchOverviewSnapshot: Sendable {
     let doublesServers: [DoublesServer]
     private let lines: [StatLine]
 
-    init(document: SessionDocument) throws {
+    init(document: SessionDocument, sampleMedia: SampleMediaCatalog? = nil) throws {
         try Task.checkCancellation()
         guard document.match != nil else { throw LoadError.notAMatch }
         let timeline = try ScoringEngine.fold(ScoringInput(session: document))
@@ -61,6 +67,40 @@ struct MatchOverviewSnapshot: Sendable {
             previousSet = set
         }
         setStarts = boundaries
+
+        // Replay numbers actual rallies, whereas the balance also includes penalties.
+        // Keep the effective ID from the fold, never a chart index or a superseded ID.
+        var played = 0, penalties = 0
+        var targets = [String: StoryPoint]()
+        let recording = document.recording
+        let segments = recording.segments.filter(\.finalized)
+        // Sample sessions can have a full score log but only a short excerpt on disk.
+        let excerpt: Range<Int>?
+        if document.sample != nil, let sampleMedia,
+           let video = sampleMedia.manifest.media.first(where: { $0.sessionId == document.id && $0.role == .sessionVideo }),
+           case .available = sampleMedia.availability(mediaID: video.mediaId),
+           video.coversSessionMs.fromMs < video.coversSessionMs.toMs {
+            excerpt = video.coversSessionMs.fromMs..<video.coversSessionMs.toMs
+        } else {
+            excerpt = nil
+        }
+        for point in timeline.points {
+            if point.kind == .penaltyPoint {
+                penalties += 1
+                targets[point.id] = StoryPoint(number: penalties, penalty: true, replayID: nil)
+            } else {
+                played += 1
+                let playable = point.tStartMs.map { start in
+                    guard start >= 0 else { return false }
+                    if recording.mediaAvailable, !segments.isEmpty {
+                        return segments.contains { start >= $0.startMs && start - $0.startMs < $0.durationMs }
+                    }
+                    return excerpt?.contains(start) == true
+                } ?? false
+                targets[point.id] = StoryPoint(number: played, penalty: false, replayID: playable ? point.id : nil)
+            }
+        }
+        storyPoints = points.evidence.contributingPointIDs.compactMap { targets[$0] }
         lines = try StatsEngine.lines(timeline, sample: isSample)
         try Task.checkCancellation()
     }
