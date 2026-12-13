@@ -1054,22 +1054,22 @@
         }
       }
     },
-    "From first serve to final point · %@": {
+    "Time between recorded points · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "From first serve to final point · %@"
+            "value": "Time between recorded points · %@"
           }
         }
       }
     },
-    "Over the last %lld points, %@ leads above zero and %@ leads below.": {
+    "Across up to %lld recent points, %@ leads above zero and %@ leads below.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Over the last %lld points, %@ leads above zero and %@ leads below."
+            "value": "Across up to %lld recent points, %@ leads above zero and %@ leads below."
           }
         }
       }
@@ -1084,12 +1084,12 @@
         }
       }
     },
-    "%@ · %lld–%lld": {
+    "%@ · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · %lld–%lld"
+            "value": "%@ · %@"
           }
         }
       }
@@ -1100,6 +1100,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dashed lines mark new sets."
+          }
+        }
+      }
+    },
+    "%@ need review": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ need review"
           }
         }
       }

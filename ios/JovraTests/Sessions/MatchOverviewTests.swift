@@ -44,6 +44,10 @@ final class MatchOverviewTests: XCTestCase {
         let first = MatchMomentum(try MatchOverviewSnapshot(document: document))
         for i in document.players.indices { document.players[i].isSelf = i == 1 }
         let second = MatchMomentum(try MatchOverviewSnapshot(document: document))
+        let breaker = TimelineSetRecord(index: 2, rule: .matchTiebreak, games: .init(A: 1, B: 0),
+            tiebreak: .value(.init(A: 10, B: 4)), winner: .value(.a), complete: true, byPenalty: false)
+        XCTAssertEqual(first.score(breaker, focus: .a), "Set 3 · [10-4]")
+        XCTAssertEqual(second.score(breaker, focus: .b), "Set 3 · [4-10]")
         XCTAssertEqual(first.player, "Jon")
         XCTAssertEqual(second.player, "Alex")
         XCTAssertEqual(first.rows.count, 124)

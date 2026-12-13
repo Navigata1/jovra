@@ -32,10 +32,12 @@ final class MatchOverviewUITests: XCTestCase {
         try reveal(table, in: app)
         let chart = app.descendants(matching: .any)["matchOverview.momentum.chart"]
         XCTAssertTrue(chart.exists)
+        XCTAssertTrue(app.staticTexts["8 need review"].exists)
         attachScreenshot(app, name: "s09-\(variant)-match-story")
         table.tap()
         let first = app.descendants(matching: .any)["matchOverview.momentum.row.1"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.otherElements["sheet.container"].staticTexts["8 need review"].exists)
         XCTAssertTrue(first.label.contains("Point 1"))
         XCTAssertTrue(first.label.contains("of 1."))
         attachScreenshot(app, name: "s09-\(variant)-match-story-table")
@@ -266,9 +268,13 @@ final class MatchOverviewUITests: XCTestCase {
             if element.exists, clear.contains(element.frame), element.isHittable { return }
             let error = element.exists ? element.frame.midY - clear.midY : clear.height / 3
             guard error.isFinite else { throw SetupError.unreachableTarget }
-            let movement = max(-clear.height / 3, min(clear.height / 3, error))
+            // AX5 cards can be taller than a viewport. Start opposite the direction
+            // of travel so a long pan stays inside the gutter even at maximum text size.
+            let limit = clear.height * 0.8
+            let movement = max(-limit, min(limit, error))
+            let originY = clear.midY + movement / 2
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
-                dx: viewport.minX + 8 - app.frame.minX, dy: clear.midY - app.frame.minY))
+                dx: viewport.minX + 8 - app.frame.minX, dy: originY - app.frame.minY))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -movement)),
                         withVelocity: .slow, thenHoldForDuration: 0.1)
         }

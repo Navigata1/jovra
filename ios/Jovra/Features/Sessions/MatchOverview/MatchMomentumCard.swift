@@ -33,13 +33,12 @@ struct MatchMomentum {
     }
 
     func score(_ set: TimelineSetRecord, focus: Side) -> String {
-        let a = focus == .a ? set.games.A : set.games.B
-        let b = focus == .a ? set.games.B : set.games.A
-        return String(localized: "\(MatchOverviewLabels.set(index: set.index)) · \(a)–\(b)", table: "Sessions.MatchOverview")
+        let score = ScoringEngine.scoreline([set], status: .inProgress, winner: focus)
+        return String(localized: "\(MatchOverviewLabels.set(index: set.index)) · \(score)", table: "Sessions.MatchOverview")
     }
 
     var definition: String {
-        String(localized: "Over the last \(window) points, \(player) leads above zero and \(opponent) leads below.",
+        String(localized: "Across up to \(window) recent points, \(player) leads above zero and \(opponent) leads below.",
                table: "Sessions.MatchOverview")
     }
 }
@@ -72,7 +71,7 @@ struct MatchMomentumCard: View {
                 Text(story.score(set, focus: snapshot.focus)).font(.jovraLabel)
             }
             if let duration = snapshot.matchDurationMs {
-                Text(String(localized: "From first serve to final point · \(JovraFormat.clock(seconds: Double(duration) / 1_000))",
+                Text(String(localized: "Time between recorded points · \(JovraFormat.clock(seconds: Double(duration) / 1_000))",
                             table: "Sessions.MatchOverview")).font(.jovraLabel)
             }
             MomentumEvidence(snapshot: snapshot)
@@ -160,8 +159,11 @@ private struct MomentumEvidence: View {
             if snapshot.isSample { SampleBadge(size: .small) }
             if let method = snapshot.points.evidence.provenance { ProvenanceBadge(kind: .provenance(method), size: .small) }
             if snapshot.points.evidence.unreviewedCount > 0 {
-                Text(String(localized: "Includes \(JovraFormat.count(snapshot.points.evidence.unreviewedCount)) unreviewed points",
-                            table: "Sessions.MatchOverview")).font(.jovraLabel)
+                let count = JovraFormat.count(snapshot.points.evidence.unreviewedCount)
+                Text(snapshot.points.evidence.provenance == .manual
+                     ? String(localized: "\(count) need review", table: "Sessions.MatchOverview")
+                     : String(localized: "Includes \(count) unreviewed points", table: "Sessions.MatchOverview"))
+                    .font(.jovraLabel)
             }
         }
     }
