@@ -91,6 +91,21 @@ final class StartupRecoveryTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: journalURL), journalBytes)
         let receipt = folder.appendingPathComponent("capture-recovery.json")
         let receiptBytes = try Data(contentsOf: receipt)
+        // The receipt alone is insufficient if the original vanished before queue admission.
+        try FileManager.default.removeItem(at: movieURL)
+        let missing = try LocalCaptureLibrary(root: root)
+        let missingJob = try await missing.processing().job(id.rawValue)
+        XCTAssertNil(missingJob)
+        let afterMissing = try await missing.load(id)
+        XCTAssertEqual(afterMissing, recovered)
+        var differentBytes = movie
+        differentBytes[0] ^= 1
+        try differentBytes.write(to: movieURL, options: .atomic)
+        let replaced = try LocalCaptureLibrary(root: root)
+        let replacedJob = try await replaced.processing().job(id.rawValue)
+        XCTAssertNil(replacedJob, "A same-size replacement is not the recovered original")
+        try movie.write(to: movieURL, options: .atomic)
+
         let third = try LocalCaptureLibrary(root: root)
         let again = await third.reconcileAtStartup()
         XCTAssertEqual(again, .init(refused: 1), "Already saved journals are not decoded again")
