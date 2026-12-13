@@ -61,6 +61,10 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
         guard writer.startWriting() else { throw CaptureError.writerFailed(String(describing: writer.error)) }
         writer.startSession(atSourceTime: .zero)
     }
+    // Session metadata uses the stored millisecond origin. The encoder keeps exact sample timing.
+    var sessionVideoEnd: CMTime {
+        CMTimeAdd(CMTime(value: Int64(segment.startMs), timescale: 1000), lastVideoEnd)
+    }
     func append(_ sample: CaptureSample) throws {
         if let failure = lock.withLock({ failure }) { throw failure }
         let input = sample.mediaType == .video ? video : audio

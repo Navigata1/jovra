@@ -113,6 +113,7 @@ private struct LateFixture: CaptureSource {
     let clock: VirtualCaptureClock
     let mode = SessionRecordingMode.simulatorFixture
     let label = "Late synthetic camera"
+    var delay = CMTime(value: 9, timescale: 1)
 
     func prepare(preset: CapturePreset, microphone: SessionRecordingMicrophone) async throws -> CaptureSourceFormat {
         try await camera.prepare(preset: preset, microphone: microphone)
@@ -120,7 +121,6 @@ private struct LateFixture: CaptureSource {
 
     func start(at time: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
                onFailure: @escaping @Sendable (any Error) -> Void) async throws {
-        let delay = CMTime(value: 9, timescale: 1)
         clock.advance(by: delay)
         try await camera.start(at: CMTimeAdd(time, delay), onSample: onSample, onFailure: onFailure)
     }
@@ -128,7 +128,11 @@ private struct LateFixture: CaptureSource {
     func stop() async { await camera.stop() }
 }
 
-@Test func delayedCameraRecordsGapsWithoutPaddingTheOriginals() async throws {
+@Test(arguments: [false, true])
+func delayedCameraRecordsGapsWithoutPaddingTheOriginals(fractional: Bool) async throws {
+    let frames = fractional ? 10 : 30
+    let durationMs = fractional ? 333 : 1_000
+    let delay = CMTime(value: fractional ? 90_004 : 90_000, timescale: 10_000)
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let store = try SessionStore(root: root)
@@ -142,8 +146,8 @@ private struct LateFixture: CaptureSource {
     try await store.create(draft)
     let folder = try await MediaLibrary(store: store).recordingFolder(sessionID: draft.id)
     let clock = VirtualCaptureClock()
-    let camera = FixtureCamera(url: try fixtureURL(), duration: CMTime(value: 1, timescale: 1), clock: clock)
-    let engine = CaptureEngine(source: LateFixture(camera: camera, clock: clock), clock: clock, sink: SessionSink(store: store))
+    let camera = FixtureCamera(url: try fixtureURL(), duration: CMTime(value: Int64(frames), timescale: 30), clock: clock)
+    let engine = CaptureEngine(source: LateFixture(camera: camera, clock: clock, delay: delay), clock: clock, sink: SessionSink(store: store))
     try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .denied)
     try await engine.start(sessionID: "delayed", folder: folder)
     try await camera.waitUntilFinished()
@@ -155,12 +159,12 @@ private struct LateFixture: CaptureSource {
     let saved = try await engine.stop()
     let snapshot = try CaptureJournal.open(url: folder.appendingPathComponent("capture-journal.json")).snapshot()
     #expect(snapshot.recording == saved)
-    #expect(snapshot.marks?.last?.tMs == 30_000)
+    #expect(snapshot.marks?.last?.tMs == 29_000 + durationMs)
     let reopened = try SessionStore(root: root)
     let document = try await reopened.load(draft.id)
     #expect(document.recording == saved)
     #expect(document.original?.state == .savedWithGaps)
-    #expect(document.marks?.last?.tMs == 30_000)
+    #expect(document.marks?.last?.tMs == 29_000 + durationMs)
     let recovered = try #require(try await RecoveryScanner(root: root).scan().first)
     #expect(recovered.recording.gaps == saved.gaps)
     #expect(recovered.recording.segments.map(\.startMs) == [9000, 29000])
@@ -168,20 +172,20 @@ private struct LateFixture: CaptureSource {
     await #expect(throws: LocalExportError.noPlayableSegment) {
         try await export.export(sessionID: "delayed", range: .init(fromMs: 8_000, toMs: 9_500))
     }
-    let clip = try await export.export(sessionID: draft.id, range: .init(fromMs: 29_000, toMs: 30_000))
-    #expect(clip.videoFrames == 30)
+    let clip = try await export.export(sessionID: draft.id, range: .init(fromMs: 29_000, toMs: 29_000 + durationMs))
+    #expect(clip.videoFrames == frames)
     #expect(saved.segments.map(\.startMs) == [9_000, 29_000])
-    #expect(saved.segments.map(\.durationMs) == [1_000, 1_000])
-    #expect(saved.durationMs == 30_000)
+    #expect(saved.segments.map(\.durationMs) == [durationMs, durationMs])
+    #expect(saved.durationMs == 29_000 + durationMs)
     #expect(saved.gaps == [
         .init(startMs: 0, endMs: 9_000, reason: .other),
-        .init(startMs: 10_000, endMs: 20_000, reason: .backgrounded),
+        .init(startMs: 9_000 + durationMs, endMs: 20_000, reason: .backgrounded),
         .init(startMs: 20_000, endMs: 29_000, reason: .other)
     ])
     for segment in saved.segments {
         let url = folder.appendingPathComponent(segment.file.path)
         let decoded = try await decodeCaptureToEnd(url)
-        #expect(decoded.videoFrames == 30)
+        #expect(decoded.videoFrames == frames)
         let asset = AVURLAsset(url: url)
         let tracks = try await asset.loadTracks(withMediaType: .video)
         let track = try #require(tracks.first)
@@ -191,7 +195,7 @@ private struct LateFixture: CaptureSource {
         ])
         reader.add(output)
         try #require(reader.startReading())
-        for index in 0..<30 {
+        for index in 0..<frames {
             let sample = try #require(output.copyNextSampleBuffer())
             #expect(CMSampleBufferGetImageBuffer(sample) != nil)
             #expect(CMSampleBufferGetPresentationTimeStamp(sample) == CMTime(value: Int64(index), timescale: 30))

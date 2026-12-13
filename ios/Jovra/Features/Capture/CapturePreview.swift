@@ -10,6 +10,7 @@ final class CapturePreviewConnection {
         // Attaching a second connection during Record can stall camera delivery.
         // A reset can replace the session, in which case the old connection is obsolete.
         if let current, current.session === session { return current }
+        current?.removeFromSuperlayer()
         current?.session = nil
         let layer = AVCaptureVideoPreviewLayer(session: session)
         layer.videoGravity = .resizeAspect

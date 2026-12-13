@@ -21,6 +21,8 @@ final class NativeCaptureCoordinatorTests: XCTestCase {
         XCTAssertTrue(framing.layer.sublayers?.isEmpty ?? true)
         let replacement = AVCaptureSession()
         let afterReset = owner.preview(for: replacement)
+        XCTAssertNil(first.superlayer)
+        XCTAssertNil(first.session)
         XCTAssertTrue(afterReset.session === replacement)
         XCTAssertTrue(owner.preview(for: replacement) === afterReset)
         XCTAssertFalse(CapturePreviewConnection().preview(for: replacement) === afterReset)

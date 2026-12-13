@@ -125,9 +125,10 @@ public final class CaptureEngine: @unchecked Sendable {
                     guard sample.mediaType == .video else { return }
                     try self.beginWriting(firstPicture: CMSampleBufferGetPresentationTimeStamp(sample.buffer))
                 }
-                try self.writer?.append(sample)
+                guard let writer = self.writer else { throw CaptureError.invalidState }
+                try writer.append(sample)
                 if sample.mediaType == .video {
-                    self.latestVideoTime = captureVideoEnd(sample.buffer, frameRate: self.format!.frameRate)
+                    self.latestVideoTime = writer.sessionVideoEnd
                     self.emitStatus()
                 }
             }
@@ -322,7 +323,7 @@ public final class CaptureEngine: @unchecked Sendable {
             try journal.resolveEmptySegment(segment, firstPictureMs: startMs)
             segment.startMs = startMs
             self.segment = segment
-            latestVideoTime = firstPicture
+            latestVideoTime = CMTime(value: Int64(startMs), timescale: 1000)
         }
         let destination = folder.appendingPathComponent(segment.file.path)
         let rootPath = folder.resolvingSymlinksInPath().standardizedFileURL.path + "/"
