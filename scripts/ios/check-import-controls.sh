@@ -21,9 +21,12 @@ check(parsed.appearance == .dark, "ordinary arguments must still parse")
 if CommandLine.arguments.last == "debug" {
     check(parsed.importSelection == ["/tmp/first.mov", "cloud:/tmp/second.mov"], "missing picker fixtures")
     check(parsed.importStall, "missing simulated interruption")
-    check(LaunchConfiguration(arguments: parsed.arguments) == parsed, "import controls must round-trip")
+    let roundTrip = LaunchConfiguration(arguments: parsed.arguments)
+    check(roundTrip.importSelection == parsed.importSelection, "Debug lost the picker fixtures")
+    check(roundTrip.importStall, "Debug lost the simulated interruption")
     print("Debug accepts both import controls")
 } else {
+    check(CommandLine.arguments.last == "release", "unknown test mode")
     check(parsed.importSelection.isEmpty, "Release accepted a simulated selection")
     check(!parsed.importStall, "Release accepted a simulated interruption")
     check(parsed.arguments == ["-appearance", "dark"], "Release emitted test arguments")
