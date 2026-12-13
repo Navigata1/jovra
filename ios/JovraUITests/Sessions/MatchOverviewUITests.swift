@@ -36,8 +36,23 @@ final class MatchOverviewUITests: XCTestCase {
         attachScreenshot(app, name: "s09-\(variant)-match-story")
         table.tap()
         let first = app.descendants(matching: .any)["matchOverview.momentum.row.1"]
+        let sheet = app.otherElements["sheet.container"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(sheet.staticTexts["8 need review"].exists)
+        try auditSheet(app)
+        if variant == "ax5" {
+            // The legend alone can fill the screen. Pan through the list by less than
+            // half a viewport so the first row cannot be skipped by a fling.
+            let list = sheet.collectionViews.firstMatch
+            XCTAssertTrue(list.exists)
+            for _ in 0..<6 {
+                if first.exists && list.frame.contains(first.frame) { break }
+                list.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.75))
+                    .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.4)),
+                           withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
+        }
         XCTAssertTrue(first.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.otherElements["sheet.container"].staticTexts["8 need review"].exists)
         XCTAssertTrue(first.label.contains("Point 1"))
         XCTAssertTrue(first.label.contains("of 1."))
         attachScreenshot(app, name: "s09-\(variant)-match-story-table")

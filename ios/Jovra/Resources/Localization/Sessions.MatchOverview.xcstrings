@@ -974,146 +974,20 @@
         }
       }
     },
-    "Point %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Point %lld"
-          }
-        }
-      }
-    },
-    "%lld of %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld of %lld"
-          }
-        }
-      }
-    },
-    "Match story": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Match story"
-          }
-        }
-      }
-    },
-    "Show as table": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show as table"
-          }
-        }
-      }
-    },
-    "Point balance": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Point balance"
-          }
-        }
-      }
-    },
-    "%@ won %@. Balance %lld.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ won %@. Balance %lld."
-          }
-        }
-      }
-    },
-    "Point": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Point"
-          }
-        }
-      }
-    },
-    "Point 1": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Point 1"
-          }
-        }
-      }
-    },
-    "Time between recorded points · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time between recorded points · %@"
-          }
-        }
-      }
-    },
-    "Across up to %lld recent points, %@ leads above zero and %@ leads below.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Across up to %lld recent points, %@ leads above zero and %@ leads below."
-          }
-        }
-      }
-    },
-    "%@ won %lld of the last %lld points.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ won %lld of the last %lld points."
-          }
-        }
-      }
-    },
-    "%@ · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %@"
-          }
-        }
-      }
-    },
-    "Dashed lines mark new sets.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dashed lines mark new sets."
-          }
-        }
-      }
-    },
-    "%@ need review": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ need review"
-          }
-        }
-      }
-    }
+    "Point %lld": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Point %lld"}}}},
+    "%lld of %lld": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%lld of %lld"}}}},
+    "Match story": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Match story"}}}},
+    "Show as table": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Show as table"}}}},
+    "Point balance": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Point balance"}}}},
+    "%@ won %@. Balance %lld.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ won %@. Balance %lld."}}}},
+    "Point": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Point"}}}},
+    "Point 1": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Point 1"}}}},
+    "Time between recorded points · %@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Time between recorded points · %@"}}}},
+    "Across up to %lld recent points, %@ leads above zero and %@ leads below.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Across up to %lld recent points, %@ leads above zero and %@ leads below."}}}},
+    "%@ won %lld of the last %lld points.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ won %lld of the last %lld points."}}}},
+    "%@ · %@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ · %@"}}}},
+    "Dashed lines mark new sets.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Dashed lines mark new sets."}}}},
+    "%@ need review": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ need review"}}}}
   },
   "version": "1.0"
 }
