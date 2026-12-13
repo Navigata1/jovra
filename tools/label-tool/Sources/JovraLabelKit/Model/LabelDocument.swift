@@ -52,6 +52,8 @@ public struct LabelDocument: Hashable, Sendable {
     public var openRallyStart: RationalTime?
     /// Which corner `C` places next (0 far left, 1 far right, 2 near right, 3 near left).
     public var nextCorner: Int
+    // The v1 file has no per-hit sound ID. Retain known associations through undo and redo.
+    private var confirmedSounds: [LabelSelection: RationalTime] = [:]
 
     /// How close a candidate must be to a frame to belong to it.
     static let candidateReach = 0.25
@@ -88,6 +90,9 @@ public struct LabelDocument: Hashable, Sendable {
         }
         var copy = self
         let hits = (labels.hits + [.init(time: time, player: player)]).sorted { ($0.time, $0.player.rawValue) < ($1.time, $1.player.rawValue) }
+        if let target = pendingCandidate(near: sound ?? time) {
+            copy.confirmedSounds[.hit(time: time, player: player)] = target.time
+        }
         copy.labels = labels.replacing(hits: hits, hitCandidates: .some(deciding(.confirmed, near: sound ?? time, from: .pending)))
         return copy
     }
@@ -178,8 +183,21 @@ public struct LabelDocument: Hashable, Sendable {
         var copy = self
         switch selection {
         case .hit(let time, let player):
-            copy.labels = labels.replacing(hits: labels.hits.filter { !($0.time == time && $0.player == player) },
-                                           hitCandidates: .some(deciding(.pending, near: time, from: .confirmed)))
+            let remaining = labels.hits.filter { !($0.time == time && $0.player == player) }
+            copy.labels = labels.replacing(hits: remaining)
+            var sound = copy.confirmedSounds.removeValue(forKey: selection)
+            if sound == nil {
+                // Reopened files can be ambiguous. Never undo another hit's decision.
+                let nearby = labels.hitCandidates?.items.filter {
+                    $0.decision == .confirmed && abs($0.time.seconds - time.seconds) <= Self.candidateReach
+                } ?? []
+                if nearby.count == 1, !remaining.contains(where: { abs($0.time.seconds - nearby[0].time.seconds) <= Self.candidateReach }) {
+                    sound = nearby[0].time
+                }
+            }
+            if let sound {
+                copy.labels = copy.labels.replacing(hitCandidates: .some(deciding(.pending, near: sound, from: .confirmed)))
+            }
         case .bounce(let time):
             copy.labels = labels.replacing(bounces: labels.bounces.filter { $0.time != time })
         case .rally(let start):

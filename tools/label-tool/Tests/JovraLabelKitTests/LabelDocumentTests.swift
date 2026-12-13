@@ -165,6 +165,18 @@ struct LabelDocumentTests {
         #expect(document.labels.problems().isEmpty)
     }
 
+    @Test("deleting a hit reopens its own sound, even if an earlier confirmed onset is closer")
+    func deletionKeepsOtherCandidate() throws {
+        var doc = try Self.empty().offering(candidates: [Self.ms(995), Self.ms(1027)], method: "synthetic")
+        doc = try doc.markingHit(at: Self.ms(966), player: .far, confirming: Self.ms(995))
+        doc = try doc.markingHit(at: Self.ms(1000), player: .near, confirming: Self.ms(1027))
+        let second = LabelSelection.hit(time: Self.ms(1000), player: .near)
+        #expect(doc.deleting(second).labels.hitCandidates?.items.map(\.decision) == [.confirmed, .pending])
+        // Saved labels have no explicit link. Do not guess between two confirmed sounds.
+        let restored = LabelDocument(labels: doc.stored)
+        #expect(restored.deleting(second).labels.hitCandidates?.items.map(\.decision) == [.confirmed, .confirmed])
+    }
+
     @Test("a hit far from every candidate leaves them alone, and a document without candidates still takes hits")
     func hitsWithoutCandidates() throws {
         let plain = try Self.empty().markingHit(at: Self.ms(5000), player: .near)

@@ -97,6 +97,14 @@ public final class FramePlayer {
         await AssetLoading.seek(player, to: target)
     }
 
+    /// Resolve the picture covering a sound using the actual presentation timestamps,
+    /// including on variable-frame-rate recordings. No frame-rate estimate is needed.
+    func isShowing(_ displayed: CMTime, at target: CMTime) -> Bool {
+        var shown = CMTime.invalid
+        guard output?.copyPixelBuffer(forItemTime: target, itemTimeForDisplay: &shown) != nil else { return false }
+        return shown.isNumeric && CMTimeCompare(shown, displayed) == 0
+    }
+
     public func currentTime() -> CMTime {
         player.currentTime()
     }

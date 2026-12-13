@@ -134,7 +134,12 @@ public final class LabelWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    private(set) var didClose = false
+    private var didClose = false
+
+    func canQuit() -> Bool {
+        // Closing the last window already resolved any changes in windowShouldClose.
+        didClose || session.canLeaveRecording()
+    }
 
     public func windowWillClose(_ notification: Notification) {
         didClose = true

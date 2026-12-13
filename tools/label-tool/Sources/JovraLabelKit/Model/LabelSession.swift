@@ -132,9 +132,7 @@ public final class LabelSession {
         if case .opening = phase { return }
         guard canLeaveRecording() else { return }
         candidateTask?.cancel()
-        seekTask?.cancel()
-        seekTask = nil
-        pendingSeek = nil
+        cancelSeek()
         player.stop()
         videoURL = nil
         labelsURL = nil
@@ -262,9 +260,11 @@ public final class LabelSession {
         case .open:
             break
         case .playPause:
+            cancelSeek()
             walk = nil
             if isPlaying { player.pause() } else { player.play() }
         case .step(let frames):
+            cancelSeek()
             walk = nil
             player.step(by: frames)
         case .jump(let seconds):
@@ -476,7 +476,7 @@ public final class LabelSession {
             notice = Notice(kind: .info, text: "Already decided. Press N or P to choose another candidate.")
             return nil
         }
-        guard displayedTime <= sound, sound.seconds - displayedTime.seconds <= LabelDocument.candidateReach else {
+        guard seekTask == nil, player.isShowing(Self.mediaTime(displayedTime), at: Self.mediaTime(sound)) else {
             notice = Notice(kind: .warning, text: "Wait for the selected candidate’s frame or step to a frame manually.")
             return nil
         }
@@ -528,6 +528,12 @@ public final class LabelSession {
         go(to: target.time)
         let name = Self.name(of: target)
         notice = Notice(kind: .info, text: "\(name.prefix(1).uppercased())\(name.dropFirst()) at \(target.time.clock).")
+    }
+
+    private func cancelSeek() {
+        seekTask?.cancel()
+        seekTask = nil
+        pendingSeek = nil
     }
 
     /// Asks the player for the frame on screen at `time`, after any seek already on its way.

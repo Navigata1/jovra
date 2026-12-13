@@ -34,6 +34,7 @@ final class LabelToolWindowTests: LabelWindowTestCase {
         let file = try XCTUnwrap(session.labelsURL)
         let video = try SampleVideo.url()
         session.askAboutEdits = { .cancel }
+        XCTAssertFalse(controller.canQuit())
         XCTAssertFalse(controller.windowShouldClose(controller.window))
         await session.open(video: video)
         XCTAssertTrue(session.isDirty && session.canUndo)
@@ -53,6 +54,16 @@ final class LabelToolWindowTests: LabelWindowTestCase {
         XCTAssertEqual(try Data(contentsOf: file), saved)
     }
 
+    func testQuitAfterClosingDoesNotRepeatDiscardPrompt() async throws {
+        try await openSample(findCandidates: false)
+        press("h")
+        session.askAboutEdits = { .discard }
+        XCTAssertTrue(controller.windowShouldClose(controller.window))
+        controller.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+        session.askAboutEdits = { XCTFail("Asked twice"); return .cancel }
+        XCTAssertTrue(controller.canQuit())
+    }
+
     func testFailedSaveBlocksBothReplacementAndClose() async throws {
         try await openSample(findCandidates: false)
         press("h")
@@ -64,6 +75,7 @@ final class LabelToolWindowTests: LabelWindowTestCase {
         XCTAssertTrue(session.isDirty && session.canUndo)
         XCTAssertEqual(session.labels?.hits.count, 1)
         XCTAssertEqual(session.notice?.kind, .error)
+        XCTAssertFalse(controller.canQuit())
         XCTAssertFalse(controller.windowShouldClose(controller.window))
     }
 

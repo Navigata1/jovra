@@ -170,7 +170,11 @@ final class LabelNavigationTests: LabelWindowTestCase {
         for key: Character in ["h", "j", "r"] {
             try await open(movie, findCandidates: false)
             press("n")
+            await session.seekSettled()
+            try await wait("first sound on frame 29") { self.session.displayedTime == shape.frame(29) }
             press("n")
+            press(key)
+            XCTAssertEqual(session.document?.candidateCounts().pending, 3, "Do not decide on the previous picture")
             if key == "j" { press("n"); press("p") }
             await session.seekSettled()
             try await wait("second sound on frame 30") { self.session.displayedTime == shape.frame(30) }
@@ -181,6 +185,15 @@ final class LabelNavigationTests: LabelWindowTestCase {
                 XCTAssertEqual(session.labels?.hits.first?.time, shape.frame(30), "Hits stay on the actual picture")
             }
         }
+    }
+
+    func testSteppingSupersedesAnUnstartedScrub() async throws {
+        try await openSample(findCandidates: false)
+        session.seek(to: SampleVideo.frame(900))
+        press(.right)
+        await session.seekSettled()
+        try await wait("next picture") { self.session.displayedTime != SampleVideo.frame(0) }
+        XCTAssertEqual(session.displayedTime, SampleVideo.frame(1))
     }
 
     func testNextCandidateMovesOnWhenTheSoundStartsLateInItsFrame() async throws {
