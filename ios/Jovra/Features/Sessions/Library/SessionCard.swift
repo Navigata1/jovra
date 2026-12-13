@@ -1,6 +1,5 @@
 import AVFoundation
 import JovraCore
-import JovraMedia
 import SwiftUI
 
 /// One session in the library (S08 SessionCard, full variant): court thumbnail, title with its Sample badge,
@@ -152,14 +151,10 @@ struct SessionThumbnail: View {
 
     private func loadPoster() async {
         poster = nil
-        guard let path = entry.posterPath, case .ready(let library) = library,
-              let url = try? await library.fileURL(SessionID(rawValue: entry.id), relativePath: path) else { return }
-        guard let asset = try? await ImportRotation.presentationAsset(AVURLAsset(url: url), saved: entry.posterRotation),
-              !Task.isCancelled else { return }
-        let generator = AVAssetImageGenerator(asset: asset)
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 480, height: 300)
-        let image = try? await generator.image(at: CMTime(seconds: 1, preferredTimescale: 600)).image
+        guard let path = entry.posterPath, case .ready(let library) = library else { return }
+        let image = try? await library.poster(SessionID(rawValue: entry.id), relativePath: path,
+            savedRotation: entry.posterRotation, time: CMTime(seconds: 1, preferredTimescale: 600),
+            maximumSize: CGSize(width: 480, height: 300))
         guard !Task.isCancelled else { return }
         poster = image
     }

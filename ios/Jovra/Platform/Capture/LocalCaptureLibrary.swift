@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import JovraCore
 import JovraVision
@@ -130,6 +131,18 @@ actor LocalCaptureLibrary: RecordingSink {
 
     func fileURL(_ id: SessionID, relativePath: String) async throws -> URL {
         try await media.fileURL(sessionID: id.rawValue, relativePath: relativePath)
+    }
+
+    /// Library and processing cards use the same local file and display angle as Replay.
+    func poster(_ id: SessionID, relativePath: String, savedRotation: SessionSegmentRotationDegrees?,
+                time: CMTime, maximumSize: CGSize) async throws -> CGImage {
+        let url = try await fileURL(id, relativePath: relativePath)
+        let asset = try await ImportRotation.presentationAsset(AVURLAsset(url: url), saved: savedRotation)
+        try Task.checkCancellation()
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = maximumSize
+        return try await generator.image(at: time).image
     }
 
     func sessions(_ query: SessionQuery = .init()) async throws -> [JovraCore.SessionSummary] {
