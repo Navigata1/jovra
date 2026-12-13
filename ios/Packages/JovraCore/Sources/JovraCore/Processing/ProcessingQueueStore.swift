@@ -104,7 +104,7 @@ public actor ProcessingQueueStore {
     public func interrupt(_ stage: ProcessingStage, for sessionID: String) async throws {
         guard queue.job(sessionID)?[stage].status == .running else { return }
         var next = queue
-        next.recoverAfterRelaunch()
+        next.interrupt(stage, for: sessionID)
         try commit(next)
         try await mirror(sessionID)
     }

@@ -1,5 +1,7 @@
+import AVFoundation
 import Foundation
 import JovraCore
+import JovraMedia
 import XCTest
 @testable import Jovra
 
@@ -71,6 +73,102 @@ final class ProcessingSchedulerTests: XCTestCase {
                                                    hold: scheduler.hold, locale: Locale(identifier: "en_US"))[2]
         XCTAssertEqual(row.status, "Unavailable")
         XCTAssertFalse(row.detail.contains("cool down"))
+    }
+
+    func testAnInterruptionDuringPlayerPausePreservesThePauseAndCheckpoint() async throws {
+        let (scheduler, session) = try await scheduled(device: nil, analyzer: .steady)
+        try await waitUntil("analysis has work to preserve") {
+            (scheduler.job(session)?.analyze.progress ?? 0) > 0
+        }
+        let progress = try XCTUnwrap(scheduler.job(session)?.analyze.progress)
+        // The main actor handles expiry at the first suspension of the pause action.
+        let expiry = Task { @MainActor in scheduler.interruptRunning() }
+        await scheduler.pauseAnalysis(session)
+        await expiry.value
+        let stored = try await library().processing().job(session.rawValue)
+        XCTAssertEqual(stored?.analyze.status, .paused)
+        XCTAssertGreaterThanOrEqual(stored?.analyze.progress ?? 0, progress)
+        XCTAssertEqual(scheduler.job(session)?.analyze.status, .paused)
+        let reopened = try LocalCaptureLibrary(root: root)
+        let restored = try await reopened.processing().job(session.rawValue)
+        XCTAssertEqual(restored?.analyze, stored?.analyze)
+        XCTAssertEqual(restored?.analyze.status, .paused)
+    }
+
+    func testLeavingWhileStartIsBeingSavedPreventsTheAnalyzerFromStarting() async throws {
+        // Suspend the real session write after rename, before the scheduler can see it return.
+        let (writes, signal) = AsyncStream<Void>.makeStream()
+        let resumeWrite = DispatchSemaphore(value: 0)
+        let library = try LocalCaptureLibrary(root: root, writeFault: { checkpoint in
+            guard case .documentRenamed(let url) = checkpoint,
+                  url.lastPathComponent == "session.json",
+                  try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: url)).analysis?.state == .running
+            else { return }
+            signal.yield()
+            if resumeWrite.wait(timeout: .now() + 5) != .success { throw CocoaError(.fileWriteUnknown) }
+        })
+        var launch = LaunchConfiguration()
+        launch.processingAnalyzer = .steady
+        let scheduler = ProcessingScheduler(launch: launch, library: .ready(library))
+        schedulers.append(scheduler)
+        scheduler.continuedProcessingRefused()
+        let overnight = Counter()
+        scheduler.submitOvernightRequest = { overnight.count += 1 }
+        await scheduler.activate()
+        let session = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        let interruption = Task { @MainActor in
+            for await _ in writes {
+                scheduler.backgroundChanged(true)
+                resumeWrite.signal()
+                return
+            }
+        }
+        defer { signal.finish(); interruption.cancel(); resumeWrite.signal() }
+        await scheduler.enqueue(session)
+        try await waitUntil("the pending start is returned to the overnight queue") {
+            overnight.count == 1 || (scheduler.job(session)?.analyze.progress ?? 0) > 0
+        }
+        let stored = try await library.processing().job(session.rawValue)
+        XCTAssertEqual(overnight.count, 1)
+        XCTAssertEqual(stored?.analyze.status, .queued)
+        XCTAssertEqual(stored?.analyze.progress, 0)
+    }
+
+    func testFixtureCaptureSuspendsAnalysisAndStopResumesFromItsCheckpoint() async throws {
+        let library = try library()
+        let id = try await library.createCapture(Self.seed, mode: .simulatorFixture)
+        let folder = try await library.recordingFolder(id)
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let clock = VirtualCaptureClock()
+        let camera = FixtureCamera(url: source, duration: CMTime(value: 1, timescale: 1), clock: clock)
+        let budget = FakeDeviceBudget(.init(freeBytes: 64 * 1024 * 1024, batteryFraction: nil,
+                                            lowPowerMode: false, thermalState: .nominal))
+        let engine = CaptureEngine(source: camera, clock: clock, sink: library, budget: budget, activity: .app)
+        _ = try await engine.prepare(.init(width: 1280, height: 720), microphone: .denied)
+        let (scheduler, session) = try await scheduled(device: nil, analyzer: .steady)
+        try await waitUntil("analysis has started") { (scheduler.job(session)?.analyze.progress ?? 0) > 0 }
+        let before = try XCTUnwrap(scheduler.job(session)?.analyze.progress)
+        let checkpoint: Double
+        do {
+            try await engine.start(sessionID: id.rawValue, folder: folder)
+            XCTAssertTrue(scheduler.conditions.captureActive)
+            try await waitUntil("capture holds the interrupted stage") {
+                scheduler.hold == .captureActive && scheduler.job(session)?.analyze.status == .queued
+            }
+            checkpoint = try XCTUnwrap(scheduler.job(session)?.analyze.progress)
+            XCTAssertGreaterThanOrEqual(checkpoint, before)
+            try await camera.waitUntilFinished()
+            let held = try await library.processing().job(session.rawValue)
+            XCTAssertEqual(held?.analyze.progress, checkpoint)
+        } catch {
+            _ = try? await engine.stop()
+            throw error
+        }
+        let recording = try await engine.stop()
+        XCTAssertTrue(recording.mediaAvailable)
+        try await waitUntil("capture release resumes analysis") {
+            (scheduler.job(session)?.analyze.progress ?? 0) > checkpoint
+        }
     }
 
     // MARK: Leaving JOVRA without continued processing

@@ -289,6 +289,13 @@ public struct ProcessingQueue: Codable, Equatable, Sendable {
         }
     }
 
+    /// Only the interrupted stage returns to its saved checkpoint. Other workers still own their stages.
+    mutating func interrupt(_ stage: ProcessingStage, for sessionID: String) {
+        guard var job = jobs[sessionID], job[stage].status == .running else { return }
+        job[stage].status = .queued
+        jobs[sessionID] = job
+    }
+
     /// After a relaunch nothing is running: interrupted stages are queued again at their saved progress.
     public mutating func recoverAfterRelaunch() {
         for (id, var job) in jobs {

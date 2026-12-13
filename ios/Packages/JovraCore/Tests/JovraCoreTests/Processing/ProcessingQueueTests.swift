@@ -93,6 +93,30 @@ final class ProcessingQueueTests: XCTestCase {
         XCTAssertEqual(queue.next(under: idle), .run(.prepareReplay, "older"), "sessions run in the order they were saved")
     }
 
+    func testInterruptingAnalysisDoesNotRequeueAnIndependentBackup() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sessions = try SessionStore(root: root)
+        let document = try Self.sampleDocument()
+        try await sessions.create(document)
+        let store = try ProcessingQueueStore(root: root, sessions: sessions)
+        try await store.enqueue(document.id, originalSaved: true)
+        var ready = idle
+        ready.backup = .ready
+        try await store.updateBackup(.ready)
+        try await store.start(.backup, for: document.id, under: ready)
+        try await store.report(.backup, for: document.id, progress: 0.25)
+        try await store.start(.analyze, for: document.id, under: ready)
+        try await store.report(.analyze, for: document.id, progress: 0.75)
+        try await store.interrupt(.analyze, for: document.id)
+        let job = await store.job(document.id)
+        XCTAssertEqual(job?.analyze.status, .queued)
+        XCTAssertEqual(job?.analyze.progress, 0.75)
+        XCTAssertEqual(job?.backup.status, .running)
+        XCTAssertEqual(job?.backup.progress, 0.25)
+        try await store.complete(.backup, for: document.id)
+    }
+
     // MARK: Pause, resume, retry, unavailable
 
     func testPauseHoldsAnalysisAtItsProgressAndResumeContinuesFromThere() throws {
