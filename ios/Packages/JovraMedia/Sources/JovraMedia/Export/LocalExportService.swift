@@ -42,6 +42,7 @@ public actor LocalExportService {
         let folder = try await library.recordingFolder(sessionID: sessionID)
         let folderIdentity = try DurableDirectory.identity(of: folder)
         let source = try await library.fileURL(sessionID: sessionID, relativePath: segment.file.path)
+        let localRange = try await Self.sourceRange(range, segment: segment, source: source)
         let exports = folder.appendingPathComponent("exports", isDirectory: true)
         let exportsIdentity = try DurableDirectory.identity(of: exports)
         let id = UUID().uuidString
@@ -50,9 +51,7 @@ public actor LocalExportService {
         try DurableDirectory.create(at: directory)
         let directoryIdentity = try DurableDirectory.identity(of: directory)
         let package = LocalExportPackage(directory: directory, videoFrames: 0, eventLogVersion: version, includesAudio: false)
-        let result = try await ClipExporter.exportClip(source: source,
-            range: CMTimeRange(start: CMTime(value: Int64(range.fromMs - segment.startMs), timescale: 1000),
-                               duration: CMTime(value: Int64(range.toMs - range.fromMs), timescale: 1000)),
+        let result = try await ClipExporter.exportClip(source: source, range: localRange,
             destination: package.clip, includeAudio: includeAudio)
         try write(data.sessionJSON, to: package.sessionJSON)
         try write(data.pointsCSV, to: package.pointsCSV)
@@ -86,6 +85,24 @@ public actor LocalExportService {
         try await store.recordExports(records, artifacts: artifacts, for: sessionID, expectedFolderIdentity: folderIdentity)
         return LocalExportPackage(directory: directory, videoFrames: result.videoFrames,
                                   eventLogVersion: version, includesAudio: result.includesAudio)
+    }
+
+    /// Only the saved endpoint represents a rounded video boundary. User cuts inside the
+    /// segment retain their millisecond positions, and ClipExporter still enforces exact bounds.
+    private static func sourceRange(_ range: MediaRange, segment: SessionSegment,
+                                    source: URL) async throws -> CMTimeRange {
+        let start = CMTime(value: Int64(range.fromMs - segment.startMs), timescale: 1000)
+        let endMs = Int64(range.toMs - segment.startMs)
+        var end = CMTime(value: endMs, timescale: 1000)
+        if endMs == segment.durationMs {
+            let asset = AVURLAsset(url: source)
+            guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw ClipExportError.noVideo }
+            let duration = try await video.load(.timeRange).duration
+            if duration.isNumeric, duration.convertScale(1000, method: .roundHalfAwayFromZero).value == endMs {
+                end = duration
+            }
+        }
+        return CMTimeRange(start: start, end: end)
     }
 
     private func write(_ data: Data, to url: URL) throws {

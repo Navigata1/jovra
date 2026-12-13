@@ -82,6 +82,70 @@ struct LocalExportServiceTests {
         #expect(try await store.load(id).exports?.count == 2)
     }
 
+    @Test func wholeSegmentKeepsTheLastFrameWhenItsEndRoundsUpToMilliseconds() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SessionStore(root: root)
+        var document = try sample()
+        document.match?.log = []; document.exports = nil
+        try await store.create(document)
+        // The recording clock stores a 20-frame 30 fps segment as 667 ms (exactly 2/3 s).
+        let recording = try await capture(store: store, id: document.id, duration: CMTime(value: 2, timescale: 3))
+        let part = try #require(recording.segments.first)
+        #expect(part.durationMs == 667)
+        let folder = try await store.sessionDirectory(document.id)
+        let original = folder.appendingPathComponent(part.file.path)
+        let rawRequest = CMTimeRange(start: .zero, duration: CMTime(value: 667, timescale: 1000))
+        await #expect(throws: ClipExportError.invalidRange) {
+            _ = try await ClipExporter.exportClip(source: original, range: rawRequest,
+                destination: root.appendingPathComponent("out-of-bounds.mp4"))
+        }
+        let service = LocalExportService(store: store)
+        await #expect(throws: LocalExportError.noPlayableSegment) {
+            _ = try await service.export(sessionID: document.id, range: .init(fromMs: 0, toMs: 668))
+        }
+        let package = try await service.export(sessionID: document.id,
+            range: .init(fromMs: 0, toMs: part.durationMs), includeAudio: true)
+        #expect(package.videoFrames == 20)
+        #expect(package.includesAudio)
+        let saved = try await store.load(document.id)
+        #expect(saved.exports?.count == 2)
+        #expect(saved.exports?.first(where: { $0.kind == .clip })?.range == MediaRange(fromMs: 0, toMs: 667))
+    }
+
+    @Test(arguments: [10, 20])
+    func resumedWholeSegmentKeepsItsExactVideoDurationAndAbsoluteCoordinates(frames: Int) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SessionStore(root: root)
+        var document = try sample()
+        document.match?.log = []; document.exports = nil
+        try await store.create(document)
+        let duration = CMTime(value: Int64(frames), timescale: 30)
+        let recording = try await capture(store: store, id: document.id, duration: duration, resumeAtFiveSeconds: true)
+        let second = try #require(recording.segments.last)
+        #expect(second.startMs == 5000)
+        let end = frames == 10 ? 5333 : 5667
+        #expect(second.startMs + second.durationMs == end)
+        let service = LocalExportService(store: store)
+        await #expect(throws: LocalExportError.noPlayableSegment) {
+            _ = try await service.export(sessionID: document.id, range: .init(fromMs: 100, toMs: end))
+        }
+        let range = MediaRange(fromMs: 5000, toMs: end)
+        let package = try await service.export(sessionID: document.id, range: range)
+        #expect(package.videoFrames == frames)
+        let original = try await store.sessionDirectory(document.id).appendingPathComponent(second.file.path)
+        let input = try #require(try await AVURLAsset(url: original).loadTracks(withMediaType: .video).first)
+        let output = try #require(try await AVURLAsset(url: package.clip).loadTracks(withMediaType: .video).first)
+        let inputRange = try await input.load(.timeRange)
+        let outputRange = try await output.load(.timeRange)
+        #expect(CMTimeCompare(inputRange.duration, duration) == 0)
+        #expect(CMTimeCompare(outputRange.duration, inputRange.duration) == 0)
+        let saved = try await store.load(document.id)
+        #expect(saved.exports?.count == 2)
+        #expect(saved.exports?.first(where: { $0.kind == .clip })?.range == range)
+    }
+
     @Test func invalidRangesNeverPublishARecordOrAnArtifact() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -153,15 +217,23 @@ struct LocalExportServiceTests {
         document.marks = nil; document.voiceNotes = nil; document.comparisons = nil; document.derivedValues = nil
         return document
     }
-    private func capture(store: SessionStore, id: String) async throws -> SessionRecording {
+    private func capture(store: SessionStore, id: String,
+                         duration: CMTime = CMTime(value: 2, timescale: 1),
+                         resumeAtFiveSeconds: Bool = false) async throws -> SessionRecording {
         let catalog = MediaFixtureCatalog.repository()
         let truth = try catalog.truth(id: "fixtureCamera/fixture-camera")
         let clock = VirtualCaptureClock()
-        let camera = FixtureCamera(url: try catalog.mediaURL(for: truth), duration: CMTime(value: 2, timescale: 1), clock: clock)
+        let camera = FixtureCamera(url: try catalog.mediaURL(for: truth), duration: duration, clock: clock)
         let engine = CaptureEngine(source: camera, clock: clock, sink: ExportCaptureSink(store: store))
         _ = try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .granted)
         try await engine.start(sessionID: id, folder: MediaLibrary(store: store).recordingFolder(sessionID: id))
         try await camera.waitUntilFinished()
+        if resumeAtFiveSeconds {
+            try await engine.pause()
+            clock.advance(by: CMTimeSubtract(CMTime(value: 5, timescale: 1), clock.now()))
+            try await engine.resume()
+            try await camera.waitUntilFinished()
+        }
         return try await engine.stop()
     }
 }
