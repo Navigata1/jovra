@@ -10,6 +10,7 @@ imagery, and never sent to a model API. Only the hashes and descriptions below l
 - Originals (external drive, exFAT): `/Volumes/Backup Plus/JOVRA-media/old-match/`. Set `JOVRA_REAL_MEDIA_DIR` to this path.
 - Constant-frame-rate excerpts for agents and tests (internal disk, so they work when the drive is unplugged):
   `/Users/IDC2.5/JOVRA-media/excerpts/`. Set `JOVRA_EXCERPTS_DIR` to this path.
+- The label-tool audio test and media probes only read these fixtures when their directory variable is set.
 - Tests that need real footage must **skip with a clear message** when the files are absent. CI never has them.
 
 ## Originals
