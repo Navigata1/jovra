@@ -6,6 +6,27 @@ import XCTest
 
 final class NativeCaptureCoordinatorTests: XCTestCase {
     @MainActor
+    func testPreviewMovesBetweenPhasesWithoutAddingAnotherCameraConnection() {
+        let owner = CapturePreviewConnection()
+        let session = AVCaptureSession()
+        let framing = CapturePreviewSurface()
+        let recording = CapturePreviewSurface()
+        let first = owner.preview(for: session)
+        framing.layer.addSublayer(first)
+        let next = owner.preview(for: session)
+        recording.layer.addSublayer(next)
+        XCTAssertTrue(first === next)
+        XCTAssertTrue(first.superlayer === recording.layer)
+        XCTAssertTrue(first.session === session)
+        XCTAssertTrue(framing.layer.sublayers?.isEmpty ?? true)
+        let replacement = AVCaptureSession()
+        let afterReset = owner.preview(for: replacement)
+        XCTAssertTrue(afterReset.session === replacement)
+        XCTAssertTrue(owner.preview(for: replacement) === afterReset)
+        XCTAssertFalse(CapturePreviewConnection().preview(for: replacement) === afterReset)
+    }
+
+    @MainActor
     func testFixtureCaptureSavesFreshDecodableOriginalThroughTheSharedLibrary() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

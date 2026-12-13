@@ -162,7 +162,8 @@ struct CaptureScreen: View {
         if coordinator.isFixture { simulate = { perform { try await coordinator.interrupt(reason: .interruption) } } }
         #endif
         return CaptureRecordingPhase(
-            state: CaptureRecordingState(status), previewSession: coordinator.previewSession,
+            state: CaptureRecordingState(status), previewConnection: coordinator.previewConnection,
+            previewSession: coordinator.previewSession,
             fixture: coordinator.isFixture ? fixtureURL : nil, isFixture: coordinator.isFixture,
             batteryFraction: coordinator.batteryFraction, previewMode: status.previewMode,
             isWorking: coordinator.isWorking, failed: failed, stopFailure: stopFailure,
