@@ -65,7 +65,7 @@ class ShellFontAndTouchTest {
 
     private fun assertLargeNavigation(compact: Boolean) {
         val names = listOf("Home", "Sessions", "Record", "Insights", "Profile")
-        compose.onAllNodes(hasClickAction()).assertCountEquals(names.size)
+        compose.onAllNodes(hasClickAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).assertCountEquals(names.size)
         val viewport = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val minimumPx = with(compose.density) { 48.dp.toPx() }
         val targets = names.map { name ->
@@ -104,10 +104,10 @@ class ShellFontAndTouchTest {
                 hasTextExactly(selected) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and textLayout,
                 useUnmergedTree = true,
             )
-            val placeholder = compose.onNode(hasTextExactly("This section is coming soon.") and textLayout, useUnmergedTree = true)
+            val subtitle = compose.onNode(hasTextExactly(expectedSubtitle(selected)) and textLayout, useUnmergedTree = true)
             assertReadable(heading, "$selected heading")
-            assertReadable(placeholder, "$selected placeholder")
-            for (body in listOf(heading, placeholder)) {
+            assertReadable(subtitle, "$selected subtitle")
+            for (body in listOf(heading, subtitle)) {
                 val bounds = body.fetchSemanticsNode().boundsInRoot
                 assertTrue("$selected content $bounds overlaps a navigation target", targets.none { it.overlaps(bounds) })
             }

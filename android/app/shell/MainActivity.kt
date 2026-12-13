@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -42,7 +44,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class ShellDestination(@StringRes val label: Int, @DrawableRes val icon: Int) {
+internal enum class ShellDestination(@StringRes val label: Int, @DrawableRes val icon: Int) {
     Home(R.string.shell_home, R.drawable.shell_home),
     Sessions(R.string.shell_sessions, R.drawable.shell_sessions),
     Record(R.string.shell_record, R.drawable.shell_record),
@@ -76,7 +78,7 @@ private fun JovraShell() {
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.shell_app_name), style = MaterialTheme.typography.labelLarge)
@@ -85,7 +87,7 @@ private fun JovraShell() {
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineLarge,
             )
-            Text(stringResource(R.string.shell_placeholder), style = MaterialTheme.typography.bodyLarge)
+            Practice(selected) { selected = it }
         }
     }
 }

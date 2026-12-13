@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="@string/shell_app_name" android:theme="@style/Theme.JovraShell">
+    <application android:allowBackup="false" android:label="@string/shell_app_name" android:theme="@style/Theme.JovraShell">
         <activity android:name="com.islanddevcrew.jovra.app.shell.MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

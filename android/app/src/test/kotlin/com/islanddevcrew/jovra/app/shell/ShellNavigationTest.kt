@@ -48,7 +48,7 @@ class ShellNavigationTest {
 
     private fun assertDestinationsAndSelectSessions() {
         val names = listOf("Home", "Sessions", "Record", "Insights", "Profile")
-        compose.onAllNodes(hasClickAction()).assertCountEquals(names.size)
+        compose.onAllNodes(hasClickAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).assertCountEquals(names.size)
         names.forEach { destination(it).assertIsDisplayed() }
         destination("Home").assertIsSelected()
         destination("Sessions").performClick().assertIsSelected()

@@ -1,0 +1,8 @@
+<resources>
+    <string name="video_preview">Preview video</string>
+    <string name="video_temporary">Temporary preview · No copy saved</string>
+    <string name="video_play">Play</string>
+    <string name="video_pause">Pause</string>
+    <string name="video_close">Close preview</string>
+    <string name="video_error">Cannot open this video. Try another file.</string>
+</resources>
