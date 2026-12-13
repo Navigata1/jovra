@@ -15,6 +15,12 @@ func check(_ condition: Bool, _ failure: String) {
 }
 
 let debug = CommandLine.arguments.last == "debug"
+for key in ["-processingAnalyzer", "-processingDevice"] {
+    let parsed = LaunchConfiguration(arguments: ["Jovra", key, "-appearance", "light"])
+    check(parsed.appearance == .light, "lost the next argument")
+    check(parsed.problems == (debug ? ["\(key): missing value"] : []),
+          "unexpected diagnostic for missing \(key) value")
+}
 for analyzer in LaunchConfiguration.ProcessingAnalyzer.allCases {
     for device in LaunchConfiguration.ProcessingDevice.allCases {
         let arguments = ["-processingAnalyzer", analyzer.rawValue, "-processingDevice", device.rawValue]

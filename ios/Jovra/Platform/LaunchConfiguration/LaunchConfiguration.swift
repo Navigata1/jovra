@@ -236,12 +236,14 @@ struct LaunchConfiguration: Equatable, Sendable {
 
     private static let standardKeys: Set<String> = [
         Key.appearance, Key.demo, Key.fixtureCamera, Key.permissions,
-        Key.archiveState, Key.reduceMotion, Key.pseudoLocale, Key.startRoute, Key.library, Key.processingAnalyzer,
-        Key.processingDevice, Key.recordFixtureSession, Key.profile, Key.appleSignIn,
+        Key.archiveState, Key.reduceMotion, Key.pseudoLocale, Key.startRoute, Key.library,
+        Key.recordFixtureSession, Key.profile, Key.appleSignIn,
     ]
 
     #if DEBUG
-    private static let knownKeys = standardKeys.union([Key.importSelection, Key.importStall])
+    private static let knownKeys = standardKeys.union([
+        Key.importSelection, Key.importStall, Key.processingAnalyzer, Key.processingDevice,
+    ])
     #else
     private static let knownKeys = standardKeys
     #endif

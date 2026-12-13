@@ -55,8 +55,13 @@ struct LaunchConfigurationTests {
         #expect(configuration.reduceMotion)
         #expect(configuration.pseudoLocale == .accented)
         #expect(configuration.startRoute == "insights")
+        #if DEBUG
         #expect(configuration.processingAnalyzer == .failsOnce)
         #expect(configuration.processingDevice == .lowPowerOnBattery)
+        #else
+        #expect(configuration.processingAnalyzer == nil)
+        #expect(configuration.processingDevice == nil)
+        #endif
         #expect(configuration.library == .fresh)
         #expect(configuration.profile == .persistentNew)
         #expect(configuration.appleSignIn == .cancelled)
@@ -91,6 +96,14 @@ struct LaunchConfigurationTests {
     ])
     func reportsProblems(arguments: [String], problem: String) {
         let configuration = LaunchConfiguration(arguments: ["Jovra"] + arguments)
+        #if !DEBUG
+        if arguments.first == "-processingAnalyzer" || arguments.first == "-processingDevice" {
+            #expect(configuration.problems.isEmpty)
+            #expect(configuration.processingAnalyzer == nil)
+            #expect(configuration.processingDevice == nil)
+            return
+        }
+        #endif
         #expect(configuration.problems == [problem])
     }
 
@@ -114,6 +127,19 @@ struct LaunchConfigurationTests {
         configuration.importStall = true
 
         let parsed = LaunchConfiguration(arguments: ["Jovra"] + configuration.arguments)
+        // Configuration equality compares serialized arguments. Check stored
+        // properties too, since a Release serializer strips these controls.
+        #if DEBUG
+        #expect(parsed.processingAnalyzer == .steady)
+        #expect(parsed.processingDevice == .tooWarm)
+        #expect(parsed.importSelection == ["/tmp/a.mov", "cloud:/tmp/b clip.mp4"])
+        #expect(parsed.importStall)
+        #else
+        #expect(parsed.processingAnalyzer == nil)
+        #expect(parsed.processingDevice == nil)
+        #expect(parsed.importSelection.isEmpty)
+        #expect(!parsed.importStall)
+        #endif
         #expect(parsed == configuration)
         #expect(parsed.problems.isEmpty)
     }

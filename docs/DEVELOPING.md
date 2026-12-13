@@ -157,6 +157,8 @@ destination; the app then opens on Home). With no arguments, everything is live.
 | `-profile` | `fresh`, `onboarded`, `persistentNew`, `persistent` | the player profile store (T18): `fresh` is empty, so the launch opens on Welcome; `onboarded` holds a plain profile, so it opens in the shell; `persistentNew` empties the UI-test folder and keeps it for the next launch, which passes `persistent`. Each uses an in-memory Apple identity, never the Keychain. `XCUIApplication.jovra` sets `onboarded` unless a test names another |
 | `-appleSignIn` | `succeeded`, `cancelled`, `failed` | what "Continue with Apple" answers instead of Apple's sheet (T18); `succeeded` gives a fixture identifier and the given name "Jon" |
 
+The iOS workflow runs the parser, analyzer registration and scheduler tests a second time with an optimized Release build. Only this simulator test build sets ENABLE_TESTABILITY=YES. Debug keeps the simulated device holds and fixture worker tests. Release checks that even a directly injected fixture cannot start analysis on a saved session.
+
 Run `scripts/ios/check-import-controls.sh` on macOS to check both parser configurations. Release builds ignore both import controls and use the system pickers.
 
 In UI tests: `XCUIApplication.launchJovra(contentSize: .accessibility5) { $0.appearance = .dark; $0.permissions = [.camera: .denied] }`.
