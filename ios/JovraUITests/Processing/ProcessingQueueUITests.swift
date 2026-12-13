@@ -130,13 +130,14 @@ final class ProcessingQueueUITests: XCTestCase {
         }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moving, object: nil)], timeout: 15), .completed)
         let pause = app.buttons["processing.pause"]
-        for _ in 0..<8 where !pause.isHittable { pane.swipeUp() }
-        XCTAssertTrue(pause.isHittable)
+        // Let XCTest scroll directly to the live button. A series of page
+        // swipes can outlast the ten-second fixture at the largest text size.
+        XCTAssertTrue(pause.exists && pause.isEnabled)
         pause.tap()
         XCTAssertTrue(waitFor(analysis, toStartWith: "Paused", timeout: 10))
         let held = try XCTUnwrap(percent(in: value(of: analysis)))
         XCTAssertGreaterThan(held, 0)
-        XCTAssertTrue(app.buttons["processing.resume"].exists)
+        XCTAssertTrue(app.buttons["processing.resume"].isHittable)
         for _ in 0..<8 where title.frame.minY < top - 1 { pane.swipeDown() }
         waitForScrollingToSettle(title)
         XCTAssertEqual(title.frame.minY, top, accuracy: 1, "Start the audit at the header")
