@@ -1,0 +1,162 @@
+{
+  "nativeSource": "c6df977c030622a5568f87447d384744ce4ffdb1",
+  "codeBeforeActorAnnotation": "ee3a04e3388a82bb54198e25cb9416eed057db97",
+  "laterPublicSourceOnlyActorCorrection": "f5f4f66df40f74a4f66caed617ce221eefe85bae",
+  "nativeAcceptance": "HOLD",
+  "runtime": {
+    "kind": "iOS Simulator",
+    "model": "iPhone 17 Pro",
+    "os": "27.2",
+    "build": "24B8117"
+  },
+  "configurations": {
+    "policy": {
+      "result": "Passed",
+      "passedTests": 11,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "bac263a6bce4a60d3d5d3c8056b0bc44961584b66179723dbb02f8f5a774915b",
+      "testsSha256": "2529feedadb5b8a1205f26c6ee6f8874b4ab771afe9de85a4756dfaeadb4d96e",
+      "rawLogSha256": "16c67d2349033f06956d044f2973b13e0413405b710910d7614eff944517c778"
+    },
+    "light": {
+      "result": "Failed",
+      "passedTests": 0,
+      "failedTests": 2,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "b3f67d5d77d982b10e3e724d1de13f26ab8c88c55961c58ae71cc747e9a5a65d",
+      "testsSha256": "7826e4a68861d22f67c308bff6471053d1339b42327c3cc8d3a60182a2276af4",
+      "rawLogSha256": "417c1de84edaf56c527f874c40470471b1216bf3e221fd534a01f3d5fac9211d"
+    },
+    "dark": {
+      "result": "Passed",
+      "passedTests": 2,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "258f9bc2e3384221ea7ceee39d8e77bd69e711c30ed8525d387e7404402b9ef3",
+      "testsSha256": "105c2720faf0800a7f58d00a957c2e37e18d9574533506a8c13d9453fd0bebc7",
+      "rawLogSha256": "992f6ffe3d7c36115e6dd98fb562946820adff9c15ac7b87f99285c4ed4f3011"
+    },
+    "integration": {
+      "result": "Passed",
+      "passedTests": 2,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "562313f7d7c948ccb8fd10617df780894e642de49c299de036dcde4b3ab122d4",
+      "testsSha256": "2dd154aac295727e9c69337e1e8d5ff341c3bbedb3390fd9a0e6390488ea3feb",
+      "rawLogSha256": "6e706ab9786fd72d9da1aa5a29fad3558394c01fa1b9037ab9a47056c5790e81"
+    },
+    "homeRegression": {
+      "result": "Failed",
+      "passedTests": 1,
+      "failedTests": 1,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "905e85bf865aceb2255a2d6930ad0605fa81bcbce5b4baa3a0f56a49cddd7c94",
+      "testsSha256": "d0684d5c602528dde64023d1fe029ba61bc59e3f81d64ea4a98ed0f3a9ec7ef9",
+      "rawLogSha256": "6a558be9a94a3941139b1efdee620053f7651b0df45df78ef88d139d194f9957"
+    }
+  },
+  "qualification": {
+    "light": "Both methods failed anonymous Contrast; Demo has visible Sample data while default SystemSmoke has no visible Sample. No culprit or common cause inferred.",
+    "dark": "Two methods passed with actual system Dark, including real Welcome Explore Demo route.",
+    "shared": "SessionsDark audit and real synthetic Files import/save/rotation/Library acknowledgement passed.",
+    "AX5": "Code\u221256 on .all, then on unchanged existing contrast-only fallback. No new retry, mask change or full AX5 acceptance.",
+    "fraction": "Full title, 67%, 40 of 60, definition and Sample badge visible; actual dismissal passed.",
+    "visual": "Actual pre-audit AX5 trend shows the entire plot and Wk 1/Wk 4 labels; the steps card is fully visible. These images do not clear the failed AX5 audit."
+  },
+  "imagesSha256": {
+    "s04-2026-11-30-system-light-demo-anonymous-red.png": "23ef39ee4eec38ebbc8e4fa596b4d6bf19c4ad7aad01d75a2b549d2ac7cd51ef",
+    "s05-2026-11-30-system-light-default-anonymous-red.png": "50b01c2a94ce38c08a324050c69499d4bd8282a15ad006b3ca279bdc95e73bee",
+    "s06-2026-11-30-ax5-trend-before-timeout.png": "2304e3409fb1ed3ac014829bd77b8fe2ecc56272b63434ac8002a46d1b96a7b3",
+    "s07-2026-11-30-ax5-steps-before-timeout.png": "0973c7e54094017639e077a6f64e8a5e3a48d95be42ec3a3543c6fc8c909ab7f",
+    "s08-2026-11-30-fraction-contained.png": "c13e8baaa274474c7d0b9d492c8cd8666db8b59451cf449bc9f7e9c7b3c3e2b4",
+    "s09-2026-11-30-system-dark-demo.png": "77c4f174768703c674a676ee9f2b2ac2c1c03063b94e91dfdc275025c106b097"
+  },
+  "sourceSha256": {
+    "ios/JovraUITests/Home/HomeDashboardUITests.swift": "f821b73330b76cbcaec2fca51d2cbe89e0a83805d73fb9fb03a6b98ce8ecf4ed",
+    "ios/JovraUITests/Support/AccessibilityAuditing.swift": "f9ee48992bcfd9759bebfd180525f69a1cbeb1d36569c51617fb7ffadd46eb48",
+    "ios/JovraUITests/Support/ScrollViewportAuditTests.swift": "821fc2c65035f37e61305111dbd5f349c506b38789e6d08525d4b14f183dc336",
+    "ios/JovraUITests/JovraSmokeUITests.swift": "13295ce4ce7a838d9911fa8c05834f705c3b3abf27c3dd07ddbf3983070a4862",
+    "ios/Jovra/DesignSystem/Components/Screens.swift": "628919a9a527be11e5cd554d1ab8a50fbb6baf8d351305c9abc660524e86bd94"
+  },
+  "custody": {
+    "sameOwnedExistingSimulatorPreserved": true,
+    "originalSystemLightRestored": true,
+    "returnedShutdownUnpaired": true,
+    "noGuardStop": true,
+    "stablePrebootGiB": 12,
+    "stablePrebootSeconds": 30,
+    "prelaunchGiB": 9.5,
+    "inRunEmergencyGiB": 8,
+    "externalImageFloorGiB": 8,
+    "minimumSampledInternalGiB": 11.673439,
+    "minimumSampledImageGiB": 25.059586
+  },
+  "retained": "A premature read before Light bundle finalized refused exit64; sequential finalized read succeeded without test rerun. All prior ee55/3b/747 failures remain separately attributed.",
+  "privateDiagnostic": "Subsequent private opt-in source33 reproduced the anonymous Contrast once; pre-AX only. Excluded from release source; no causal or physical claim.",
+  "remaining": [
+    "Attribute Light anonymous Contrast with controlled same-synthetic-scene AX evidence; repair production only if identified.",
+    "Retain original full AX5 audit gate and timeout; no blanket exception.",
+    "Resolved-current-main review and applicable regressions/checks; f5 exact hosted job is green but does not clear native failures.",
+    "No full #21 closure, physical/iOS18/regular-width/AudioGraph-by-ear or production readiness."
+  ],
+  "publicImageMetadataScan": {
+    "s08-2026-11-30-fraction-contained.png": {
+      "privatePathsAbsent": true,
+      "metadataUUIDs": 0
+    },
+    "s07-2026-11-30-ax5-steps-before-timeout.png": {
+      "privatePathsAbsent": true,
+      "metadataUUIDs": 0
+    },
+    "s05-2026-11-30-system-light-default-anonymous-red.png": {
+      "privatePathsAbsent": true,
+      "metadataUUIDs": 0
+    },
+    "s09-2026-11-30-system-dark-demo.png": {
+      "privatePathsAbsent": true,
+      "metadataUUIDs": 0
+    },
+    "s06-2026-11-30-ax5-trend-before-timeout.png": {
+      "privatePathsAbsent": true,
+      "metadataUUIDs": 0
+    },
+    "s04-2026-11-30-system-light-demo-anonymous-red.png": {
+      "privatePathsAbsent": true,
+      "metadataUUIDs": 0
+    }
+  },
+  "laterPublicHosted": {
+    "source": "f5f4f66df40f74a4f66caed617ce221eefe85bae",
+    "checks": "9/9 success",
+    "toolchain": "Actual Xcode16.4",
+    "syntheticCheckout": "26399e7b13f58251994417270eabfa5d5863ecff",
+    "checkoutTree": "c55eccdd0972bd8ab88945652e41e04838efdf2c",
+    "run": "https://github.com/Navigata1/jovra/actions/runs/46512975965",
+    "rawLogSha256": "53b3b7a53247903c532ac5d509a335f68dd2d7ecb86e99f06d4cf11a9006e783",
+    "counts": {
+      "Core": {
+        "XCTest": 30,
+        "SwiftTesting": 191
+      },
+      "Media": {
+        "XCTest": 1,
+        "SwiftTesting": 227
+      },
+      "Vision": {
+        "SwiftTesting": 35
+      },
+      "app": {
+        "XCTest": 104,
+        "SwiftTesting": 233
+      }
+    },
+    "UI": "Compiled, not executed; actual selector -only-testing:JovraTests",
+    "nativeTransfer": false
+  }
+}
