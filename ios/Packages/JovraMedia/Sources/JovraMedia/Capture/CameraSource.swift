@@ -26,10 +26,12 @@ struct CameraSampleTimeline {
         guard timestamp.isNumeric, CMTimeCompare(timestamp, recordingBoundary) >= 0 else { return nil }
         if firstVideo == nil, mediaType == .video { firstVideo = timestamp }
         guard let firstVideo, CMTimeCompare(timestamp, firstVideo) >= 0 else { return nil }
-        // The next exposure normally lands within one frame of the command. A longer
-        // wait has no picture, so keep the entire wait on the session clock.
+        // The next exposure is about one frame away, plus setup and normal frame jitter, so a wait
+        // under two frames missed no picture and is not a gap. A longer wait has no picture,
+        // so keep the entire wait on the session clock.
         let elapsed = CMTimeAdd(startup, CMTimeSubtract(firstVideo, recordingBoundary))
-        let start = elapsed > frameDuration ? CMTimeAdd(segmentStart, elapsed) : segmentStart
+        let allowance = CMTimeMultiply(frameDuration, multiplier: 2)
+        let start = elapsed < allowance ? segmentStart : CMTimeAdd(segmentStart, elapsed)
         return CMTimeSubtract(start, firstVideo)
     }
 }

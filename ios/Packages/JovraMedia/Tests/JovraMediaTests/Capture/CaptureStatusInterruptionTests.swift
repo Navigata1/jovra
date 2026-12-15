@@ -34,7 +34,7 @@ private func fixtureURL() throws -> URL {
 
     let interrupted = engine.status
     #expect(interrupted.phase == .paused)
-    #expect(interrupted.interruption == CaptureInterruption(startMs: 3000, reason: .interruption))
+    #expect(interrupted.interruption == CaptureInterruption(startMs: 3000, reason: .interruption, segmentFinalized: true))
     #expect(interrupted.gaps.isEmpty, "A pending interruption is not a recorded gap until the player resumes or stops")
 
     clock.advance(by: CMTimeSubtract(CMTime(value: 20, timescale: 1), clock.now()))
@@ -126,6 +126,70 @@ private struct LateFixture: CaptureSource {
     }
 
     func stop() async { await camera.stop() }
+}
+
+/// Fixture pictures put on the session clock by the camera's own timeline, `wait` after Record.
+private final class ExposureWaitSource: CaptureSource, @unchecked Sendable {
+    let mode = SessionRecordingMode.simulatorFixture
+    let label = "Synthetic camera with an exposure wait"
+    private let camera: FixtureCamera
+    private let wait: CMTime
+    private let lock = NSLock()
+    private var timeline: CameraSampleTimeline?
+
+    init(camera: FixtureCamera, wait: CMTime) { self.camera = camera; self.wait = wait }
+
+    func prepare(preset: CapturePreset, microphone: SessionRecordingMicrophone) async throws -> CaptureSourceFormat {
+        try await camera.prepare(preset: preset, microphone: microphone)
+    }
+
+    func start(at time: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
+               onFailure: @escaping @Sendable (any Error) -> Void) async throws {
+        let boundary = CMTime(value: 100, timescale: 1)
+        lock.withLock { timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: time) }
+        try await camera.start(at: CMTimeAdd(boundary, wait), onSample: { [self] sample in
+            let captured = CMSampleBufferGetPresentationTimeStamp(sample.buffer)
+            guard let offset = lock.withLock({ timeline?.offset(for: captured, mediaType: sample.mediaType) }) else { return }
+            try onSample(CaptureSample(buffer: retimeCaptureSample(sample.buffer, offset: offset), mediaType: sample.mediaType))
+        }, onFailure: onFailure)
+    }
+
+    func stop() async { await camera.stop() }
+}
+
+/// 17 ms is what an unbroken phone recording measured. It was listed as "Saved with gaps", its saved screen
+/// said "Stopped at 0:00 · not saved", and a clip from 0:00 could not be exported.
+@Test(arguments: [(17, [SessionGap](), SessionOriginalStateState.saved),
+                  (40, [SessionGap(startMs: 0, endMs: 40, reason: .other)], .savedWithGaps)])
+func onlyAWaitThatMissedAPictureIsSavedAsAGap(waitMs: Int, gaps: [SessionGap], state: SessionOriginalStateState) async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = try SessionStore(root: root)
+    let sample = MediaFixtureCatalog.repository().root.appendingPathComponent("spec/fixtures/sample/jon-vs-alex.session.json")
+    var draft = try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: sample))
+    draft.id = "exposure-wait"
+    draft.match?.log = []
+    draft.marks = nil
+    draft.exports = nil
+    draft.original = .init(state: .recording)
+    try await store.create(draft)
+    let folder = try await MediaLibrary(store: store).recordingFolder(sessionID: draft.id)
+    let clock = VirtualCaptureClock()
+    let camera = FixtureCamera(url: try fixtureURL(), duration: CMTime(value: 1, timescale: 1), clock: clock)
+    let source = ExposureWaitSource(camera: camera, wait: CMTime(value: Int64(waitMs), timescale: 1000))
+    let engine = CaptureEngine(source: source, clock: clock, sink: SessionSink(store: store))
+    try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .denied)
+    try await engine.start(sessionID: draft.id, folder: folder)
+    try await camera.waitUntilFinished()
+    #expect(engine.status.gaps == gaps, "the recording screen lists the same gaps")
+    let saved = try await engine.stop()
+    #expect(saved.gaps == gaps)
+    #expect(saved.segments.map(\.startMs) == [gaps.first?.endMs ?? 0])
+    #expect(try await store.load(draft.id).original?.state == state)
+    if gaps.isEmpty {
+        let clip = try await LocalExportService(store: store).export(sessionID: draft.id, range: .init(fromMs: 0, toMs: 500))
+        #expect(clip.videoFrames == 15)
+    }
 }
 
 @Test(arguments: [false, true])
@@ -348,6 +412,7 @@ func emptyInterruptionRetriesJournalWithdrawal(resume: Bool) async throws {
     await #expect(throws: CaptureJournalError.self) { try await engine.resume() }
     await #expect(throws: CaptureJournalError.self) { try await engine.stop() }
     #expect(engine.status.phase == .paused)
+    #expect(engine.status.interruption?.segmentFinalized == false)
     #expect(engine.status.savedThrough == nil)
     try files.removeItem(at: wal)
     try files.moveItem(at: copy, to: wal)

@@ -101,6 +101,7 @@ func interruptedFinishCanVerifyTheRestoredOriginalBeforeResuming(seconds: Int) a
     try files.moveItem(at: journal, to: backup)
     try files.createDirectory(at: journal, withIntermediateDirectories: false)
     await #expect(throws: CaptureJournalError.self) { try await engine.interrupt(reason: .backgrounded) }
+    #expect(engine.status.interruption?.segmentFinalized == false)
     try files.removeItem(at: journal)
     try files.moveItem(at: backup, to: journal)
     try files.moveItem(at: url, to: retained)
