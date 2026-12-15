@@ -30,13 +30,12 @@ final class ProcessingScreenModel {
         thumbnail = await Self.posterFrame(document, session: session, library: library)
     }
 
-    private static func posterFrame(_ document: SessionDocument, session: SessionID, library: LocalCaptureLibrary) async -> CGImage? {
-        guard let segment = document.recording.segments.filter(\.finalized).min(by: { $0.index < $1.index }),
-              let url = try? await library.fileURL(session, relativePath: segment.file.path) else { return nil }
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 640, height: 640)
+    static func posterFrame(_ document: SessionDocument, session: SessionID, library: LocalCaptureLibrary) async -> CGImage? {
+        let segments = document.recording.segments.filter(\.finalized)
+        guard let segment = segments.min(by: { $0.index < $1.index }) else { return nil }
+        let saved = document.recording.mode == .import ? segment.rotationDegrees : nil
         let time = CMTime(seconds: min(0.5, Double(segment.durationMs) / 2000), preferredTimescale: 600)
-        return try? await generator.image(at: time).image
+        return try? await library.poster(session, relativePath: segment.file.path, savedRotation: saved,
+                                         time: time, maximumSize: CGSize(width: 640, height: 640))
     }
 }
