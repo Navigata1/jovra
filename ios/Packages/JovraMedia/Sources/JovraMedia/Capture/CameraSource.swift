@@ -26,10 +26,12 @@ struct CameraSampleTimeline {
         guard timestamp.isNumeric, CMTimeCompare(timestamp, recordingBoundary) >= 0 else { return nil }
         if firstVideo == nil, mediaType == .video { firstVideo = timestamp }
         guard let firstVideo, CMTimeCompare(timestamp, firstVideo) >= 0 else { return nil }
-        // The next exposure normally lands within one frame of the command. A longer
-        // wait has no picture, so keep the entire wait on the session clock.
+        // The next exposure is about one frame away, plus setup and normal frame jitter, so a wait
+        // under two frames missed no picture and is not a gap. A longer wait has no picture,
+        // so keep the entire wait on the session clock.
         let elapsed = CMTimeAdd(startup, CMTimeSubtract(firstVideo, recordingBoundary))
-        let start = elapsed > frameDuration ? CMTimeAdd(segmentStart, elapsed) : segmentStart
+        let allowance = CMTimeMultiply(frameDuration, multiplier: 2)
+        let start = elapsed < allowance ? segmentStart : CMTimeAdd(segmentStart, elapsed)
         return CMTimeSubtract(start, firstVideo)
     }
 }
@@ -51,6 +53,7 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
     private var lastPreset: CapturePreset?
     private var lastMicrophone = SessionRecordingMicrophone.notRequested
     private var resetRequired = false
+    private var observation = UUID()
     private var observers: [NSObjectProtocol] = []
 
     // SwiftUI must never wait for startRunning on the camera queue, even during cold setup.
@@ -69,7 +72,6 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
     private func configure(preset: CapturePreset, microphone: SessionRecordingMicrophone) throws -> CaptureSourceFormat {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { throw CaptureError.sourceFailed("Camera permission is required") }
         guard !session.isRunning else { throw CaptureError.invalidState }
-        for observer in observers { NotificationCenter.default.removeObserver(observer) }; observers.removeAll()
         session = AVCaptureSession()
         session.beginConfiguration()
         defer { session.commitConfiguration() }
@@ -118,28 +120,17 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
         if camera.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { camera.whiteBalanceMode = .continuousAutoWhiteBalance }
         cameraDevice = camera
         lastPreset = preset; lastMicrophone = microphone; resetRequired = false
-        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
-            self?.reportFailure(CaptureSourceFailure.interrupted)
-        })
-        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] notification in
-            guard let self else { return }
-            let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
-            let didReset: Bool
-            #if os(iOS)
-            didReset = error?.code == .mediaServicesWereReset
-            #else
-            didReset = false
-            #endif
-            if didReset {
-                self.control.async { self.resetRequired = true }
-                self.reportFailure(CaptureSourceFailure.mediaServicesReset)
-            } else { self.reportFailure(error ?? CaptureError.sourceFailed("Camera runtime failure")) }
-        })
+        _ = replaceObservation()
         return CaptureSourceFormat(width: preset.width, height: preset.height, frameRate: preset.frameRate, hasAudio: audioPresent)
     }
     public func start(at sessionTime: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
                       onFailure: @escaping @Sendable (any Error) -> Void) async throws {
-        let requested = CMClockGetTime(CMClockGetHostTimeClock())
+        try await start(at: sessionTime, setupDelay: .zero, onSample: onSample, onFailure: onFailure)
+    }
+    public func start(at sessionTime: CMTime, setupDelay: CMTime,
+                      onSample: @escaping @Sendable (CaptureSample) throws -> Void,
+                      onFailure: @escaping @Sendable (any Error) -> Void) async throws {
+        let requested = CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), setupDelay)
         try control.sync {
             if resetRequired, let preset = lastPreset { _ = try configure(preset: preset, microphone: lastMicrophone) }
             if let camera = cameraDevice {
@@ -160,8 +151,10 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
 
     /// Register interruption delivery while samples are still gated. A system
     /// notification may arrive synchronously as startRunning brings the camera up.
+    @discardableResult
     func beginDelivery(at sessionTime: CMTime, requested: CMTime? = nil, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
-                       onFailure: @escaping @Sendable (any Error) -> Void, startSession: () -> CMTime?) throws {
+                       onFailure: @escaping @Sendable (any Error) -> Void, startSession: () -> CMTime?) throws -> UUID {
+        let generation = replaceObservation()
         lock.withLock {
             self.onSample = nil
             timeline = nil
@@ -180,10 +173,40 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
                                             frameDuration: CMTime(value: Int64(rate.den), timescale: Int32(rate.num)))
             self.onSample = onSample
         }
+        return generation
     }
 
-    func reportFailure(_ error: any Error) {
-        lock.withLock { onFailure }?(error)
+    // Called on the control queue for preview setup and every recording attempt,
+    // including a Resume that keeps the same AVCaptureSession.
+    @discardableResult
+    func replaceObservation() -> UUID {
+        let generation = UUID()
+        lock.withLock { observation = generation }
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers.removeAll()
+        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
+            self?.reportFailure(CaptureSourceFailure.interrupted, from: generation)
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] notification in
+            guard let self else { return }
+            let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
+            #if os(iOS)
+            if error?.code == .mediaServicesWereReset {
+                self.control.async {
+                    if self.lock.withLock({ self.observation == generation }) { self.resetRequired = true }
+                }
+                self.reportFailure(CaptureSourceFailure.mediaServicesReset, from: generation)
+                return
+            }
+            #endif
+            self.reportFailure(error ?? CaptureError.sourceFailed("Camera runtime failure"), from: generation)
+        })
+        return generation
+    }
+    func reportFailure(_ error: any Error, from generation: UUID? = nil) {
+        // removeObserver cannot recall a notification already in flight.
+        let handler = lock.withLock { generation == nil || generation == observation ? onFailure : nil }
+        handler?(error)
     }
 
     public func stop() async {
@@ -192,16 +215,16 @@ public final class CameraSource: NSObject, CaptureSource, AVCaptureVideoDataOutp
     }
     public func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let mediaType: AVMediaType = output is AVCaptureVideoDataOutput ? .video : .audio
-        let mapping = lock.withLock { () -> (CMTime, (@Sendable (CaptureSample) throws -> Void))? in
+        let mapping = lock.withLock { () -> (CMTime, @Sendable (CaptureSample) throws -> Void, @Sendable (any Error) -> Void)? in
             let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-            guard let onSample, let offset = timeline?.offset(for: timestamp, mediaType: mediaType) else { return nil }
-            return (offset, onSample)
+            guard let onSample, let onFailure, let offset = timeline?.offset(for: timestamp, mediaType: mediaType) else { return nil }
+            return (offset, onSample, onFailure)
         }
-        guard let (offset, handler) = mapping else { return }
+        guard let (offset, handler, failure) = mapping else { return }
         do {
             let retimed = try retimeCaptureSample(sampleBuffer, offset: offset)
             guard CMTimeCompare(CMSampleBufferGetPresentationTimeStamp(retimed), .zero) >= 0 else { return }
             try handler(CaptureSample(buffer: retimed, mediaType: mediaType))
-        } catch { reportFailure(error) }
+        } catch { failure(error) }
     }
 }

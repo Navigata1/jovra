@@ -37,7 +37,7 @@ import Testing
 @Test func interruptionDuringCameraStartupReachesTheRecording() async throws {
     let source = CameraSource()
     try await confirmation(expectedCount: 1) { observed in
-        try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
+        _ = try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
             #expect(error as? CaptureSourceFailure == .interrupted)
             observed()
         }) {
@@ -81,4 +81,60 @@ func delayedFirstPicturePreservesPostBoundaryElapsedTime(start: Int) throws {
     let mapped = timeline.offset(for: first, mediaType: .video)
     let offset = try #require(mapped)
     #expect(CMTimeAdd(first, offset) == CMTime(value: 29, timescale: 1))
+}
+
+// Measured on a phone at 60 fps: intervals reach 18.3 ms and setup adds a little more, so an unbroken
+// recording's first picture can land 17 ms after Record. No picture is missing from it.
+@Test(arguments: [(60, 17), (60, 33), (30, 34), (30, 66)])
+func waitingForTheNextExposureIsNotMissingTime(rate: Int32, waitMs: Int64) throws {
+    #expect(try firstPicture(after: waitMs, setupMs: 0, rate: rate) == CMTime(value: 20, timescale: 1))
+}
+
+@Test(arguments: [(60, 34), (30, 67)])
+func aWaitOfTwoFramesOrMoreStaysOnTheSessionClock(rate: Int32, waitMs: Int64) throws {
+    #expect(try firstPicture(after: waitMs, setupMs: 0, rate: rate) == CMTime(value: 20_000 + waitMs, timescale: 1000))
+}
+
+@Test func combinedSetupAndExposureDelayUsesOneAllowance() throws {
+    #expect(try firstPicture(after: 12, setupMs: 12, rate: 60) == CMTime(value: 20, timescale: 1))
+    #expect(try firstPicture(after: 20, setupMs: 20, rate: 60) == CMTime(value: 20_040, timescale: 1000))
+}
+
+/// Session time of the first picture in a segment that starts at 20 s.
+private func firstPicture(after waitMs: Int64, setupMs: Int64, rate: Int32) throws -> CMTime {
+    let boundary = CMTime(value: 10, timescale: 1)
+    let first = CMTimeAdd(boundary, CMTime(value: waitMs, timescale: 1000))
+    var timeline = CameraSampleTimeline(recordingBoundary: boundary, segmentStart: CMTime(value: 20, timescale: 1),
+                                        startup: CMTime(value: setupMs, timescale: 1000),
+                                        frameDuration: CMTime(value: 1, timescale: rate))
+    let mapped = timeline.offset(for: first, mediaType: .video)
+    return CMTimeAdd(first, try #require(mapped))
+}
+
+@Test func notificationsFromReplacedSessionsCannotInterruptTheCurrentSession() async throws {
+    let source = CameraSource()
+    let obsolete = source.replaceObservation()
+    try await confirmation(expectedCount: 1) { observed in
+        let current = try source.beginDelivery(at: .zero, onSample: { _ in Issue.record("Unexpected sample") }, onFailure: { error in
+            #expect(error as? CaptureSourceFailure == .interrupted)
+            observed()
+        }) { .zero }
+        source.reportFailure(CaptureSourceFailure.mediaServicesReset, from: obsolete)
+        source.reportFailure(CaptureSourceFailure.interrupted, from: current)
+    }
+}
+
+@Test func aResumeOnTheSameCameraDiscardsEarlierNotifications() async throws {
+    let source = CameraSource()
+    let session = source.previewSession
+    let old = try source.beginDelivery(at: .zero, onSample: { _ in }, onFailure: { _ in }) { .zero }
+    await source.stop()
+    try await confirmation(expectedCount: 1) { observed in
+        try source.beginDelivery(at: .zero, onSample: { _ in }, onFailure: { error in
+            #expect(error as? CaptureSourceFailure == .interrupted)
+            observed()
+        }) { .zero }
+        source.reportFailure(CaptureSourceFailure.mediaServicesReset, from: old)
+        NotificationCenter.default.post(name: AVCaptureSession.wasInterruptedNotification, object: session)
+    }
 }

@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import Foundation
+import Darwin
 import JovraCore
 
 public enum CapturePhase: String, Sendable { case idle, ready, recording, pausing, paused, stopping, stopped }
@@ -8,7 +9,13 @@ public enum CapturePreviewMode: String, Sendable { case normal, dimmed, courtMod
 public struct CaptureInterruption: Equatable, Sendable {
     public let startMs: Int
     public let reason: SessionGapReason
-    public init(startMs: Int, reason: SessionGapReason) { self.startMs = startMs; self.reason = reason }
+    /// The last checkpoint can belong to an earlier part, even at exactly the stop time.
+    public fileprivate(set) var segmentFinalized: Bool
+    public init(startMs: Int, reason: SessionGapReason, segmentFinalized: Bool = false) {
+        self.startMs = startMs
+        self.reason = reason
+        self.segmentFinalized = segmentFinalized
+    }
 }
 public struct CaptureStatus: Sendable {
     public let phase: CapturePhase
@@ -33,6 +40,7 @@ public final class CaptureEngine: @unchecked Sendable {
     private let clock: any CaptureClock
     private let sink: any RecordingSink
     private let decodeSegment: @Sendable (URL) async throws -> DecodedCapture
+    private let startWriting: @Sendable (AVAssetWriter) -> Bool
     private let budget: any DeviceBudget
     private var lastBudget: DeviceBudgetSnapshot?
     private let queue = DispatchQueue(label: "com.islanddevcrew.jovra.capture")
@@ -43,12 +51,14 @@ public final class CaptureEngine: @unchecked Sendable {
     private var journal: CaptureJournal?
     private var writer: CaptureSegmentWriter?
     private var segment: SessionSegment?
+    private var attempt = UUID()
     private var sessionFolder: URL?
     private var sessionID: String?
     private var clockOrigin = CMTime.zero
     private var latestVideoTime = CMTime.zero
+    private var pendingWithdrawal: SessionSegment?
     private var closedAwaitingVerification: (CaptureSegmentWriter, SessionSegment)?
-    private var pendingGap: (startMs: Int, reason: SessionGapReason)?
+    private var pendingGap: CaptureInterruption?
     /// Rebuilds the engine attempts on its own per recording before leaving the choice to the player.
     static let automaticRebuildLimit = 3
     private var automaticRebuilds = 0
@@ -61,7 +71,9 @@ public final class CaptureEngine: @unchecked Sendable {
     }
     init(source: any CaptureSource, clock: any CaptureClock, sink: any RecordingSink,
          budget: any DeviceBudget = LiveDeviceBudget(), activity: CaptureActivity = CaptureActivity(),
+         startWriting: @escaping @Sendable (AVAssetWriter) -> Bool = { $0.startWriting() },
          decodeSegment: @escaping @Sendable (URL) async throws -> DecodedCapture) {
+        self.startWriting = startWriting
         self.decodeSegment = decodeSegment
         self.source = source; self.clock = clock; self.sink = sink; self.budget = budget; self.activity = activity
     }
@@ -94,33 +106,32 @@ public final class CaptureEngine: @unchecked Sendable {
         // iOS can resolve an existing /var folder to /private/var while leaving a new
         // filename under the original alias. Build all journal/media paths from one root.
         let folder = folder.resolvingSymlinksInPath().standardizedFileURL
+        let delivery = UUID()
         try queue.sync {
             guard phase == .ready else { throw CaptureError.invalidState }
             guard (lastBudget?.freeBytes ?? 0) >= 32 * 1024 * 1024 else { throw CaptureError.storageUnavailable }
             self.sessionID = sessionID; self.sessionFolder = folder; self.clockOrigin = clock.now(); latestVideoTime = .zero
-            closedAwaitingVerification = nil; pendingGap = nil
+            closedAwaitingVerification = nil; pendingWithdrawal = nil; pendingGap = nil
             automaticRebuilds = 0
             journal = try CaptureJournal(url: folder.appendingPathComponent("capture-journal.json"), sessionID: sessionID,
                                          mode: source.mode, microphone: microphone)
-            try openSegment(at: .zero)
+            try openSegment(at: .zero, attempt: delivery)
             phase = .recording; emitStatus()
         }
         activity.setActive(true)
-        do { try await startSource(at: .zero) }
-        catch { try? await interrupt(reason: .cameraError); throw error }
+        do { try await startSource(at: .zero, attempt: delivery) }
+        catch { try? await interrupt(reason: .cameraError, from: delivery); throw error }
     }
-    private func startSource(at time: CMTime) async throws {
-        // Include slow journal setup on the camera clock. Fixture sources own their virtual timestamps.
-        let sourceTime = queue.sync { () -> CMTime in
-            guard source.mode == .camera, let rate = format?.frameRate else { return time }
-            let elapsed = CMTimeSubtract(clock.now(), clockOrigin)
-            let frame = CMTime(value: Int64(rate.den), timescale: Int32(rate.num))
-            return CMTimeSubtract(elapsed, time) > frame ? elapsed : time
+    private func startSource(at time: CMTime, attempt: UUID) async throws {
+        let delay = try queue.sync { () throws -> CMTime in
+            guard phase == .recording, self.attempt == attempt else { throw CaptureError.invalidState }
+            // Pass setup time through unrounded. Only the camera knows when the first exposure arrives.
+            return max(.zero, CMTimeSubtract(CMTimeSubtract(clock.now(), clockOrigin), time))
         }
-        try await source.start(at: sourceTime, onSample: { [weak self] sample in
+        try await source.start(at: time, setupDelay: delay, onSample: { [weak self] sample in
             guard let self else { throw CaptureError.invalidState }
             try self.queue.sync {
-                guard self.phase == .recording else { return }
+                guard self.phase == .recording, self.attempt == attempt else { return }
                 if self.writer == nil {
                     guard sample.mediaType == .video else { return }
                     try self.beginWriting(firstPicture: CMSampleBufferGetPresentationTimeStamp(sample.buffer))
@@ -137,19 +148,19 @@ public final class CaptureEngine: @unchecked Sendable {
             let reason: SessionGapReason = failure == .interrupted ? .interruption : .cameraError
             Task { [weak self] in
                 guard let self else { return }
-                do { try await self.interrupt(reason: reason) }
+                do { try await self.interrupt(reason: reason, from: attempt) }
                 catch CaptureError.invalidState { return }   // Not recording: nothing to close or rebuild.
                 catch {}                                       // The segment close failed; the gap is still pending.
-                if failure == .mediaServicesReset { await self.rebuildAfterReset() }
+                if failure == .mediaServicesReset { await self.rebuildAfterReset(from: attempt) }
             }
         })
     }
     /// A media-services reset tears down the capture session but not the recording: rebuild the source and
     /// resume into a new segment, leaving a cameraError gap for the rebuild. If rebuilding fails, or the reset
     /// keeps recurring, the engine stays paused with that gap pending, so the player can resume or stop.
-    private func rebuildAfterReset() async {
+    private func rebuildAfterReset(from delivery: UUID) async {
         let request = queue.sync { () -> (CapturePreset, SessionRecordingMicrophone)? in
-            guard phase == .paused, automaticRebuilds < Self.automaticRebuildLimit, let preset else { return nil }
+            guard phase == .paused, attempt == delivery, automaticRebuilds < Self.automaticRebuildLimit, let preset else { return nil }
             automaticRebuilds += 1
             return (preset, microphone)
         }
@@ -157,7 +168,7 @@ public final class CaptureEngine: @unchecked Sendable {
         do {
             let rebuilt = try await source.prepare(preset: preset, microphone: microphone)
             guard queue.sync(execute: { () -> Bool in
-                guard phase == .paused else { return false }
+                guard phase == .paused, attempt == delivery else { return false }
                 format = rebuilt; return true
             }) else { return }
             try await resume()
@@ -165,28 +176,52 @@ public final class CaptureEngine: @unchecked Sendable {
     }
     public func pause() async throws { try await interrupt(reason: .userPaused) }
     public func interrupt(reason: SessionGapReason) async throws {
+        try await interrupt(reason: reason, from: nil)
+    }
+    private func interrupt(reason: SessionGapReason, from delivery: UUID?) async throws {
         let closing = try queue.sync { () throws -> (CaptureSegmentWriter?, SessionSegment) in
-            guard phase == .recording, let segment else { throw CaptureError.invalidState }
+            guard phase == .recording, let segment, delivery == nil || delivery == attempt else { throw CaptureError.invalidState }
             phase = .pausing
-            pendingGap = (Int(latestVideoTime.convertScale(1000, method: .roundHalfAwayFromZero).value), reason)
+            pendingGap = CaptureInterruption(
+                startMs: Int(latestVideoTime.convertScale(1000, method: .roundHalfAwayFromZero).value), reason: reason)
             let closing = (writer, segment)
             self.writer = nil; self.segment = nil; emitStatus()
             return closing
         }
         await source.stop()
         do { try await closeSegment(closing.0, segment: closing.1) }
-        catch { queue.sync { phase = .paused; emitStatus() }; throw error }
-        queue.sync { phase = .paused; emitStatus() }
+        catch {
+            queue.sync {
+                if closing.0 == nil { pendingWithdrawal = closing.1 }
+                phase = .paused; emitStatus()
+            }
+            throw error
+        }
+        queue.sync {
+            pendingGap?.segmentFinalized = closing.0 != nil
+            phase = .paused; emitStatus()
+        }
     }
+    /// Queue only. An interruption can predate both the first frame and a writable journal.
+    /// Until the exact empty intent is withdrawn, stay paused and retain the original gap.
+    private func retryEmptyWithdrawal() throws {
+        guard let pendingWithdrawal else { return }
+        guard let journal else { throw CaptureError.invalidState }
+        try journal.resolveEmptySegment(pendingWithdrawal, firstPictureMs: nil)
+        self.pendingWithdrawal = nil
+    }
+
     public func resume() async throws {
         // The system can suspend video decoding as the camera moves to the background.
         // The finished writer retains its file descriptor so the foreground checks the same file.
         let closed = try queue.sync {
             guard phase == .paused else { throw CaptureError.invalidState }
+            try retryEmptyWithdrawal()
             phase = .pausing
             return closedAwaitingVerification
         }
         let time: CMTime
+        let delivery = UUID()
         do {
             if let closed { try await verifyClosedSegment(closed.0, segment: closed.1) }
             time = try queue.sync {
@@ -195,7 +230,7 @@ public final class CaptureEngine: @unchecked Sendable {
                 let start = max(gap.startMs, confirmedMilliseconds())
                 let end = max(start, Int(now.convertScale(1000, method: .roundHalfAwayFromZero).value))
                 let time = CMTime(value: Int64(end), timescale: 1000)
-                try openSegment(at: time, after: SessionGap(startMs: start, endMs: end, reason: gap.reason))
+                try openSegment(at: time, attempt: delivery, after: SessionGap(startMs: start, endMs: end, reason: gap.reason))
                 pendingGap = nil; latestVideoTime = time; phase = .recording; emitStatus()
                 return time
             }
@@ -203,12 +238,13 @@ public final class CaptureEngine: @unchecked Sendable {
             queue.sync { phase = .paused; emitStatus() }
             throw error
         }
-        do { try await startSource(at: time) }
-        catch { try? await interrupt(reason: .cameraError); throw error }
+        do { try await startSource(at: time, attempt: delivery) }
+        catch { try? await interrupt(reason: .cameraError, from: delivery); throw error }
     }
     @discardableResult public func stop() async throws -> SessionRecording {
         let closing = try queue.sync { () throws -> (CaptureSegmentWriter?, SessionSegment?) in
             guard phase == .recording || phase == .paused else { throw CaptureError.invalidState }
+            try retryEmptyWithdrawal()
             phase = .stopping
             let result = (writer, segment); writer = nil; segment = nil; return result
         }
@@ -216,7 +252,7 @@ public final class CaptureEngine: @unchecked Sendable {
         do {
             if let segment = closing.1 {
                 try await closeSegment(closing.0, segment: segment)
-                if closing.0 == nil { queue.sync { pendingGap = (segment.startMs, .other) } }
+                if closing.0 == nil { queue.sync { pendingGap = CaptureInterruption(startMs: segment.startMs, reason: .other) } }
             } else if let closed = queue.sync(execute: { closedAwaitingVerification }) {
                 // Stop retains the partial recording when foreground verification still fails.
                 try? await verifyClosedSegment(closed.0, segment: closed.1)
@@ -302,16 +338,25 @@ public final class CaptureEngine: @unchecked Sendable {
         guard let last = journal?.snapshot().segments.last else { return 0 }
         return last.startMs + last.durationMs
     }
-    private func openSegment(at time: CMTime, after gap: SessionGap? = nil) throws {
+    private func openSegment(at time: CMTime, attempt: UUID, after gap: SessionGap? = nil) throws {
         guard let journal, let format else { throw CaptureError.invalidState }
         let index = journal.snapshot().segments.count
+        var path = "originals/segment-\(index).mp4"
+        // An empty attempt can leave bytes behind before AVAssetWriter reports failure.
+        // Preserve them. Journal a fresh path before accepting samples on Resume.
+        var existing = stat()
+        if gap != nil, let folder = sessionFolder,
+           lstat(folder.appendingPathComponent(path).path, &existing) == 0 {
+            path = "originals/segment-\(index)-\(attempt.uuidString.lowercased()).mp4"
+        }
         let segment = SessionSegment(id: "segment-\(index)", index: index,
-            file: RecordFileReference(path: "originals/segment-\(index).mp4", mimeType: "video/mp4"),
+            file: RecordFileReference(path: path, mimeType: "video/mp4"),
             startMs: Int(time.convertScale(1000, method: .roundHalfAwayFromZero).value), durationMs: 0,
             frameRate: format.frameRate, width: format.width, height: format.height, codec: .h264,
             hasAudio: format.hasAudio, finalized: false)
         try journal.beginSegment(segment, after: gap) // WAL intent precedes file creation.
         self.segment = segment
+        self.attempt = attempt // Callbacks can outlive the writer. Empty attempts reuse the same segment index.
     }
 
     /// Do not create an empty original if the camera is interrupted before its first frame.
@@ -329,7 +374,8 @@ public final class CaptureEngine: @unchecked Sendable {
         let rootPath = folder.resolvingSymlinksInPath().standardizedFileURL.path + "/"
         guard destination.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(rootPath) else { throw CaptureError.storageUnavailable }
         writer = try CaptureSegmentWriter(url: destination, segment: segment,
-                                          preset: preset, format: format, sessionStart: firstPicture, journal: journal)
+                                          preset: preset, format: format, sessionStart: firstPicture, journal: journal,
+                                          startWriting: startWriting)
     }
 
     private func closeSegment(_ writer: CaptureSegmentWriter?, segment: SessionSegment) async throws {
@@ -337,7 +383,15 @@ public final class CaptureEngine: @unchecked Sendable {
             try journal?.resolveEmptySegment(segment, firstPictureMs: nil)
             return
         }
-        try await writer.finish()
+        do { try await writer.finish() }
+        catch {
+            // Retain the descriptor, but leave the failed interrupt visible and paused.
+            // Resume must re-sync, decode and journal this exact original before proceeding.
+            if writer.completedOutputBytes != nil {
+                queue.sync { closedAwaitingVerification = (writer, segment) }
+            }
+            throw error
+        }
         queue.sync { closedAwaitingVerification = (writer, segment) }
         try await verifyClosedSegment(writer, segment: segment)
     }
@@ -348,6 +402,7 @@ public final class CaptureEngine: @unchecked Sendable {
         let decoded = try await decodeSegment(url)
         try writer.synchronizeMediaLocation()
         let bytes = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard writer.completedOutputBytes == bytes else { throw CaptureError.storageUnavailable }
         let confirmed = CMTimeAdd(CMTime(value: Int64(segment.startMs), timescale: 1000), decoded.duration)
         try journal.confirmDurableMedia(segmentID: segment.id, segmentDurationMs: Int(decoded.duration.convertScale(1000, method: .roundHalfAwayFromZero).value),
             sessionTime: MediaTime(value: confirmed.value, timescale: confirmed.timescale), bytes: bytes)
@@ -360,7 +415,7 @@ public final class CaptureEngine: @unchecked Sendable {
                       helpersMayRun: lastBudget?.thermalState == .nominal,
                       previewMode: (lastBudget?.thermalState == .serious || lastBudget?.thermalState == .critical || lastBudget?.thermalState == .shutdown) ? .courtMode : lastBudget?.thermalState == .fair ? .dimmed : .normal,
                       gaps: journal?.snapshot().gaps ?? [],
-                      interruption: phase == .paused ? pendingGap.flatMap { $0.reason == .userPaused ? nil : CaptureInterruption(startMs: $0.startMs, reason: $0.reason) } : nil)
+                      interruption: phase == .paused ? pendingGap.flatMap { $0.reason == .userPaused ? nil : $0 } : nil)
     }
     private func emitStatus() { let status = makeStatus(); for continuation in continuations.values { continuation.yield(status) } }
 }
