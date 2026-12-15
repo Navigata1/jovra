@@ -79,12 +79,21 @@ import Testing
         let window = AnalysisWindow(index: 0, segment: 0, startMs: 0, endMs: 2_500)
         let plain = try await RecordingWindowReader.open([.init(url: try Fixture.url(), startMs: 0, durationMs: 3_000)])
         let shifted = try await RecordingWindowReader.open([.init(url: file, startMs: 0, durationMs: 3_000)])
-        func loudest(_ reader: RecordingWindowReader) async throws -> Int {
+        /// Loudness per millisecond. The delay is the shift that lines the two readings up best; one loudest
+        /// sample is not enough, because the fixture's peaks are nearly equal and another decoder picks another.
+        func loudness(_ reader: RecordingWindowReader) async throws -> [Float] {
             let samples = try #require(try await reader.audio(in: window)).samples
-            return try #require(samples.indices.max { abs(samples[$0]) < abs(samples[$1]) })
+            return stride(from: 0, to: samples.count - 47, by: 48).map { start in
+                samples[start..<start + 48].reduce(0) { $0 + abs($1) }
+            }
         }
-        let moved = try await loudest(shifted) - loudest(plain)
-        #expect(abs(moved - 14_400) <= 48, "the loudest sample moved by \(moved) samples instead of 300 ms")
+        let before = try await loudness(plain), after = try await loudness(shifted)
+        func mismatch(_ delay: Int) -> Float {
+            zip(before, after.dropFirst(delay)).reduce(0) { $0 + abs($1.0 - $1.1) }
+        }
+        let delay = try #require((0...1_000).min { mismatch($0) < mismatch($1) })
+        #expect(abs(delay - 300) <= 2, "the sound moved by \(delay) ms instead of 300 ms")
+        #expect(mismatch(300) < mismatch(0) / 4, "300 ms: \(mismatch(300)), 0 ms: \(mismatch(0))")
     }
 
     @Test(arguments: [(true, 0), (false, -1), (false, 1), (false, Int.min), (false, Int.max)])
