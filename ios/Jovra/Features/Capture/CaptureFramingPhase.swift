@@ -16,7 +16,7 @@ struct CaptureFramingPhase: View {
                 FixtureBadge()
                 SampleBadge(onForest: true).accessibilityIdentifier("capture.sample")
             }
-            CapturePreview(session: coordinator.previewSession, fixture: coordinator.isFixture ? fixture : nil)
+            CapturePreview(connection: coordinator.previewConnection, session: coordinator.previewSession, fixture: coordinator.isFixture ? fixture : nil)
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .frame(maxWidth: .infinity, minHeight: 180)
                 .background(Color.black)

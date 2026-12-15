@@ -18,6 +18,7 @@ import Observation
 @Observable
 public final class PlaybackController {
     public let url: URL
+    private let savedRotation: SessionSegmentRotationDegrees?
     public let frameRate: FrameRate
     public let frameCount: Int
     /// Exposed for video rendering. Direct mutations bypass the controller's lifecycle.
@@ -74,14 +75,14 @@ public final class PlaybackController {
     // MARK: Opening
 
     /// Opens a local original. Missing files, files without video and variable-rate files are typed errors.
-    public static func open(url: URL, proxyDirectory: URL? = nil,
+    public static func open(url: URL, proxyDirectory: URL? = nil, savedRotation: SessionSegmentRotationDegrees? = nil,
                             slowBackwardStep: Duration = defaultSlowBackwardStep) async throws -> PlaybackController {
-        try await open(url: url, proxyDirectory: proxyDirectory, slowBackwardStep: slowBackwardStep) {
+        try await open(url: url, proxyDirectory: proxyDirectory, savedRotation: savedRotation, slowBackwardStep: slowBackwardStep) {
             try await $0.waitUntilReady()
         }
     }
 
-    static func open(url: URL, proxyDirectory: URL? = nil,
+    static func open(url: URL, proxyDirectory: URL? = nil, savedRotation: SessionSegmentRotationDegrees? = nil,
                      slowBackwardStep: Duration = defaultSlowBackwardStep,
                      awaitReadiness: @MainActor (PlaybackController) async throws -> Void) async throws -> PlaybackController {
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { throw PlaybackOpenError.missingFile }
@@ -98,7 +99,9 @@ public final class PlaybackController {
         let firstVideoTime = edits?.first(where: { !$0.isEmpty })?.timeMapping.target.start ?? range.start
         let frames = Self.frameCount(of: CMTimeSubtract(range.end, firstVideoTime), at: rate)
         guard frames > 0 else { throw PlaybackOpenError.noVideo }
-        let controller = PlaybackController(url: url, asset: asset, frameRate: rate, frameCount: frames, videoStart: firstVideoTime,
+        let playable = try await ImportRotation.presentationAsset(asset, saved: savedRotation)
+        let controller = PlaybackController(url: url, asset: playable, savedRotation: savedRotation,
+                                            frameRate: rate, frameCount: frames, videoStart: firstVideoTime,
                                             proxyDirectory: proxyDirectory, slowBackwardStep: slowBackwardStep)
         return try await withTaskCancellationHandler {
             do {
@@ -107,7 +110,7 @@ public final class PlaybackController {
                     try await awaitReadiness(controller)
                 } catch PlaybackOpenError.unreadable where info.audio != nil {
                     try Task.checkCancellation()
-                    let silentMovie = try await Self.movieWithoutAudio(from: asset)
+                    let silentMovie = try await ImportRotation.presentationAsset(asset, saved: savedRotation, removingAudio: true)
                     try Task.checkCancellation()
                     controller.player.pause()
                     controller.player.replaceCurrentItem(with: nil)
@@ -139,9 +142,11 @@ public final class PlaybackController {
         return Int((duration.seconds * rate.framesPerSecond).rounded())
     }
 
-    private init(url: URL, asset: AVURLAsset, frameRate: FrameRate, frameCount: Int, videoStart: CMTime,
+    private init(url: URL, asset: AVAsset, savedRotation: SessionSegmentRotationDegrees?,
+                 frameRate: FrameRate, frameCount: Int, videoStart: CMTime,
                  proxyDirectory: URL?, slowBackwardStep: Duration) {
         self.url = url
+        self.savedRotation = savedRotation
         self.frameRate = frameRate
         self.frameCount = frameCount
         self.videoStart = videoStart.isNumeric ? videoStart : .zero
@@ -155,23 +160,6 @@ public final class PlaybackController {
         player.actionAtItemEnd = .pause
         player.automaticallyWaitsToMinimizeStalling = false
         return player
-    }
-
-    /// Edit the track list in memory. Video timing, orientation and caption tracks come from the source.
-    private nonisolated static func movieWithoutAudio(from original: AVURLAsset) async throws -> AVMovie {
-        let movie = AVMutableMovie(url: original.url, options: [
-            AVMovieReferenceRestrictionsKey: original.referenceRestrictions.rawValue,
-        ])
-        do {
-            let tracks = try await movie.loadTracks(withMediaType: .audio)
-            guard !tracks.isEmpty else { throw PlaybackOpenError.unreadable }
-            for track in tracks { movie.removeTrack(track) }
-            guard let snapshot = movie.copy() as? AVMovie else { throw PlaybackOpenError.unreadable }
-            return snapshot
-        } catch {
-            try Task.checkCancellation()
-            throw PlaybackOpenError.unreadable
-        }
     }
 
     private func observePlayback() {
@@ -414,10 +402,10 @@ public final class PlaybackController {
     private func startProxyIfNeeded() {
         guard !isClosed, let proxyDirectory, proxyState == .none, proxyTask == nil else { return }
         proxyState = .building
-        let url = url, rate = frameRate, expected = frameCount
+        let url = url, rate = frameRate, expected = frameCount, rotation = savedRotation
         proxyTask = Task { @MainActor [weak self] in
             let encoder = Task.detached(priority: .utility) {
-                try await ShortGOPProxy.encode(from: url, into: proxyDirectory, frameRate: rate)
+                try await ShortGOPProxy.encode(from: url, into: proxyDirectory, frameRate: rate, savedRotation: rotation)
             }
             let result = await withTaskCancellationHandler {
                 await encoder.result

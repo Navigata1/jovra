@@ -188,6 +188,17 @@
         }
       }
     },
+    "Couldn’t save the pause. Analysis may continue. Try pausing again.": {
+      "comment": "Processing screen (T27): stage timeline, actions and states",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the pause. Analysis may continue. Try pausing again."
+          }
+        }
+      }
+    },
     "Demo processing state": {
       "comment": "Processing screen (T27): stage timeline, actions and states",
       "localizations": {

@@ -234,6 +234,114 @@ struct ImportPipelineTests {
         #expect(try Data(contentsOf: copy) == (try Data(contentsOf: source)))
     }
 
+    @Test("Unavailable track metadata cannot be mistaken for a zero turn")
+    func manualRotationMissingTrack() async throws {
+        let url = Self.temporaryRoot().appendingPathComponent("absent.mp4")
+        await #expect(throws: PlaybackOpenError.unreadable) {
+            _ = try await ImportRotation.presentationAsset(AVURLAsset(url: url), saved: .value90)
+        }
+    }
+
+    @Test("The downscaled backward-step picture follows the same clockwise turn")
+    func manualRotationProxy() async throws {
+        let source = try Self.fixture("import/h264-1080p30-landscape")
+        let root = Self.temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let rate = FrameRate(frames: 30)
+        let staged = try await ShortGOPProxy.encode(from: source, into: root, frameRate: rate, savedRotation: .value90)
+        let proxy = try await staged.publish()
+        let lookup = try FramePlayback(url: proxy.url, rate: rate, frameCount: proxy.frameCount)
+        let frame = try await lookup.frame(at: 2)
+        #expect(frame.index == 2)
+        #expect(frame.image.width == 720)
+        #expect(frame.image.height == 1280)
+        let asset = try await ImportRotation.presentationAsset(AVURLAsset(url: source), saved: .value90)
+        let reference = AVAssetImageGenerator(asset: asset)
+        reference.appliesPreferredTrackTransform = true
+        reference.requestedTimeToleranceBefore = .zero
+        reference.requestedTimeToleranceAfter = .zero
+        let expected = try await reference.image(at: CMTime(value: 2, timescale: 30)).image
+        try Self.comparePicture(expected, frame.image)
+    }
+
+    @Test("All quarter turns map the original top-left clockwise and preserve reflections")
+    func manualRotation() {
+        let size = CGSize(width: 80, height: 40)
+        let corners: [(SessionSegmentRotationDegrees, CGPoint)] = [
+            (.value0, .zero), (.value90, CGPoint(x: 40, y: 0)),
+            (.value180, CGPoint(x: 80, y: 40)), (.value270, CGPoint(x: 0, y: 80))
+        ]
+        for (angle, corner) in corners {
+            let matrix = ImportRotation.displayTransform(.identity, size: size, saved: angle)
+            #expect(CGPoint.zero.applying(matrix) == corner)
+            #expect(CGRect(origin: .zero, size: size).applying(matrix).origin == .zero)
+        }
+        let reflected = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 80, ty: 0)
+        let turned = ImportRotation.displayTransform(reflected, size: size, saved: .value270)
+        #expect(CGPoint.zero.applying(turned) == CGPoint(x: 40, y: 80))
+        #expect(CGPoint(x: 80, y: 40).applying(turned) == .zero)
+    }
+
+    private static func comparePicture(_ image: CGImage, _ exported: CGImage) throws {
+        let expected = try Self.lumaGrid(image)
+        let actual = try Self.lumaGrid(exported)
+        let difference = zip(expected, actual).reduce(0) { $0 + abs($1.0 - $1.1) }
+        let opposite = zip(expected.reversed(), actual).reduce(0) { $0 + abs($1.0 - $1.1) }
+        #expect(difference < 8 * actual.count)
+        #expect(difference < opposite)
+    }
+
+    private static func lumaGrid(_ image: CGImage) throws -> [Int] {
+        let context = try #require(CGContext(data: nil, width: 32, height: 32, bitsPerComponent: 8,
+            bytesPerRow: 32, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 32))
+        let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+        return withExtendedLifetime(context) { (0..<1024).map { Int(pixels[$0]) } }
+    }
+
+    @Test("A saved turn changes the exported picture exactly once and leaves the original alone", arguments: [
+        ("import/h264-1080p30-landscape", 1, 1080, 1920),
+        ("import/hevc-1080p30-portrait-rotated", 0, 1080, 1920),
+        ("import/hevc-1080p30-portrait-rotated", 1, 1920, 1080),
+        ("import/hevc-1080p30-portrait-rotated", 3, 1920, 1080),
+    ])
+    func exportedRotation(fixture: String, turns: Int, width: Int, height: Int) async throws {
+        let root = Self.temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SessionStore(root: root)
+        let source = try Self.fixture(fixture)
+        let setup = FilesImportMatchSetup(playerA: "A", playerB: "B", format: .bestOfOne,
+                                          gameScoring: .ad, firstServer: .a, nearPlayer: .b, containsFullMatch: true)
+        let id = try await FilesImportService(store: store).importMatch(source, setup: setup)
+        if turns != 0 { try await store.rotateImportedVideo(id, clockwiseQuarterTurns: turns) }
+        let saved = try await store.load(id)
+        let segment = try #require(saved.recording.segments.first)
+        let original = try await store.sessionDirectory(id).appendingPathComponent(segment.file.path)
+        let clip = try await LocalExportService(store: store).export(sessionID: id, range: .init(fromMs: 0, toMs: 1000))
+        let video = try #require(try await MediaProbe.probe(clip.clip).video)
+        let asset = try await ImportRotation.presentationAsset(AVURLAsset(url: original), saved: segment.rotationDegrees)
+        let poster = AVAssetImageGenerator(asset: asset)
+        poster.appliesPreferredTrackTransform = true
+        let image = try await poster.image(at: .zero).image
+        #expect(image.width == width)
+        #expect(image.height == height)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let matrix = try await #require(tracks.first).load(.preferredTransform)
+        #expect(MediaProbe.rotationDegrees(of: matrix) == segment.rotationDegrees?.rawValue)
+        // The export preset can bake the turn into pixels, leaving an identity track matrix.
+        // Match the decoded picture and ensure this fixture distinguishes the opposite turn.
+        let decoder = AVAssetImageGenerator(asset: AVURLAsset(url: clip.clip))
+        decoder.appliesPreferredTrackTransform = true
+        let exported = try await decoder.image(at: .zero).image
+        try Self.comparePicture(image, exported)
+        #expect(video.displayWidth == width)
+        #expect(video.displayHeight == height)
+        #expect(clip.videoFrames == 30)
+        #expect(try Data(contentsOf: original) == Data(contentsOf: source))
+    }
+
     @Test("validation names the specific problem", arguments: [
         (VideoCodec.hevc, "hvc1", FrameRate(frames: 15), 1920, 1080, ImportUnsupportedReason.frameRate(FrameRate(frames: 15))),
         (VideoCodec.h264, "avc1", FrameRate(frames: 480), 1280, 720, .frameRate(FrameRate(frames: 480))),

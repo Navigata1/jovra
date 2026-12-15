@@ -213,7 +213,7 @@ struct ImportResultRow: View {
     private var rotateButton: some View {
         Button(String(localized: "Rotate 90°", table: "Sessions.Import"), action: rotate)
         .buttonStyle(.jovraCompact)
-        .accessibilityHint(String(localized: "Saves a 90° clockwise turn with this session. The video still plays as recorded.", table: "Sessions.Import"))
+        .accessibilityHint(String(localized: "Turns the picture 90° clockwise in Replay and exported clips. The original file is unchanged.", table: "Sessions.Import"))
         .accessibilityIdentifier("import.row.rotate")
     }
 

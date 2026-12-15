@@ -136,18 +136,27 @@ struct SessionThumbnail: View {
     @Environment(\.localCaptureLibrary) private var library
     @State private var poster: CGImage?
 
+    private struct PosterKey: Equatable {
+        let session: String
+        let path: String?
+        let rotation: SessionSegmentRotationDegrees?
+    }
+
     var body: some View {
         SessionThumbnailArtwork(poster: poster, isMatch: LibraryFilter.matches.includes(entry.kind))
-            .task(id: entry.posterPath) { await loadPoster() }
+            .task(id: PosterKey(session: entry.id, path: entry.posterPath, rotation: entry.posterRotation)) {
+                await loadPoster()
+            }
     }
 
     private func loadPoster() async {
-        guard let path = entry.posterPath, case .ready(let library) = library,
-              let url = try? await library.fileURL(SessionID(rawValue: entry.id), relativePath: path) else { return }
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 480, height: 300)
-        poster = try? await generator.image(at: CMTime(seconds: 1, preferredTimescale: 600)).image
+        poster = nil
+        guard let path = entry.posterPath, case .ready(let library) = library else { return }
+        let image = try? await library.poster(SessionID(rawValue: entry.id), relativePath: path,
+            savedRotation: entry.posterRotation, time: CMTime(seconds: 1, preferredTimescale: 600),
+            maximumSize: CGSize(width: 480, height: 300))
+        guard !Task.isCancelled else { return }
+        poster = image
     }
 }
 

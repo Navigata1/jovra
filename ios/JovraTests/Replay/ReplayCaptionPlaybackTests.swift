@@ -132,7 +132,13 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         throw CocoaError(.fileReadUnknown)
     }
 
-    @MainActor private func checkCaptionedImport(variableRate: Bool) async throws {
+    @MainActor
+    func testTurnedVideoKeepsTimedTextOnAnIndependentUnturnedTrack() async throws {
+        try await checkCaptionedImport(variableRate: false, turns: 1)
+        try await checkCaptionedImport(variableRate: true, turns: 2)
+    }
+
+    @MainActor private func checkCaptionedImport(variableRate: Bool, turns: Int = 0) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -144,6 +150,7 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(available).options.isEmpty, "the fixture must provide actual selectable captions")
         let library = try LocalCaptureLibrary(root: folder.appendingPathComponent("library"))
         let id = try await library.importFile(captioned, playerName: "Synthetic player")
+        for _ in 0..<turns { _ = try await library.rotateImport(id) }
         let model = ReplayPlaybackModel(sampleMedia: nil)
         await model.open(library: library, session: id)
         defer { model.close() }
@@ -159,6 +166,15 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         XCTAssertTrue(model.hasCaptionTrack, "CC must remain available for the playable VFR original")
         let item = try XCTUnwrap(player.currentItem)
         let group = try await item.asset.loadMediaSelectionGroup(for: .legible)
+        if turns > 0 {
+            let tracks = try await item.asset.loadTracks(withMediaType: .video)
+            let matrix = try await XCTUnwrap(tracks.first).load(.preferredTransform)
+            XCTAssertEqual(matrix.b, turns == 1 ? 1 : 0)
+            XCTAssertEqual(matrix.a, turns == 1 ? 0 : -1)
+            let textTracks = try await item.asset.loadTracks(withMediaCharacteristic: .legible)
+            let textMatrix = try await XCTUnwrap(textTracks.first).load(.preferredTransform)
+            XCTAssertEqual(textMatrix, .identity)
+        }
         let captions = try XCTUnwrap(group)
         let option = try XCTUnwrap(captions.options.first)
         // AVPlayerItem.select returns before a newly created VFR player necessarily publishes

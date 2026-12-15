@@ -7,6 +7,23 @@ import XCTest
 /// The S07 import model and copy over the real library (T26). Expected values are hand-written.
 final class ImportModelTests: XCTestCase {
     @MainActor
+    func testProcessingPosterMatchesTheTurnSavedDuringImport() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let fixture = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let id = try await library.importFile(fixture, playerName: "Player")
+        for turns in 0...1 {
+            if turns == 1 { _ = try await library.rotateImport(id) }
+            let session = try await library.load(id)
+            let image = await ProcessingScreenModel.posterFrame(session, session: id, library: library)
+            let poster = try XCTUnwrap(image)
+            XCTAssertEqual(poster.width, turns == 0 ? 640 : 360)
+            XCTAssertEqual(poster.height, turns == 0 ? 360 : 640)
+        }
+    }
+
+    @MainActor
     func testBatchReportsEachFileAndHoldsTheDuplicateUntilImportAnyway() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -375,7 +392,6 @@ final class ImportModelTests: XCTestCase {
         XCTAssertEqual(ImportRowCopy.metadata(video), "12 sec · 1080p · Photos · Date not in file")
         XCTAssertNil(ImportRowCopy.rotationText(quarterTurns: 4))
         XCTAssertEqual(ImportRowCopy.rotationText(quarterTurns: 1),
-                       "Turn saved: 90° clockwise. The video still plays as recorded, and the original file is unchanged.",
-                       "the row claims only that the turn is saved (Replay does not apply it)")
+                       "Turn saved: 90° clockwise. Replay and exported clips use this turn. The original file is unchanged.")
     }
 }

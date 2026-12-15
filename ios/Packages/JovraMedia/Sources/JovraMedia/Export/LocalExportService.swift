@@ -52,7 +52,8 @@ public actor LocalExportService {
         let directoryIdentity = try DurableDirectory.identity(of: directory)
         let package = LocalExportPackage(directory: directory, videoFrames: 0, eventLogVersion: version, includesAudio: false)
         let result = try await ClipExporter.exportClip(source: source, range: localRange,
-            destination: package.clip, includeAudio: includeAudio)
+            destination: package.clip, includeAudio: includeAudio,
+            savedRotation: snapshot.recording.mode == .import ? segment.rotationDegrees : nil)
         try write(data.sessionJSON, to: package.sessionJSON)
         try write(data.pointsCSV, to: package.pointsCSV)
         try write(data.statsCSV, to: package.statsCSV)

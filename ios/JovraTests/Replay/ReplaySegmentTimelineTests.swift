@@ -6,6 +6,37 @@ import XCTest
 
 final class ReplaySegmentTimelineTests: XCTestCase {
     @MainActor
+    func testDelayedFirstPicturesLeaveNoVideoUntilEachSegmentStarts() async throws {
+        let fixture = try await PausedReplayFixture.record()
+        defer { fixture.remove() }
+        var recording = fixture.recording
+        recording.segments[0].startMs = 9_000
+        recording.segments[1].startMs = 29_000
+        recording.gaps = [.init(startMs: 0, endMs: 9_000, reason: .other),
+                          .init(startMs: 11_000, endMs: 20_000, reason: .backgrounded),
+                          .init(startMs: 20_000, endMs: 29_000, reason: .other)]
+        recording.durationMs = 31_000
+        let store = try SessionStore(root: fixture.root)
+        try await store.saveCapture(recording, marks: [], for: fixture.id.rawValue)
+        let model = ReplayPlaybackModel(sampleMedia: nil)
+        defer { model.close() }
+        let reopened = try LocalCaptureLibrary(root: fixture.root)
+        await model.open(library: reopened, session: fixture.id)
+        XCTAssertEqual(model.currentSessionMs, 9_000)
+        XCTAssertEqual(model.sessionDurationMs, 31_000)
+        XCTAssertEqual(model.document?.recording.gaps, recording.gaps)
+        for start in [9_000, 29_000] {
+            await model.seek(toSessionMs: start - 1)
+            XCTAssertEqual(model.state, .gap)
+            XCTAssertNil(model.controller)
+            XCTAssertNil(model.fallbackPlayer)
+            await model.seek(toSessionMs: start)
+            XCTAssertEqual(model.controller?.currentFrame, 0)
+            XCTAssertEqual(model.currentSessionMs, start)
+        }
+    }
+
+    @MainActor
     func testAnUnlistedRecordingIntervalDoesNotShowThePreviousFilesFrame() async throws {
         let fixture = try await PausedReplayFixture.record()
         defer { fixture.remove() }
@@ -174,8 +205,8 @@ private final class SegmentOpenGate {
     var heldName: String?
     var heldController: PlaybackController?
     private var continuation: CheckedContinuation<Void, Never>?
-    func open(_ url: URL, _ proxies: URL?) async throws -> PlaybackController {
-        let controller = try await PlaybackController.open(url: url, proxyDirectory: proxies)
+    func open(_ url: URL, _ proxies: URL?, _ saved: SessionSegmentRotationDegrees?) async throws -> PlaybackController {
+        let controller = try await PlaybackController.open(url: url, proxyDirectory: proxies, savedRotation: saved)
         if url.lastPathComponent == heldName {
             heldController = controller
             await withCheckedContinuation { continuation = $0 }
