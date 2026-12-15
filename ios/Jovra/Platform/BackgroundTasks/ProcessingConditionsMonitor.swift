@@ -42,7 +42,11 @@ final class ProcessingConditionsMonitor {
 
     init(launch: LaunchConfiguration) {
         archiveState = launch.archiveState
+        #if DEBUG
         injectedDevice = launch.processingDevice
+        #else
+        injectedDevice = nil
+        #endif
         conditions = ProcessingConditions(captureActive: CaptureActivity.app.isActive, thermal: .nominal,
                                           externalPower: false, lowPowerMode: false, backup: .awaitingSetup)
     }

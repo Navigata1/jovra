@@ -144,6 +144,8 @@ destination; the app then opens on Home). With no arguments, everything is live.
 | `-demo` | `off`, `sample` | the shipped Sample library (`spec/fixtures/sample`, bundled as `sample/`) installed into a temporary library for this launch (always badged "Sample"; the library saved on the device is not touched) |
 | `-fixtureCamera` | a fixture clip id | the simulator fixture camera's source (ADR-0012) |
 | `-permissions` | `camera=denied,microphone=notDetermined,...` | injected states for `camera`, `microphone`, `photosAdd`, `notifications`, `health`: `notDetermined`, `denied`, `restricted`, `authorized` |
+| `-processingAnalyzer` | `steady`, `failsOnce`, `visionFixture` | Debug only. The first two simulate progress and retry without producing metrics. The third runs the fixture pipeline and writes test observations. |
+| `-processingDevice` | `lowPowerOnBattery`, `tooWarm` | Debug only. Simulates a processing hold. Release uses the device’s own power and thermal readings. |
 | `-archiveState` | `awaitingSetup`, `notConnected`, `connecting`, `connected`, `needsReconnect` | injected archive account state |
 | `-reduceMotion` | `YES`, `NO` | forces Reduce Motion on (read it from `\.launchConfiguration` together with the system setting) |
 | `-pseudoLocale` | `accented`, `doubleLength`, `rightToLeft` | also adds the matching Foundation pseudolanguage arguments |
@@ -154,6 +156,8 @@ destination; the app then opens on Home). With no arguments, everything is live.
 | `-recordFixtureSession` | whole seconds, 1–120 | the walking skeleton (T20): records a session of that length through `CaptureEngine` and the fixture camera with no recording screen, then lists it in the library |
 | `-profile` | `fresh`, `onboarded`, `persistentNew`, `persistent` | the player profile store (T18): `fresh` is empty, so the launch opens on Welcome; `onboarded` holds a plain profile, so it opens in the shell; `persistentNew` empties the UI-test folder and keeps it for the next launch, which passes `persistent`. Each uses an in-memory Apple identity, never the Keychain. `XCUIApplication.jovra` sets `onboarded` unless a test names another |
 | `-appleSignIn` | `succeeded`, `cancelled`, `failed` | what "Continue with Apple" answers instead of Apple's sheet (T18); `succeeded` gives a fixture identifier and the given name "Jon" |
+
+The iOS workflow runs the parser, analyzer registration and scheduler tests a second time with an optimized Release build. Only this simulator test build sets ENABLE_TESTABILITY=YES. Debug keeps the simulated device holds and fixture worker tests. Release checks that even a directly injected fixture cannot start analysis on a saved session.
 
 Run `scripts/ios/check-import-controls.sh` on macOS to check both parser configurations. Release builds ignore both import controls and use the system pickers.
 

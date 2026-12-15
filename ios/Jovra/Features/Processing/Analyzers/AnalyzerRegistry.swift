@@ -17,10 +17,13 @@ protocol SessionAnalyzer: Sendable {
 /// production list is empty until a V-track ticket passes its benchmark gate, so the analyze stage
 /// reports unavailable with its reason instead of pretending to analyse.
 enum AnalyzerRegistry {
+    #if DEBUG
     /// Extra time per window of the vision fixture: a few seconds of recording take several seconds to analyse.
     static let visionFixturePace: Duration = .milliseconds(750)
+    #endif
 
     static func registered(for launch: LaunchConfiguration, library: LocalCaptureAvailability) -> [any SessionAnalyzer] {
+        #if DEBUG
         var analyzers: [any SessionAnalyzer] = []
         switch launch.processingAnalyzer {
         case .visionFixture?:
@@ -35,5 +38,9 @@ enum AnalyzerRegistry {
             break
         }
         return analyzers
+        #else
+        // ADR-0031 requires benchmark evidence before registering a production analyzer.
+        return []
+        #endif
     }
 }
