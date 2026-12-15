@@ -65,7 +65,9 @@ struct ImportScreen: View {
         .onAppear { if !model.isRunning, !model.needsAttention { ImportInbox.sweep() } }
         .onDisappear {
             // Covered by a full-screen route, the screen keeps its work; popped, held copies are discarded.
-            guard !router.state.sessionsPath.contains(.importVideos), case .ready(let library) = library else { return }
+            guard !router.state.sessionsPath.contains(.importVideos) else { return }
+            model.cancel()
+            guard case .ready(let library) = library else { return }
             Task { await model.discardHeldCopies(library: library) }
         }
     }
@@ -210,6 +212,7 @@ struct ImportScreen: View {
 
     private func choose() {
         pickerIssue = nil
+        #if DEBUG
         if !launch.importSelection.isEmpty {
             // UI-test seam: the named files stand in for the system picker's selection.
             let selection = SimulatedImportAvailability.selection(launch.importSelection)
@@ -218,13 +221,14 @@ struct ImportScreen: View {
                   availability: SimulatedImportAvailability(cloudPaths: selection.cloud))
             return
         }
+        #endif
         if source == .photos { showPhotos = true } else { showFiles = true }
     }
 
     private func receivePhotos(_ picked: [PhotosPickerItem]) {
-        guard !picked.isEmpty else { return }
+        guard !picked.isEmpty, case .ready(let library) = library else { return }
         photoSelection = []
-        model.beginReceiving(picked.count) {
+        model.beginReceiving(picked.count, library: library) {
             var items: [ImportItem] = [], failures = 0
             for item in picked {
                 // "Cancel import" cancels this hand-over; `start` then removes what already arrived.
@@ -248,7 +252,7 @@ struct ImportScreen: View {
                        availability: any ImportSourceAvailability = SystemImportSourceAvailability()) {
         guard case .ready(let library) = library, !items.isEmpty, let intent else { return }
         if intent.isMatch { containsFullMatch = false }
-        let inbox = items.map(\.url)
+        let inbox = items.filter { $0.origin == .photos }.map(\.url)
         model.start(items, intent: intent, library: library, availability: availability, failedBeforeCopy: failedBeforeCopy,
                     cleanup: { ImportInbox.remove(inbox) }) { single in
             if let single { router.present(.processing(single)) }

@@ -92,11 +92,13 @@ private struct TabBarInset: ViewModifier {
     @Environment(AppRouter.self) private var router
 
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if router.isTabBarVisible {
-                JovraTabBar(selection: selection)
+        // Hide the covered content inside its navigation stack, including any pushed destination.
+        content.accessibilityHidden(router.fullScreenRoute != nil)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if router.isTabBarVisible {
+                    JovraTabBar(selection: selection)
+                }
             }
-        }
     }
 }
 

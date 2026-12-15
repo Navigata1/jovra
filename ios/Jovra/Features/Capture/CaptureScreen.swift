@@ -78,7 +78,7 @@ struct CaptureScreen: View {
         }
         .onChange(of: coordinator?.savedRecording) { _, saved in
             guard let saved else { return }
-            PoliteAnnouncer().announce(CaptureRecordingCopy.automaticStopReason(saved) ?? CaptureRecordingCopy.savedAnnouncement)
+            PoliteAnnouncer().announce(CaptureRecordingCopy.stopAnnouncement(saved))
         }
         .onChange(of: stopFailure) { _, failure in
             if let failure { toasts.dismiss(); PoliteAnnouncer().announce(CaptureRecordingCopy.stopFailureAnnouncement(failure)) }
@@ -162,7 +162,8 @@ struct CaptureScreen: View {
         if coordinator.isFixture { simulate = { perform { try await coordinator.interrupt(reason: .interruption) } } }
         #endif
         return CaptureRecordingPhase(
-            state: CaptureRecordingState(status), previewSession: coordinator.previewSession,
+            state: CaptureRecordingState(status), previewConnection: coordinator.previewConnection,
+            previewSession: coordinator.previewSession,
             fixture: coordinator.isFixture ? fixtureURL : nil, isFixture: coordinator.isFixture,
             batteryFraction: coordinator.batteryFraction, previewMode: status.previewMode,
             isWorking: coordinator.isWorking, failed: failed, stopFailure: stopFailure,
@@ -184,7 +185,7 @@ struct CaptureScreen: View {
         case .stopConfirmation:
             CaptureDecisionSheet(
                 symbol: "stop.circle", title: String(localized: "Stop recording?", table: "Capture"),
-                message: String(localized: "Your video is saved on this iPhone.", table: "Capture"),
+                message: String(localized: "JOVRA will try to save the recording on this iPhone.", table: "Capture"),
                 primary: .init(title: String(localized: "Stop and save", table: "Capture"), identifier: "capture.confirmStop") {
                     sheet = nil; stop()
                 },
@@ -202,9 +203,10 @@ struct CaptureScreen: View {
                 identifier: "capture.deleteSheet")
         case .interruption:
             if let interruption = coordinator?.status?.interruption {
+                let feedback = feedback(for: interruption)
                 CaptureDecisionSheet(
                     symbol: "pause.circle", title: CaptureRecordingCopy.interruptionTitle(interruption),
-                    message: CaptureRecordingCopy.interruptionMessage(interruption),
+                    message: feedback.message,
                     primary: .init(title: String(localized: "Resume recording", table: "Capture"), identifier: "capture.interruption.resume") {
                         sheet = nil; perform { try await coordinator?.resume() }
                     },
@@ -212,25 +214,31 @@ struct CaptureScreen: View {
                         sheet = nil; stop()
                     },
                     identifier: "capture.interruptionSheet") {
-                    StatusPill(text: CaptureRecordingCopy.segmentSaved(savedThroughMs ?? interruption.startMs), tone: .positive)
-                        .accessibilityIdentifier("capture.segmentSaved")
+                    if let confirmation = feedback.confirmation {
+                        StatusPill(text: confirmation, tone: .positive)
+                            .accessibilityIdentifier("capture.segmentSaved")
+                    }
                     CaptureGapList(gaps: coordinator?.status?.gaps ?? [], ink: .textSecondary)
                 }
             }
         case .editDetails:
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.x2) {
-                    Text("Edit match details", tableName: "Capture")
-                        .font(.title2.weight(.bold)).foregroundStyle(.jovra(.textPrimary))
-                        .accessibilityAddTraits(.isHeader)
-                    CaptureSetupFields(choices: $choices)
-                    Button(String(localized: "Done", table: "Capture")) { sheet = nil }
-                        .buttonStyle(.jovraPrimary).disabled(!choices.isValid)
-                        .accessibilityIdentifier("capture.details.done")
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.x2) {
+                        Text("Edit match details", tableName: "Capture")
+                            .font(.title2.weight(.bold)).foregroundStyle(.jovra(.textPrimary))
+                            .accessibilityAddTraits(.isHeader)
+                        CaptureSetupFields(choices: $choices)
+                    }
+                    .padding(Space.screenMargin)
                 }
-                .padding(Space.screenMargin)
+                .scrollDismissesKeyboard(.interactively)
+                Button(String(localized: "Done", table: "Capture")) { sheet = nil }
+                    .buttonStyle(.jovraPrimary).disabled(!choices.isValid)
+                    .accessibilityIdentifier("capture.details.done")
+                    .padding(.horizontal, Space.screenMargin)
+                    .padding(.vertical, Space.x1)
             }
-            .scrollDismissesKeyboard(.interactively)
             .background(Color.jovra(.background).ignoresSafeArea())
             .presentationDetents([.large])
             .interactiveDismissDisabled()
@@ -303,16 +311,16 @@ struct CaptureScreen: View {
         } catch { failed = true }
     }
 
-    /// The segment closed: VoiceOver hears it politely and the sheet confirms "Segment saved" before asking
-    /// to resume. A toast would sit unreadable behind the sheet, so the confirmation lives in it.
-    private func interrupted(_ interruption: CaptureInterruption) {
-        toasts.dismiss()
-        PoliteAnnouncer().announce(CaptureRecordingCopy.interruptedAnnouncement(interruption))
-        if sheet == nil { sheet = .interruption }
+    private func feedback(for interruption: CaptureInterruption) -> CaptureRecordingCopy.InterruptionFeedback {
+        let state = coordinator?.status.map { CaptureRecordingState($0) }
+        return CaptureRecordingCopy.feedback(interruption, savedThroughMs: state?.savedThroughMs,
+                                             hasGaps: state?.gaps.isEmpty != true)
     }
 
-    private var savedThroughMs: Int? {
-        coordinator?.status?.savedThrough.map { Int($0.value * 1000 / Int64(max(1, $0.timescale))) }
+    private func interrupted(_ interruption: CaptureInterruption) {
+        toasts.dismiss()
+        PoliteAnnouncer().announce(feedback(for: interruption).announcement)
+        if sheet == nil { sheet = .interruption }
     }
 
     private func stop() {

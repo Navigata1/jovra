@@ -100,3 +100,32 @@ private final class JournalWriteFault: @unchecked Sendable {
     #expect(try CaptureJournal.open(url: url).snapshot() == prior)
 
 }
+
+@Test func latePictureAndGapReplaceTheEmptyIntentAtomically() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("journal.json")
+    let fault = JournalWriteFault()
+    let journal = try CaptureJournal(url: url, sessionID: "late", mode: .camera, microphone: .denied,
+                                     beforeReplace: { try fault.check() })
+    let intent = SessionSegment(id: "first", index: 0, file: RecordFileReference(path: "originals/first.mp4"),
+                                startMs: 0, durationMs: 0, frameRate: .init(num: 60, den: 1),
+                                width: 1920, height: 1080, codec: .h264, hasAudio: false, finalized: false)
+    try journal.beginSegment(intent)
+    let original = journal.snapshot()
+    fault.enable()
+    #expect(throws: CocoaError.self) { try journal.resolveEmptySegment(intent, firstPictureMs: 9000) }
+    #expect(journal.snapshot() == original)
+    let reopened = try CaptureJournal.open(url: url)
+    #expect(reopened.snapshot() == original)
+    try reopened.resolveEmptySegment(intent, firstPictureMs: 9000)
+    let updated = try CaptureJournal.open(url: url).snapshot()
+    #expect(updated.gaps == [.init(startMs: 0, endMs: 9000, reason: .other)])
+    #expect(updated.segments.first?.startMs == 9000)
+    #expect(throws: CaptureJournalError.invalidSegment) { try reopened.resolveEmptySegment(intent, firstPictureMs: nil) }
+    try reopened.confirmDurableMedia(segmentID: intent.id, segmentDurationMs: 1000,
+                                     sessionTime: MediaTime(value: 10, timescale: 1), bytes: 1000)
+    let confirmed = try #require(reopened.snapshot().segments.first)
+    #expect(throws: CaptureJournalError.invalidSegment) { try reopened.resolveEmptySegment(confirmed, firstPictureMs: nil) }
+    #expect(try CaptureJournal.open(url: url).snapshot().segments == [confirmed])
+}

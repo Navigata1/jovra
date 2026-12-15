@@ -88,9 +88,21 @@ enum CaptureRecordingCopy {
         }
     }
 
+    static func verified(_ recording: SessionRecording) -> Bool {
+        recording.mediaAvailable && !recording.segments.isEmpty
+            && recording.segments.allSatisfy { $0.finalized && $0.durationMs > 0 }
+    }
+
     static func savedState(_ recording: SessionRecording) -> String {
-        guard recording.mediaAvailable, !recording.segments.isEmpty,
-              recording.segments.allSatisfy(\.finalized) else {
+        guard recording.mediaAvailable, recording.segments.contains(where: { $0.durationMs > 0 }) else {
+            return stopFailureMessage(.saveFailed, savedThroughMs: nil)
+        }
+        // A durable checkpoint precedes final verification. It proves progress,
+        // but it does not promise that the closed file will play.
+        guard recording.segments.contains(where: { $0.finalized && $0.durationMs > 0 }) else {
+            return String(localized: "JOVRA recorded video but couldn’t verify the finished file.", table: "Capture")
+        }
+        guard verified(recording) else {
             return String(localized: "Partially saved. Some video could not be verified.", table: "Capture")
         }
         return recording.gaps.isEmpty
@@ -143,6 +155,11 @@ enum CaptureRecordingCopy {
     /// (screen spec S06, Low storage and Low battery); nil when the player stopped it.
     static func automaticStopReason(_ recording: SessionRecording) -> String? {
         guard let kind = recording.captureEvents?.last(where: { $0.kind == .lowStorageStop || $0.kind == .lowBatteryStop })?.kind else { return nil }
+        guard verified(recording), recording.gaps.isEmpty else {
+            return kind == .lowStorageStop
+                ? String(localized: "Storage full.", table: "Capture")
+                : String(localized: "Battery almost empty.", table: "Capture")
+        }
         let end = clock(recording.durationMs ?? recording.segments.map { $0.startMs + $0.durationMs }.max() ?? 0)
         return kind == .lowStorageStop
             ? String(localized: "Storage full. Everything up to \(end) is saved.", table: "Capture")
@@ -178,26 +195,42 @@ enum CaptureRecordingCopy {
         String(localized: "Recording stopped at \(clock(interruption.startMs))\u{00A0}— Resume?", table: "Capture")
     }
 
-    static func interruptionMessage(_ interruption: CaptureInterruption) -> String {
-        let time = clock(interruption.startMs)
-        return switch interruption.reason {
-        case .thermal: String(localized: "Your phone got too hot. Everything up to \(time) is saved.", table: "Capture")
-        case .backgrounded: String(localized: "JOVRA left the screen, so the camera stopped. Everything up to \(time) is saved.", table: "Capture")
-        case .lowStorage: String(localized: "This iPhone ran out of space. Everything up to \(time) is saved.", table: "Capture")
-        case .cameraError: String(localized: "The camera stopped working. Everything up to \(time) is saved.", table: "Capture")
-        case .interruption, .userPaused, .other:
-            String(localized: "Something else needed the camera, such as a call, Siri or an alarm. Everything up to \(time) is saved.", table: "Capture")
+    struct InterruptionFeedback {
+        let message: String
+        let announcement: String
+        let confirmation: String?
+    }
+
+    /// Stop time is a clock reading. Only a confirmed checkpoint can justify a save claim.
+    static func feedback(_ interruption: CaptureInterruption, savedThroughMs: Int?, hasGaps: Bool) -> InterruptionFeedback {
+        guard let saved = savedThroughMs, saved > 0 else {
+            let empty = stopFailureMessage(.saveFailed, savedThroughMs: nil)
+            let message = interruptionMessage(interruption, status: empty)
+            return InterruptionFeedback(message: message, announcement: message, confirmation: nil)
         }
+        let time = clock(saved)
+        let confirmation = interruption.segmentFinalized
+            ? String(localized: "Segment saved · Saved through \(time)", table: "Capture") : nil
+        guard interruption.segmentFinalized, !hasGaps, saved >= interruption.startMs else {
+            let last = String(localized: "The last confirmed video ends at \(time).", table: "Capture")
+            let message = interruptionMessage(interruption, status: last)
+            return InterruptionFeedback(message: message, announcement: message, confirmation: confirmation)
+        }
+        let status = String(localized: "Everything up to \(time) is saved.", table: "Capture")
+        let spoken = String(localized: "Recording interrupted. Everything up to \(time) is saved.", table: "Capture")
+        return InterruptionFeedback(message: interruptionMessage(interruption, status: status),
+                                    announcement: spoken, confirmation: confirmation)
     }
 
-    /// The toast after a segment closes on an interruption (user story 97).
-    static func segmentSaved(_ milliseconds: Int) -> String {
-        String(localized: "Segment saved · Saved through \(clock(milliseconds))", table: "Capture")
-    }
-
-    /// Spoken politely when an interruption stops the camera.
-    static func interruptedAnnouncement(_ interruption: CaptureInterruption) -> String {
-        String(localized: "Recording interrupted. Everything up to \(clock(interruption.startMs)) is saved.", table: "Capture")
+    private static func interruptionMessage(_ interruption: CaptureInterruption, status: String) -> String {
+        switch interruption.reason {
+        case .thermal: String(localized: "Your phone got too hot. \(status)", table: "Capture")
+        case .backgrounded: String(localized: "JOVRA left the screen, so the camera stopped. \(status)", table: "Capture")
+        case .lowStorage: String(localized: "This iPhone ran out of space. \(status)", table: "Capture")
+        case .cameraError: String(localized: "The camera stopped working. \(status)", table: "Capture")
+        case .interruption, .userPaused, .other:
+            String(localized: "Something else needed the camera, such as a call, Siri or an alarm. \(status)", table: "Capture")
+        }
     }
 
     /// A recovery report names "originals/segment-0.mp4"; the player reads "Part 1".
@@ -207,6 +240,12 @@ enum CaptureRecordingCopy {
         return String(localized: "Part \(index + 1)", table: "Capture")
     }
 
-    static let savedAnnouncement = String(localized: "Recording stopped. Video saved on this iPhone.", table: "Capture")
+    static func stopAnnouncement(_ recording: SessionRecording) -> String {
+        let reason = automaticStopReason(recording)
+        if verified(recording), recording.gaps.isEmpty { return reason ?? savedAnnouncement }
+        return [reason, savedState(recording)].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private static let savedAnnouncement = String(localized: "Recording stopped. Video saved on this iPhone.", table: "Capture")
     static let deletedAnnouncement = String(localized: "Recording deleted from this iPhone.", table: "Capture")
 }

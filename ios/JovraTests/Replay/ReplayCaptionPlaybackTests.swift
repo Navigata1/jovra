@@ -36,10 +36,8 @@ final class ReplayCaptionPlaybackTests: XCTestCase {
         }
         let legacy = folder.appendingPathComponent("legacy.mov")
         let exporter = try XCTUnwrap(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
-        exporter.outputURL = legacy
-        exporter.outputFileType = .mov
-        await exporter.export()
-        guard exporter.status == .completed else { throw exporter.error ?? CocoaError(.fileWriteUnknown) }
+        try await exporter.export(to: legacy, as: .mov)
+        XCTAssertTrue(FileManager.default.isReadableFile(atPath: legacy.path))
         let library = try LocalCaptureLibrary(root: folder.appendingPathComponent("library"))
         let id = try await library.importFile(legacy, playerName: "Synthetic player")
         let model = ReplayPlaybackModel(sampleMedia: nil)

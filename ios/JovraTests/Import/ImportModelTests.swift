@@ -119,6 +119,168 @@ final class ImportModelTests: XCTestCase {
         XCTAssertEqual(sessions.map(\.id), [first.rawValue])
     }
 
+    @MainActor
+    func testReplacingAnUnresolvedDuplicateReleasesOnlyTheOldStagingFolder() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let fixture = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let original = try await library.importFile(fixture, playerName: "P")
+        let model = ImportModel()
+        let staging = root.appendingPathComponent(".files-imports")
+        var previous: String?
+        for attempt in 1...2 {
+            let done = expectation(description: "duplicate batch \(attempt)")
+            model.start([ImportItem(url: fixture, origin: .files)], intent: .practice(playerName: "P"),
+                        library: library, availability: SystemImportSourceAvailability()) { _ in done.fulfill() }
+            await fulfillment(of: [done], timeout: 30)
+            XCTAssertTrue(model.needsAttention)
+            let folders = try FileManager.default.contentsOfDirectory(atPath: staging.path)
+            XCTAssertEqual(folders.count, 1)
+            if let previous { XCTAssertFalse(folders.contains(previous)) }
+            previous = try XCTUnwrap(folders.first)
+        }
+        let opened = await model.openExisting(try XCTUnwrap(model.rows.first?.id), library: library)
+        XCTAssertEqual(opened, original)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: staging.path), [])
+    }
+
+    @MainActor
+    func testReplacingADuplicateWithAnUnsuccessfulPhotosHandoverReleasesTheCopy() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let fixture = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let original = try await library.importFile(fixture, playerName: "P")
+        let model = ImportModel()
+        let done = expectation(description: "duplicate ready")
+        model.start([ImportItem(url: fixture, origin: .files)], intent: .practice(playerName: "P"),
+                    library: library, availability: SystemImportSourceAvailability()) { _ in done.fulfill() }
+        await fulfillment(of: [done], timeout: 30)
+        XCTAssertTrue(model.needsAttention)
+        let failed = expectation(description: "Photos failed")
+        model.beginReceiving(1, library: library) {
+            model.finishReceiving(failures: 1)
+            failed.fulfill()
+        }
+        await fulfillment(of: [failed], timeout: 10)
+        XCTAssertEqual(model.rows.map(\.status), [.failed(.unreadable)])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(".files-imports").path), [])
+        let ids = try await library.sessions().map(\.id)
+        XCTAssertEqual(ids, [original.rawValue])
+    }
+
+    @MainActor
+    func testLeavingDuringPhotosHandoverRefusesALateFile() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
+        let fixture = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let folder = try ImportInbox.newFolder()
+        let received = folder.appendingPathComponent("rally.mov")
+        try FileManager.default.copyItem(at: fixture, to: received)
+        let model = ImportModel()
+        let started = expectation(description: "Photos waiting")
+        let finished = expectation(description: "hand-over finished")
+        var gate: CheckedContinuation<Void, Never>?
+        model.beginReceiving(1, library: library) {
+            await withCheckedContinuation { gate = $0; started.fulfill() }
+            model.start([ImportItem(url: received, origin: .photos)], intent: .practice(playerName: "P"),
+                        library: library, availability: SystemImportSourceAvailability(),
+                        cleanup: { ImportInbox.remove([received]) }) { session in
+                XCTAssertNil(session)
+                finished.fulfill()
+            }
+        }
+        await fulfillment(of: [started], timeout: 5)
+        await model.discardHeldCopies(library: library)
+        gate?.resume()
+        await fulfillment(of: [finished], timeout: 30)
+        let sessions = try await library.sessions()
+        XCTAssertTrue(sessions.isEmpty)
+        XCTAssertEqual(model.rows.map(\.status), [.cancelled])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    func testInboxCleanupLeavesSimilarlyNamedFoldersAlone() throws {
+        let sibling = ImportInbox.root.deletingLastPathComponent().appendingPathComponent("ImportInbox-copy-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: sibling) }
+        try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+        let outside = sibling.appendingPathComponent("original.mov")
+        let bytes = Data("synthetic original".utf8)
+        try bytes.write(to: outside)
+        let received = try ImportInbox.newFolder().appendingPathComponent("copy.mov")
+        try bytes.write(to: received)
+        ImportInbox.remove([outside, received])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: received.path))
+        XCTAssertEqual(try Data(contentsOf: outside), bytes)
+    }
+
+    func testOpeningAnotherImportScreenPreservesActivePhotosTransfers() throws {
+        ImportInbox.sweep()
+        let first = try ImportInbox.newFolder().appendingPathComponent("first.mov")
+        let second = try ImportInbox.newFolder().appendingPathComponent("second.mov")
+        defer { ImportInbox.remove([first, second]) }
+        try Data([1]).write(to: first)
+        try Data([2]).write(to: second)
+        ImportInbox.sweep()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+    }
+
+    func testFailedPhotosCopyLeavesNoNewFolder() throws {
+        let active = try ImportInbox.newFolder().appendingPathComponent("active.mov")
+        defer { ImportInbox.remove([active]) }
+        let before = try FileManager.default.contentsOfDirectory(atPath: ImportInbox.root.path)
+        XCTAssertThrowsError(try ImportInbox.copyReceivedFile(active.deletingLastPathComponent().appendingPathComponent("missing.mov")))
+        let after = try FileManager.default.contentsOfDirectory(atPath: ImportInbox.root.path)
+        XCTAssertEqual(Set(after), Set(before))
+    }
+
+    func testLaunchSweepRemovesOnlyAbandonedTransferFolders() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let previous = root.appendingPathComponent(UUID().uuidString)
+        let other = root.appendingPathComponent("other")
+        let file = root.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: previous, withIntermediateDirectories: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data([1]).write(to: file)
+        ImportInbox.removeAbandonedFolders(in: root)
+        XCTAssertFalse(fm.fileExists(atPath: previous.path))
+        XCTAssertTrue(fm.fileExists(atPath: other.path))
+        XCTAssertTrue(fm.fileExists(atPath: file.path))
+    }
+
+    func testRedirectedInboxCannotCreateOrRemoveTransferFolders() throws {
+        let fm = FileManager.default
+        let parent = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: parent) }
+        let unrelated = parent.appendingPathComponent("other")
+        let original = unrelated.appendingPathComponent(UUID().uuidString)
+        let inbox = parent.appendingPathComponent("redirected")
+        try fm.createDirectory(at: original, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: inbox, withDestinationURL: unrelated)
+        ImportInbox.removeAbandonedFolders(in: inbox)
+        XCTAssertThrowsError(try ImportInbox.newFolder(in: inbox))
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: unrelated.path), [original.lastPathComponent])
+    }
+
+    func testInboxCleanupRefusesAReplacedTransferFolder() throws {
+        let fm = FileManager.default
+        let folder = try ImportInbox.newFolder()
+        let moved = folder.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+        try fm.moveItem(at: folder, to: moved)
+        defer { try? fm.removeItem(at: moved) }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: folder) }
+        let replacement = folder.appendingPathComponent("copy.mov")
+        try Data([1]).write(to: replacement)
+        ImportInbox.remove([replacement])
+        XCTAssertTrue(fm.fileExists(atPath: replacement.path))
+    }
+
     /// Process death mid-import, simulated in process: the first library's import is frozen with its staged
     /// copy and document on disk (never published); a second library on the same root is the relaunch.
     func testRelaunchAfterDeathMidImportLeavesTheCompletedSessionAndNoPartialFolder() async throws {
@@ -173,7 +335,7 @@ final class ImportModelTests: XCTestCase {
         let waiting = expectation(description: "hand-over waiting")
         var handOverSawCancellation = false
         var single: SessionID?? = .none
-        model.beginReceiving(2) {
+        model.beginReceiving(2, library: library) {
             await withCheckedContinuation { gate = $0; waiting.fulfill() }
             handOverSawCancellation = Task.isCancelled
             // The picker finished one item and failed the other anyway; the screen hands over what it has.
@@ -200,10 +362,13 @@ final class ImportModelTests: XCTestCase {
 
     /// A hand-over cancelled before any item arrived ends as cancelled rows, not as failures.
     @MainActor
-    func testCancelBeforeAnyPhotosItemArrivesShowsCancelledRows() async {
+    func testCancelBeforeAnyPhotosItemArrivesShowsCancelledRows() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try LocalCaptureLibrary(root: root)
         let model = ImportModel()
         let done = expectation(description: "done")
-        model.beginReceiving(1) {
+        model.beginReceiving(1, library: library) {
             model.finishReceiving(failures: 1)
             done.fulfill()
         }
