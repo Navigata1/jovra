@@ -133,13 +133,18 @@ struct SessionCardPresentation: Equatable, Sendable {
         // The engine writes hyphens; the card sets scores with en dashes ("6–4 6–3", screen spec S08).
         scoreline = entry.scoreline.map { $0.replacingOccurrences(of: "-", with: "\u{2013}") }
         var parts: [String] = []
-        if let date = entry.createdAt { parts.append(Self.date(date, calendar: calendar, now: now, locale: locale)) }
+        if let date = entry.displayDate {
+            parts.append(Self.date(date, calendar: calendar, now: now, locale: locale))
+        } else if entry.importSource != nil {
+            parts.append(String(localized: "Date not in file", table: "Sessions.Import"))
+        }
         if let ms = entry.durationMs, ms > 0 {
             // Under a minute the compact label would say "0 min"; a short recording states its seconds.
             parts.append(ms < 60_000 ? String(localized: "\(ms / 1000) sec", table: "Sessions.Library", comment: "Duration under a minute")
                                      : DurationLabel.compact(seconds: Double(ms) / 1000))
         }
         parts.append(Self.kind(entry))
+        if let source = entry.importSource { parts.append(source.displayName) }
         metadata = parts.joined(separator: " · ")
         // A session with nothing stored here (sample, archived-only) states no size rather than "Zero KB".
         storage = entry.bytes.flatMap { bytes in

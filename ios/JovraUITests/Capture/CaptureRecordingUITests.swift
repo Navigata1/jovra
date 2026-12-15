@@ -482,7 +482,25 @@ final class CaptureRecordingUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             field.tap()
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + title)
-            app.buttons["capture.details.done"].tap()
+            let done = app.buttons["capture.details.done"]
+            XCTAssertTrue(done.isHittable, "Done stays visible while editing the title")
+            let keyboard = app.keyboards.firstMatch
+            #if targetEnvironment(simulator)
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Exercise the iPad software keyboard")
+                // During presentation the final AX frames can precede the rendered keyboard.
+                waitForScrollingToSettle(keyboard)
+                XCTAssertTrue(keyboard.keys.firstMatch.isHittable)
+                XCTAssertTrue(done.isHittable)
+                attachScreenshot(app, name: "capture-ipad-title-keyboard")
+            }
+            #endif
+            if keyboard.exists {
+                XCTAssertFalse(keyboard.frame.isEmpty)
+                XCTAssertFalse(keyboard.frame.intersects(done.frame), "The keyboard covers the Done button")
+            }
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5), "The edit sheet must actually dismiss")
             XCTAssertTrue(app.staticTexts["capture.draft.title"].waitForExistence(timeout: 5))
             XCTAssertEqual(app.staticTexts["capture.draft.title"].label, title)
         }

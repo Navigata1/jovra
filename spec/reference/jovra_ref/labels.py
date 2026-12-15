@@ -118,7 +118,8 @@ def counts(labels: dict) -> dict:
             "strokes": sum(1 for h in labels["hits"] if h.get("stroke") is not None),
             "bounces": len(labels["bounces"]),
             "rallies": sum(1 for r in labels["rallies"] if r["end"] is not None),
-            "cameraPositions": len(labels["cameraPositions"])}
+            "cameraPositions": sum(1 for position in labels["cameraPositions"]
+                                   if any(point is not None for point in position["corners"]["points"]))}
 
 
 def label_problems(labels: dict) -> list[str]:

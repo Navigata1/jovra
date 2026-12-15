@@ -37,7 +37,17 @@ public protocol CaptureSource: Sendable {
     func prepare(preset: CapturePreset, microphone: SessionRecordingMicrophone) async throws -> CaptureSourceFormat
     func start(at sessionTime: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
                onFailure: @escaping @Sendable (any Error) -> Void) async throws
+    func start(at sessionTime: CMTime, setupDelay: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
+               onFailure: @escaping @Sendable (any Error) -> Void) async throws
     func stop() async
+}
+public extension CaptureSource {
+    // Virtual sources already own their timelines. The physical adapter combines
+    // journal setup and camera startup before applying its one-frame allowance.
+    func start(at sessionTime: CMTime, setupDelay: CMTime, onSample: @escaping @Sendable (CaptureSample) throws -> Void,
+               onFailure: @escaping @Sendable (any Error) -> Void) async throws {
+        try await start(at: sessionTime, onSample: onSample, onFailure: onFailure)
+    }
 }
 public protocol RecordingSink: Sendable {
     func saveRecording(sessionID: String, recording: SessionRecording, marks: [SessionMark]) async throws
