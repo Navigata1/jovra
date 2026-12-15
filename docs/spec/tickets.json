@@ -1597,7 +1597,8 @@
         "ios/Packages/JovraMedia/Sources/JovraMedia/Analysis/Audio",
         "spec/benchmarks/audio",
         "spec/contracts/capability-registry.v1.json (status values only)",
-        "ios/Jovra/Features/Processing/Analyzers/Audio"
+        "ios/Jovra/Features/Processing/Analyzers/Audio",
+        "ios/Jovra/Features/Replay/Rallies"
       ],
       "size": "L",
       "user_stories": [
