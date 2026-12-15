@@ -102,10 +102,11 @@ struct LaunchConfigurationTests {
     func reportsProblems(arguments: [String], problem: String) {
         let configuration = LaunchConfiguration(arguments: ["Jovra"] + arguments)
         #if !DEBUG
-        if arguments.first == "-processingAnalyzer" || arguments.first == "-processingDevice" {
+        if ["-processingAnalyzer", "-processingDevice", "-rallyTimeline"].contains(arguments.first) {
             #expect(configuration.problems.isEmpty)
             #expect(configuration.processingAnalyzer == nil)
             #expect(configuration.processingDevice == nil)
+            #expect(configuration.rallyTimeline == nil)
             return
         }
         #endif
