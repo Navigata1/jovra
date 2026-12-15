@@ -34,7 +34,7 @@ enum LibraryListing {
         return entries
             .filter { filter.includes($0.kind) && (query.isEmpty || matches($0, query)) }
             .sorted { lhs, rhs in
-                let (left, right) = (lhs.createdAt ?? .distantPast, rhs.createdAt ?? .distantPast)
+                let (left, right) = (lhs.sortDate ?? .distantPast, rhs.sortDate ?? .distantPast)
                 return left == right ? lhs.id < rhs.id : left > right
             }
     }

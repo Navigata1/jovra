@@ -91,12 +91,44 @@ final class StartupRecoveryTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: journalURL), journalBytes)
         let receipt = folder.appendingPathComponent("capture-recovery.json")
         let receiptBytes = try Data(contentsOf: receipt)
+        // The receipt alone is insufficient if the original vanished before queue admission.
+        try FileManager.default.removeItem(at: movieURL)
+        let missing = try LocalCaptureLibrary(root: root)
+        let missingJob = try await missing.processing().job(id.rawValue)
+        XCTAssertNil(missingJob)
+        let afterMissing = try await missing.load(id)
+        XCTAssertEqual(afterMissing, recovered)
+        var differentBytes = movie
+        differentBytes[0] ^= 1
+        try differentBytes.write(to: movieURL, options: .atomic)
+        let replaced = try LocalCaptureLibrary(root: root)
+        let replacedJob = try await replaced.processing().job(id.rawValue)
+        XCTAssertNil(replacedJob, "A same-size replacement is not the recovered original")
+        try movie.write(to: movieURL, options: .atomic)
+
         let third = try LocalCaptureLibrary(root: root)
         let again = await third.reconcileAtStartup()
         XCTAssertEqual(again, .init(refused: 1), "Already saved journals are not decoded again")
         let repeated = try await third.load(id)
         XCTAssertEqual(repeated, recovered)
         XCTAssertEqual(try Data(contentsOf: receipt), receiptBytes)
+
+        // The previous launch ended after adoption, before it ever opened the queue.
+        async let firstOpen = third.processing()
+        async let concurrentOpen = third.processing()
+        let (queue, other) = try await (firstOpen, concurrentOpen)
+        XCTAssertTrue(queue === other)
+        let job = await queue.job(id.rawValue)
+        XCTAssertEqual(job?.originalSaved, true)
+        XCTAssertEqual(job?.prepareReplay.status, .queued)
+        XCTAssertEqual(job?.analyze.status, .queued)
+        let refused = await queue.job(unfinishedID.rawValue)
+        XCTAssertNil(refused, "A refused journal cannot become processing work")
+        let queued = try await third.load(id)
+        XCTAssertEqual(queued.analysis?.state, .queued)
+        XCTAssertEqual(queued.review, before.review)
+        XCTAssertEqual(queued.recording, recovered.recording)
+        XCTAssertEqual(try Data(contentsOf: movieURL), movie)
     }
 
     @MainActor
@@ -136,6 +168,12 @@ final class StartupRecoveryTests: XCTestCase {
         let playableBytes = try Data(contentsOf: playable)
 
         let reopened = try LocalCaptureLibrary(root: root)
+        // The scheduler can arrive before the root view asks for its recovery report.
+        let queue = try await reopened.processing()
+        let job = await queue.job(id.rawValue)
+        XCTAssertEqual(job?.originalSaved, true)
+        XCTAssertEqual(job?.prepareReplay.status, .queued)
+        XCTAssertEqual(job?.analyze.status, .queued)
         let summary = await reopened.reconcileAtStartup()
         XCTAssertEqual(summary.partiallyRecovered, 1)
         XCTAssertEqual([summary.recovered, summary.refused], [0, 0])
@@ -163,6 +201,8 @@ final class StartupRecoveryTests: XCTestCase {
         let third = try LocalCaptureLibrary(root: root)
         let repeatSummary = await third.reconcileAtStartup()
         XCTAssertEqual(repeatSummary, .init(), "An unchanged partial recovery must not announce again")
+        let persisted = try await third.processing().job(id.rawValue)
+        XCTAssertEqual(persisted, job)
         let repeated = try await third.load(id)
         XCTAssertEqual(repeated, recovered)
         XCTAssertEqual(try urls.map { try Data(contentsOf: $0) }, bytes)

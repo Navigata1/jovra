@@ -29,6 +29,24 @@ public struct MediaAdoptionWitness: Sendable {
         self.directory = directory; self.files = files; self.absentPaths = absentPaths
     }
 
+    /// Rebuild the witness when the app quit between adopting a recording and queuing it.
+    /// Only the verified, kept originals are needed. Stream their bytes without decoding again.
+    public static func recheckRecoveredOriginals(_ segments: [SessionSegment], in folder: URL) async throws -> Self {
+        let directory = try DurableDirectory.identity(of: folder)
+        let originals = RecoveryFiles(folder: folder)
+        var identities: [String: MediaFileIdentity] = [:]
+        guard !segments.isEmpty else { throw RecoveryError.noVideo }
+        for segment in segments {
+            let file = segment.file
+            guard segment.finalized, identities[file.path] == nil else { throw RecoveryError.invalidJournal }
+            let (fingerprint, _, identity) = try originals.readOwnedOriginal(file.path)
+            guard fingerprint.bytes > 0, fingerprint.bytes == file.bytes,
+                  fingerprint.sha256 == file.sha256 else { throw RecoveryError.changedFile }
+            identities[file.path] = identity
+        }
+        return Self(directory: directory, files: identities)
+    }
+
     /// A cheap final check within the store transaction, after the scanner decoded and hashed the files.
     public func verify(in folder: URL) throws {
         guard try DurableDirectory.identity(of: folder) == directory else { throw RecoveryError.changedFile }

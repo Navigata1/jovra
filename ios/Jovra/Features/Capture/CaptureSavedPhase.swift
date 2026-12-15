@@ -1,7 +1,7 @@
 import JovraCore
 import SwiftUI
 
-/// The saved phase: shown only after the shared library acknowledged the recording, so "saved" is a fact.
+/// The library can acknowledge a partial journal without verifying any video.
 struct CaptureSavedPhase: View {
     var recording: SessionRecording
     var isFixture: Bool
@@ -10,49 +10,58 @@ struct CaptureSavedPhase: View {
     var openLibrary: () -> Void
     var done: () -> Void
 
+    private var verified: Bool { CaptureRecordingCopy.verified(recording) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.x2) {
             if isFixture { SampleBadge(onForest: true).accessibilityIdentifier("capture.sample") }
             Label {
-                Text(verbatim: CaptureRecordingCopy.savedOnDevice).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: verified ? CaptureRecordingCopy.savedOnDevice : CaptureRecordingCopy.savedState(recording))
+                    .fixedSize(horizontal: false, vertical: true)
             } icon: {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.jovra(.positiveInk)).accessibilityHidden(true)
+                Image(systemName: verified ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(.jovra(verified ? .positiveInk : .attentionInk))
+                    .accessibilityHidden(true)
             }
             .font(.jovraHeadline)
             .foregroundStyle(.jovra(.textPrimary))
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("capture.saved")
-            VStack(alignment: .leading, spacing: Space.x1) {
-                if let last = recording.segments.last(where: \.finalized) {
-                    Text(verbatim: CaptureRecordingCopy.savedThrough(last.startMs + last.durationMs))
-                        .font(.body.monospacedDigit())
-                        .foregroundStyle(.jovra(.textPrimary))
-                        .accessibilityIdentifier("capture.saved.duration")
+            .accessibilityIdentifier(verified ? "capture.saved" : "capture.unverified")
+            if verified || !recording.gaps.isEmpty || CaptureRecordingCopy.automaticStopReason(recording) != nil {
+                VStack(alignment: .leading, spacing: Space.x1) {
+                    if verified, let last = recording.segments.last {
+                        Text(verbatim: CaptureRecordingCopy.savedThrough(last.startMs + last.durationMs))
+                            .font(.body.monospacedDigit())
+                            .foregroundStyle(.jovra(.textPrimary))
+                            .accessibilityIdentifier("capture.saved.duration")
+                    }
+                    // The engine stopped by itself (storage or battery): say why, from the stored capture events.
+                    if let reason = CaptureRecordingCopy.automaticStopReason(recording) {
+                        Text(verbatim: reason)
+                            .font(.jovraBody.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.jovra(.textPrimary))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("capture.saved.reason")
+                    }
+                    if verified {
+                        Text(verbatim: CaptureRecordingCopy.savedState(recording))
+                            .font(.jovraBody)
+                            .foregroundStyle(.jovra(.textSecondary))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("capture.saved.state")
+                    }
+                    CaptureGapList(gaps: recording.gaps, ink: .textSecondary)
                 }
-                // The engine stopped by itself (storage or battery): say why, from the stored capture events.
-                if let reason = CaptureRecordingCopy.automaticStopReason(recording) {
-                    Text(verbatim: reason)
-                        .font(.jovraBody.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.jovra(.textPrimary))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("capture.saved.reason")
-                }
-                Text(verbatim: CaptureRecordingCopy.savedState(recording))
-                    .font(.jovraBody)
-                    .foregroundStyle(.jovra(.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("capture.saved.state")
-                CaptureGapList(gaps: recording.gaps, ink: .textSecondary)
+                .jovraCard()
             }
-            .jovraCard()
-            if let seeProcessing {
+            if verified, let seeProcessing {
                 Button(String(localized: "See processing", table: "Processing"), action: seeProcessing)
                     .buttonStyle(JovraButtonStyle(kind: .accent, fullWidth: true))
                     .accessibilityIdentifier("capture.processing")
             }
             Button(String(localized: "Open library", table: "Sessions.Library"), action: openLibrary)
-                .buttonStyle(JovraButtonStyle(kind: seeProcessing == nil ? .accent : .secondary, fullWidth: true))
+                .buttonStyle(JovraButtonStyle(kind: !verified || seeProcessing == nil ? .accent : .secondary, fullWidth: true))
                 .accessibilityIdentifier("capture.openLibrary")
             Button(String(localized: "Done", table: "Capture"), action: done)
                 .buttonStyle(.jovraSecondary)

@@ -35,6 +35,15 @@ def human_labels(recording_sha256, seconds=120, hits=3):
 
 
 class FixturesAreChecked(unittest.TestCase):
+    def test_all_hidden_camera_positions_do_not_satisfy_the_corner_target(self):
+        doc = copy.deepcopy(cases.L01_LABELS)
+        hidden = doc['cameraPositions'][0]
+        hidden['corners']['points'] = [None] * 4
+        doc['cameraPositions'] = [hidden]
+        self.assertEqual(labels.counts(doc)['cameraPositions'], 0)
+        hidden['corners']['points'][0] = {'x': 0.25, 'y': 0.30}
+        self.assertEqual(labels.counts(doc)['cameraPositions'], 1)
+
     def test_committed_fixtures_reproduce(self):
         names = sorted(p.name for p in FIXTURES.glob('L*.json'))
         self.assertEqual(names, ['L01-every-kind-both-splits.json', 'L02-undefined-and-open.json'])

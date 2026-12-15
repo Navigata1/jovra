@@ -58,7 +58,14 @@ did, or why it did nothing.
 The quick way through a match: **N** jumps to the next sound that might be a hit. If it is one, step to the contact
 frame and press **H** or **J**, then its stroke number; if it is not (a bounce, a footstep, the next court), press
 **R**, which also moves on. **N** again leaves a candidate undecided for later. Mark bounces as you pass them. Mark the
-four corners once, and again after **M** wherever the camera was moved.
+four corners once, and again after **M** wherever the camera was moved. Use **V** only for corners
+you cannot see. A position with all four corners hidden can be saved, but does not count toward the
+camera-position target. Mark every visible corner. This count alone does not prove calibration accuracy.
+
+When filling a gap before an existing rally, finish the new rally with **]**. The file format only allows
+an unfinished rally at the end. Other labels still save while the earlier start is pending, and the window
+keeps showing unsaved changes until you complete or undo it. Opening another video, closing or quitting
+asks what to do with unsaved work. Cancel keeps the current recording and its undo history.
 
 **N**, **P**, **.** and **,** go on from the candidate or label they last reached, so pressing one of them several
 times walks the recording without waiting for each frame; **.** and **,** show the labelled frame itself and, where a
