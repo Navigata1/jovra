@@ -22,6 +22,13 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
     private var reportOrigin: CMTime?
     private var lastVideoEnd = CMTime.zero
     private var bytes = 0
+    private var missingOutput = false
+
+    /// A failed journal checkpoint can leave a complete movie. Never promote an
+    /// encoder failure, a short write or a decodable prefix after lost output.
+    var completedOutputBytes: Int? {
+        lock.withLock { writer.status == .completed && !missingOutput && bytes > 0 ? bytes : nil }
+    }
 
     init(url: URL, segment: SessionSegment, preset: CapturePreset, format: CaptureSourceFormat,
          sessionStart: CMTime, journal: CaptureJournal, startWriting: (AVAssetWriter) -> Bool) throws {
@@ -129,11 +136,17 @@ final class CaptureSegmentWriter: NSObject, AVAssetWriterDelegate, @unchecked Se
     func assetWriter(_ writer: AVAssetWriter, didOutputSegmentData segmentData: Data,
                      segmentType: AVAssetSegmentType, segmentReport: AVAssetSegmentReport?) {
         lock.withLock {
-            guard failure == nil else { return }
+            guard failure == nil else { missingOutput = true; return }
             do {
                 try handle.write(contentsOf: segmentData)
-                try synchronizeMediaLocation()
                 bytes += segmentData.count
+            } catch {
+                missingOutput = true
+                failure = error
+                return
+            }
+            do {
+                try synchronizeMediaLocation()
                 if let report = segmentReport?.trackReports.first(where: { $0.mediaType == .video }),
                    report.earliestPresentationTimeStamp.isNumeric, report.duration.isNumeric {
                     if reportOrigin == nil { reportOrigin = report.earliestPresentationTimeStamp }
