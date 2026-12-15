@@ -70,8 +70,8 @@ public final class CaptureJournal: @unchecked Sendable {
                   !parts.contains(""), segment.width > 0, segment.height > 0,
                   segment.frameRate.num > 0, segment.frameRate.den > 0 else { throw CaptureJournalError.invalidSegment }
             if let gap {
-                guard let previous = state.segments.last,
-                      Decimal(gap.startMs) >= Decimal(previous.startMs) + Decimal(previous.durationMs),
+                let previousEnd = state.segments.last.map { Decimal($0.startMs) + Decimal($0.durationMs) } ?? 0
+                guard Decimal(gap.startMs) >= previousEnd,
                       state.gaps.last.map({ gap.startMs >= $0.endMs }) ?? true,
                       gap.endMs == segment.startMs, gap.endMs >= gap.startMs else {
                     throw CaptureJournalError.invalidGap
@@ -81,6 +81,23 @@ public final class CaptureJournal: @unchecked Sendable {
             state.segments.append(segment)
         }
     }
+    /// Resolve an intent before creating its file. A nil start withdraws an attempt that
+    /// never received video. A late start and its uncovered interval must commit together.
+    public func resolveEmptySegment(_ segment: SessionSegment, firstPictureMs: Int?) throws {
+        try update { state in
+            guard state.segments.indices.last == segment.index, state.segments.last == segment, !segment.finalized,
+                  segment.durationMs == 0, segment.file.bytes == nil else { throw CaptureJournalError.invalidSegment }
+            guard let firstPictureMs else {
+                state.segments.removeLast()
+                return
+            }
+            guard firstPictureMs > segment.startMs,
+                  state.gaps.last.map({ $0.endMs <= segment.startMs }) ?? true else { throw CaptureJournalError.invalidGap }
+            state.gaps.append(SessionGap(startMs: segment.startMs, endMs: firstPictureMs, reason: .other))
+            state.segments[segment.index].startMs = firstPictureMs
+        }
+    }
+
     public func confirmDurableMedia(segmentID: String, segmentDurationMs: Int, sessionTime: MediaTime, bytes: Int) throws {
         try update { state in
             guard let index = state.segments.firstIndex(where: { $0.id == segmentID }) else { throw CaptureJournalError.unknownSegment }

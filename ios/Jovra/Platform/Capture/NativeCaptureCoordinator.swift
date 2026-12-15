@@ -59,6 +59,7 @@ final class NativeCaptureCoordinator {
     private var isRefreshingBudget = false
 
     var isFixture: Bool { source.mode == .simulatorFixture }
+    let previewConnection = CapturePreviewConnection()
     var previewSession: AVCaptureSession? { (source as? CameraSource)?.previewSession }
 
     /// A transition or the engine's own reaction to a budget reading is in flight, so a stopped engine
