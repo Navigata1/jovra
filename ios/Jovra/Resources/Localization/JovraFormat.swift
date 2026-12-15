@@ -58,6 +58,14 @@ enum JovraFormat {
         (Double(value) / 100).formatted(FloatingPointFormatStyle<Double>.Percent(locale: locale).precision(.fractionLength(0)))
     }
 
+    /// A short length with tenths, "8.4s" / "8,4 s", for a rally or the time between two hits.
+    static func seconds(ms: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        Measurement(value: Double(max(0, ms)) / 1_000, unit: UnitDuration.seconds).formatted(
+            .measurement(width: .narrow, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1)))
+                .locale(locale)
+        )
+    }
+
     /// "104 mph", "167 km/h": whole units, in the unit given.
     static func speed(_ value: Double, unit: UnitSpeed, locale: Locale = .autoupdatingCurrent) -> String {
         Measurement(value: value, unit: unit).formatted(

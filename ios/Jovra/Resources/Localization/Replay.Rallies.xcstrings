@@ -1,0 +1,315 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ · %@ · %@ between hits": {
+      "comment": "A rally's hits, its length and the mean time between two hits: 7 hits · 8.4s · 1.4s between hits",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@ between hits"
+          }
+        }
+      }
+    },
+    "%lld hits": {
+      "comment": "How many hits a rally has",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld hit"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld hits"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Confirm rally": {
+      "comment": "Button: every hit in this rally that is not rejected is right",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm rally"
+          }
+        }
+      }
+    },
+    "Confirmed": {
+      "comment": "VoiceOver value of a hit the player confirmed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed"
+          }
+        }
+      }
+    },
+    "Couldn't find the hits. Your video and points are unchanged.": {
+      "comment": "Rally timeline after a failure",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't find the hits. Your video and points are unchanged."
+          }
+        }
+      }
+    },
+    "Couldn't save that. Try again.": {
+      "comment": "A decision on a hit could not be saved",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save that. Try again."
+          }
+        }
+      }
+    },
+    "Find each hit by its sound. Your video stays on this device.": {
+      "comment": "Rally timeline before the recording has been listened to",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find each hit by its sound. Your video stays on this device."
+          }
+        }
+      }
+    },
+    "Find rallies": {
+      "comment": "Button: listens to the recording for hits",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find rallies"
+          }
+        }
+      }
+    },
+    "Finding hits · %@": {
+      "comment": "Progress while listening; the argument is a percentage",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding hits · %@"
+          }
+        }
+      }
+    },
+    "Hit %@, %@ into the rally": {
+      "comment": "VoiceOver label of a hit: its number and when it came",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hit %1$@, %2$@ into the rally"
+          }
+        }
+      }
+    },
+    "Hits in this rally": {
+      "comment": "VoiceOver label of the row of hits",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hits in this rally"
+          }
+        }
+      }
+    },
+    "Low battery. Plug in to continue.": {
+      "comment": "Shown while finding hits is held because the battery is low",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low battery. Plug in to continue."
+          }
+        }
+      }
+    },
+    "Next rally": {
+      "comment": "Button label for VoiceOver",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next rally"
+          }
+        }
+      }
+    },
+    "No rallies found. The hits may be too quiet, or other sounds too loud.": {
+      "comment": "Rally timeline when nothing was found",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No rallies found. The hits may be too quiet, or other sounds too loud."
+          }
+        }
+      }
+    },
+    "Not a hit": {
+      "comment": "Button and VoiceOver value: this sound was not a hit",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a hit"
+          }
+        }
+      }
+    },
+    "Not checked": {
+      "comment": "VoiceOver value of a hit the player has not decided on",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not checked"
+          }
+        }
+      }
+    },
+    "Previous rally": {
+      "comment": "Button label for VoiceOver",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous rally"
+          }
+        }
+      }
+    },
+    "Put back": {
+      "comment": "Button: counts a sound as a hit again",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put back"
+          }
+        }
+      }
+    },
+    "Rallies": {
+      "comment": "Card title in Replay: the rallies found in this recording",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rallies"
+          }
+        }
+      }
+    },
+    "Rallies in this recording": {
+      "comment": "VoiceOver label of the overview of every rally",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rallies in this recording"
+          }
+        }
+      }
+    },
+    "Rally %@ of %@": {
+      "comment": "Which rally is on screen: its number and how many there are",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "Rally %@ of %@, %@": {
+      "comment": "VoiceOver value of the overview: the rally's number, how many there are, and its summary",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally %1$@ of %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Sound, %@ into the rally": {
+      "comment": "VoiceOver label of a sound the player said is not a hit",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound, %@ into the rally"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "comment": "Button: stops listening; it can go on later",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "This session was recorded without audio, so its hits can't be found.": {
+      "comment": "Rally timeline when the recording has no sound",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This session was recorded without audio, so its hits can't be found."
+          }
+        }
+      }
+    },
+    "Try again": {
+      "comment": "Button: listens again after a failure",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "Waiting for your iPhone to cool down": {
+      "comment": "Shown while finding hits is held because the phone is too hot",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for your iPhone to cool down"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

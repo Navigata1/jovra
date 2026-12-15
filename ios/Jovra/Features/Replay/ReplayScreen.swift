@@ -6,7 +6,7 @@ import SwiftUI
 /// S10 Smart replay and point correction (reference 10): the video with the scoreboard from the fold, the event
 /// timeline, T14's jog strip and transport, filter chips and the current point card with one-tap winner correction.
 /// Later tickets extend it through `Extensions/` (transport slot, timeline decorations, video overlay, toolbar
-/// presenters) and never edit this file.
+/// presenters, sections) and never edit this file.
 struct ReplayScreen: View {
     nonisolated static let isPlaceholder = false
     var request: ReplayRequest
@@ -323,6 +323,7 @@ struct ReplayScreen: View {
             }
             if let player = playback.fallbackPlayer { fallbackTransport(player).padding(.top, Space.x2) }
             if playback.segments.count > 1 { segmentPicker.padding(.top, Space.x2) }
+            ReplaySections(context: context, seek: seekSession(to:))
             filterChips.padding(.top, Space.x3)
             pointSection.padding(.top, Space.x2)
             if review.document != nil {

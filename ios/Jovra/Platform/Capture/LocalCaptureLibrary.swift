@@ -160,6 +160,11 @@ actor LocalCaptureLibrary: RecordingSink {
         root.appendingPathComponent("analysis", isDirectory: true).appendingPathComponent(id.rawValue, isDirectory: true)
     }
 
+    /// The player's verdicts on the session's hits. Outside `analysis`, which a new run may empty.
+    func hitReviewFile(_ id: SessionID) -> URL {
+        root.appendingPathComponent("hit-reviews", isDirectory: true).appendingPathComponent(id.rawValue + ".json")
+    }
+
     /// The session's saved recording as JovraVision reads it: every finalized segment on the session timeline.
     func analysisSources(_ id: SessionID) async throws -> [RecordingWindowReader.Source] {
         let document = try await store.load(id.rawValue)
@@ -278,6 +283,13 @@ actor LocalCaptureLibrary: RecordingSink {
         try await purge(id)
     }
 
+    /// What JOVRA keeps beside a session folder goes when the session does.
+    private func removeDerivedFiles(_ id: SessionID) throws {
+        for url in [analysisFolder(id), hitReviewFile(id)] where FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
     // MARK: Library (T20)
 
     /// Every session the library shows, those in Trash and the documents set aside in quarantine. Read from the
@@ -310,6 +322,7 @@ actor LocalCaptureLibrary: RecordingSink {
         try await changeLibrary(id) {
             let confirmation = try await store.purgeConfirmation(for: id.rawValue)
             try await store.purge(id.rawValue, confirmation: confirmation)
+            try removeDerivedFiles(id)
         }
     }
 

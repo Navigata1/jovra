@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Foundation
 import JovraCore
 import JovraVision
@@ -57,6 +58,42 @@ import Testing
         #expect(audio.start == (try MediaTime(value: 1_000_000, timescale: 1_000_000)))
         #expect(audio.samples.count == 24_000)
         #expect(audio.samples.allSatisfy { $0.isFinite && abs($0) <= 1.0001 })
+    }
+
+    /// A camera's sound can start a little after its picture. Its samples must keep their own times.
+    @available(macOS 15, iOS 18, *)
+    @Test func soundThatStartsAfterThePictureIsNotMovedForward() async throws {
+        let original = AVURLAsset(url: try Fixture.url()), late = CMTime(value: 300, timescale: 1_000)
+        let length = CMTime(value: 3, timescale: 1)
+        let composition = AVMutableComposition()
+        for (type, start) in [(AVMediaType.video, CMTime.zero), (.audio, late)] {
+            let source = try #require(try await original.loadTracks(withMediaType: type).first)
+            let track = try #require(composition.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid))
+            try track.insertTimeRange(CMTimeRange(start: .zero, duration: length), of: source, at: start)
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let export = try #require(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
+        try await export.export(to: file, as: .mov)
+
+        let window = AnalysisWindow(index: 0, segment: 0, startMs: 0, endMs: 2_500)
+        let plain = try await RecordingWindowReader.open([.init(url: try Fixture.url(), startMs: 0, durationMs: 3_000)])
+        let shifted = try await RecordingWindowReader.open([.init(url: file, startMs: 0, durationMs: 3_000)])
+        /// Loudness per millisecond. The delay is the shift that lines the two readings up best; one loudest
+        /// sample is not enough, because the fixture's peaks are nearly equal and another decoder picks another.
+        func loudness(_ reader: RecordingWindowReader) async throws -> [Float] {
+            let samples = try #require(try await reader.audio(in: window)).samples
+            return stride(from: 0, to: samples.count - 47, by: 48).map { start in
+                samples[start..<start + 48].reduce(0) { $0 + abs($1) }
+            }
+        }
+        let before = try await loudness(plain), after = try await loudness(shifted)
+        func mismatch(_ delay: Int) -> Float {
+            zip(before, after.dropFirst(delay)).reduce(0) { $0 + abs($1.0 - $1.1) }
+        }
+        let delay = try #require((0...1_000).min { mismatch($0) < mismatch($1) })
+        #expect(abs(delay - 300) <= 2, "the sound moved by \(delay) ms instead of 300 ms")
+        #expect(mismatch(300) < mismatch(0) / 4, "300 ms: \(mismatch(300)), 0 ms: \(mismatch(0))")
     }
 
     @Test(arguments: [(true, 0), (false, -1), (false, 1), (false, Int.min), (false, Int.max)])

@@ -251,6 +251,7 @@ extension XCTestCase {
             for _ in 0..<3 { scrollView.swipeDown(velocity: .fast) }
             return
         }
+        var startY = 0.2
         for _ in 0..<12 {
             // A short allowance starts the pan recognizer; stop before a second pull at the top.
             let remaining = scrollView.frame.minY - foregroundTitle.frame.minY
@@ -259,10 +260,13 @@ extension XCTestCase {
             // Replay has a full-width jog control and timeline in the middle of its pane.
             // Use its padded trailing gutter so a vertical pan cannot scrub the recording.
             let panX: CGFloat = scrollView.identifier == "replay.scroll" ? 0.97 : 0.5
-            let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: panX, dy: 0.2))
+            let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: panX, dy: startY))
+            let before = foregroundTitle.frame.minY
             start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
                         withVelocity: .slow, thenHoldForDuration: 0.1)
             waitForScrollingToSettle(foregroundTitle)
+            // The jog control takes a pan that starts beside it, gutter included. Start the next one at another height.
+            if abs(foregroundTitle.frame.minY - before) < 1 { startY = startY == 0.2 ? 0.35 : 0.2 }
         }
         XCTFail("Foreground scroll did not reach its top boundary")
     }
