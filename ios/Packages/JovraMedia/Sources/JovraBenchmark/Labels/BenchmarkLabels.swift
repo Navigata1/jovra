@@ -152,6 +152,21 @@ public struct BenchmarkLabels: Codable, Hashable, Sendable {
         /// Four entries in `order`; nil where a corner is hidden or outside the picture.
         public let points: [ImagePoint?]
 
+        public init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            guard try values.decode(String.self, forKey: .court) == Self.court,
+                  try values.decode(String.self, forKey: .order) == Self.order else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                                                        debugDescription: "Unexpected court or corner order"))
+            }
+            let points = try values.decode([ImagePoint?].self, forKey: .points)
+            guard points.count == 4 else {
+                throw DecodingError.dataCorruptedError(forKey: .points, in: values,
+                                                       debugDescription: "A court needs four corner entries")
+            }
+            self.init(points: points)
+        }
+
         public init(points: [ImagePoint?]) {
             precondition(points.count == 4, "a court has four corners")
             self.court = Self.court
@@ -204,6 +219,7 @@ public struct BenchmarkLabels: Codable, Hashable, Sendable {
         public let bounces: Int
         /// Closed rallies.
         public let rallies: Int
+        /// Positions with at least one marked corner. A hidden-only draft contributes no ground truth.
         public let cameraPositions: Int
 
         public init(hits: Int, strokes: Int, bounces: Int, rallies: Int, cameraPositions: Int) {
@@ -261,7 +277,9 @@ public struct BenchmarkLabels: Codable, Hashable, Sendable {
 
     public var counts: Counts {
         Counts(hits: hits.count, strokes: hits.filter { $0.stroke != nil }.count, bounces: bounces.count,
-               rallies: rallies.filter { $0.end != nil }.count, cameraPositions: cameraPositions.count)
+               rallies: rallies.filter { $0.end != nil }.count, cameraPositions: cameraPositions.filter {
+                   $0.corners.points.contains { $0 != nil }
+               }.count)
     }
 
     /// The name a label file takes from its recording: `rec-<first 12 hex of the hash>.labels.json`.

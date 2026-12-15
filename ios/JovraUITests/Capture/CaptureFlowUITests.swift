@@ -111,6 +111,22 @@ final class CaptureFlowUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["tabBar"].waitForExistence(timeout: 5))
     }
 
+    /// The capture screen is a cover. Its audit must never read the Home heading beneath it.
+    @MainActor
+    func testCaptureExcludesTheCoveredHomeHeadingUntilClose() {
+        let app = XCUIApplication.launchJovra {
+            $0.demo = .off
+            $0.library = .fresh
+            $0.startRoute = "capture"
+        }
+        XCTAssertTrue(app.staticTexts["capture.kind"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["capture.close"].isHittable)
+        XCTAssertFalse(app.heading("Home").exists, "Home must leave the accessibility tree while covered")
+        app.buttons["capture.close"].tap()
+        XCTAssertTrue(app.heading("Home").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.otherElements["tabBar"].exists)
+    }
+
     @MainActor
     func testCaptureCloseIsHittableAtAX5AndReturnsToTabs() throws {
         let app = XCUIApplication.launchJovra(contentSize: .accessibility5) {

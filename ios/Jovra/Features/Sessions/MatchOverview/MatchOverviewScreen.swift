@@ -5,6 +5,9 @@ import SwiftUI
 struct MatchOverviewScreen: View {
     var session: SessionID
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.verticalSizeClass) private var heightClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppRouter.self) private var router
     @Environment(\.localCaptureLibrary) private var library
     @State private var snapshot: MatchOverviewSnapshot?
@@ -46,7 +49,10 @@ struct MatchOverviewScreen: View {
         guard case .ready(let library) = library else { failed = true; return }
         do {
             let document = try await library.load(session)
-            let work = Task.detached(priority: .userInitiated) { try MatchOverviewSnapshot(document: document) }
+            let work = Task.detached(priority: .userInitiated) {
+                let media = document.sample == nil ? nil : ReplayPlaybackModel.bundledSampleMedia()
+                return try MatchOverviewSnapshot(document: document, sampleMedia: media)
+            }
             let loaded = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             try Task.checkCancellation()
             snapshot = loaded
@@ -56,9 +62,46 @@ struct MatchOverviewScreen: View {
         }
     }
 
+    /// Wide landscape phones can report regular width but still need a single column.
+    static func pairsMetrics(width: UserInterfaceSizeClass?, height: UserInterfaceSizeClass?,
+                             text: DynamicTypeSize) -> Bool {
+        width == .regular && height == .regular && !text.isAccessibilitySize
+    }
+
     private func overview(_ data: MatchOverviewSnapshot) -> some View {
+        let paired = Self.pairsMetrics(width: widthClass, height: heightClass, text: typeSize)
+        let columns = paired ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x3))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
+        return columns {
+            summary(data, paired: paired)
+            statistics(data, paired: paired)
+        }
+    }
+
+    private func summary(_ data: MatchOverviewSnapshot, paired: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.x3) {
             header(data)
+            if !paired { statisticsHeading(data) }
+            let pair = paired
+                ? AnyLayout(HStackLayout(alignment: .top, spacing: Space.x2))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x3))
+            pair {
+                MatchOverviewMetric(identifier: "points", label: localized("Points"), stat: data.points,
+                                    definition: localized("Scoring points with a known winner, excluding points after the match ended."))
+                MatchOverviewMetric(identifier: "pointsWon",
+                                    label: MatchOverviewLabels.headline(localized("Points won"), for: data, paired: paired),
+                                    stat: data.stat("totalPointsWon", side: data.focus),
+                                    definition: localized("Points won by this side out of all scoring points with a known winner."))
+            }
+            pair {
+                MatchOverviewMetric(identifier: "firstServes",
+                                    label: MatchOverviewLabels.headline(localized("First serves"), for: data, paired: paired),
+                                    stat: data.stat("firstServeIn", side: data.focus),
+                                    definition: localized("First serves in out of service points with known serve results."))
+                MatchOverviewMetric(identifier: "shots", label: localized("Shots"), stat: data.stat("shots.total"),
+                                    definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
+            }
+            story(data)
             Button(String(localized: "Watch match", table: "Sessions.MatchOverview")) {
                 router.present(.replay(.init(session: session, point: nil, filter: .all)))
             }
@@ -71,16 +114,26 @@ struct MatchOverviewScreen: View {
                 .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
                 .accessibilityIdentifier("matchOverview.review")
             }
-            Text(String(localized: "Statistics for \(data.sideNames[data.focus] ?? "")", table: "Sessions.MatchOverview"))
-                .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
-            MatchOverviewMetric(identifier: "points", label: localized("Points"), stat: data.points,
-                                definition: localized("Scoring points with a known winner, excluding points after the match ended."))
-            MatchOverviewMetric(identifier: "pointsWon", label: localized("Points won"), stat: data.stat("totalPointsWon", side: data.focus),
-                                definition: localized("Points won by this side out of all scoring points with a known winner."))
-            MatchOverviewMetric(identifier: "firstServes", label: localized("First serves"), stat: data.stat("firstServeIn", side: data.focus),
-                                definition: localized("First serves in out of service points with known serve results."))
-            MatchOverviewMetric(identifier: "shots", label: localized("Shots"), stat: data.stat("shots.total"),
-                                definition: localized("Racket contacts in live play. Only points with a recorded stroke count contribute."))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func story(_ data: MatchOverviewSnapshot) -> some View {
+        if !data.momentum.series.isEmpty {
+            MatchMomentumCard(snapshot: data) { id in
+                router.present(.replay(.init(session: session, point: id, filter: .all)))
+            }
+        }
+    }
+
+    private func statisticsHeading(_ data: MatchOverviewSnapshot) -> some View {
+        Text(String(localized: "Statistics for \(data.sideNames[data.focus] ?? "")", table: "Sessions.MatchOverview"))
+            .font(.jovraHeadline).accessibilityAddTraits(.isHeader)
+    }
+
+    private func statistics(_ data: MatchOverviewSnapshot, paired: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.x3) {
+            if paired { statisticsHeading(data) }
             MatchOverviewMetric(identifier: "firstServePointsWon", label: localized("First-serve points won"), stat: data.stat("firstServePointsWon", side: data.focus),
                                 definition: localized("Points won by this side when its first serve was in, out of all such service points."))
             MatchOverviewMetric(identifier: "reviewCompletion", label: localized("Review completion"), stat: data.stat("review.completion"),
@@ -96,15 +149,28 @@ struct MatchOverviewScreen: View {
             toggle($showsRallies, id: "rallies", show: "Show rally lengths", hide: "Hide rally lengths")
             if showsRallies { rallies(data) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func toggle(_ expanded: Binding<Bool>, id: String,
                         show: String.LocalizationValue, hide: String.LocalizationValue) -> some View {
         Button { expanded.wrappedValue.toggle() } label: {
-            Label(localized(expanded.wrappedValue ? hide : show),
-                  systemImage: expanded.wrappedValue ? "chevron.up" : "chevron.down")
+            HStack(spacing: Space.x2) {
+                Text(localized(expanded.wrappedValue ? hide : show))
+                    .font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: expanded.wrappedValue ? "chevron.up" : "chevron.down")
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.jovra(.textPrimary))
+            .frame(minHeight: HitTarget.minimum)
+            .padding(.horizontal, Space.x2)
+            .padding(.vertical, Space.half)
+            .background(Color.jovra(.surface), in: RoundedRectangle(cornerRadius: Radius.control))
+            .contentShape(Rectangle())
         }
-        .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
+        .buttonStyle(.plain)
         .accessibilityIdentifier("matchOverview.\(id)")
     }
 

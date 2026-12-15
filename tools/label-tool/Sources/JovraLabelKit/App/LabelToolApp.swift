@@ -54,6 +54,10 @@ public final class LabelToolAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        controller?.canQuit() == false ? .terminateCancel : .terminateNow
+    }
+
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     public func application(_ sender: NSApplication, openFile filename: String) -> Bool {

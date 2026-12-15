@@ -69,6 +69,13 @@ final class CaptureDeleteAndRelaunchTests: XCTestCase {
         _ = try? await engine.stop()   // The handoff fails, as if the app died before acknowledging it.
         try FileManager.default.removeItem(at: folder.appendingPathComponent("originals/segment-0.mp4"))
 
+        // Work may have been requested before the save was acknowledged.
+        let queue = try await library.processing()
+        try await queue.enqueue(id.rawValue, originalSaved: false)
+        try await queue.pauseAnalysis(for: id.rawValue)
+        let waiting = await queue.job(id.rawValue)
+        XCTAssertEqual(waiting?.originalSaved, false)
+
         let relaunched = try LocalCaptureLibrary(root: root)
         let summary = await relaunched.reconcileAtStartup()
         XCTAssertEqual(summary.partiallyRecovered, 1)
@@ -89,5 +96,11 @@ final class CaptureDeleteAndRelaunchTests: XCTestCase {
         let again = try LocalCaptureLibrary(root: root)
         let second = await again.reconcileAtStartup()
         XCTAssertTrue(second.reports.isEmpty, "the sheet is shown once, at the launch that recovered it")
+
+        let restored = try await again.processing().job(id.rawValue)
+        XCTAssertEqual(restored?.originalSaved, true, "The recovered media is now available for replay")
+        XCTAssertEqual(restored?.prepareReplay.status, .queued)
+        XCTAssertEqual(restored?.analyze.status, .paused, "Recovery must respect a player pause")
+        XCTAssertEqual(restored?.sequence, waiting?.sequence)
     }
 }

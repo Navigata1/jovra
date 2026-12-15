@@ -78,8 +78,8 @@ public struct ProcessingJob: Codable, Equatable, Sendable {
         }
     }
 
-    /// The session's analysis facet as this job describes it. The original facet is never derived
-    /// from processing: a failed stage cannot change it.
+    /// Queue status for a new analysis. When mirroring an existing session, apply only
+    /// state and reason so the analyzer's history and the player's excluded side survive.
     public var analysisFacet: SessionAnalysis {
         let state: SessionAnalysisState = switch analyze.status {
         case .queued, .blocked: .queued

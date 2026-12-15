@@ -1,0 +1,84 @@
+{
+  "scope": "Localized empty-metric layout correction; native UI acceptance pending.",
+  "issue": "https://github.com/Navigata1/jovra/issues/620",
+  "reviewedProductSource": "c35ff0f6c5412fe4e6238fb9e2ea9f5dd14c8e87",
+  "reviewedNativeProbeSource": "816bcc05e17c7f746766439c350644ce403ca799",
+  "baseline": "5a6dfec840f828b0e44a44668312d320df757952",
+  "geometry": {
+    "platform": "Actual macOS SwiftUI NSHostingController sizeThatFits; not UIKit runtime, VoiceOver speech or pixels.",
+    "methods": 2,
+    "cases": 6,
+    "defaultLabelCases": {
+      "fontPoints": [
+        34,
+        68
+      ],
+      "proposalWidthPoints": 316
+    },
+    "syntheticExpandedLabelCases": {
+      "fontPoints": [
+        34,
+        68
+      ],
+      "proposalWidthPoints": [
+        160,
+        342
+      ]
+    },
+    "red": {
+      "source": "0c8f9e9c",
+      "tests": 2,
+      "failures": 10,
+      "exit": 1,
+      "guardStop": null,
+      "example": "At34pt, dash width30 vs No data reference123; expanded160pt proposal needs200pt height vs dash40."
+    },
+    "green": {
+      "source": "c35ff0f6",
+      "tests": 2,
+      "failures": 0,
+      "exit": 0,
+      "guardStop": null,
+      "testExpectations": "Unchanged from RED; finite width within proposal and enough width/height for the localized reference."
+    }
+  },
+  "nativeOriginal": {
+    "source": "56a2e786",
+    "result": "6 passed,1 failed,0 skipped,0 expected failures",
+    "context": "New saved-fixture route reaches loaded Match overview after real save and Replay/audit; named NoData flagged. Watch/export not reached.",
+    "scope": "Original6/1 retained in Navigation draft#621; not corrected native acceptance."
+  },
+  "preservedContract": [
+    "Visible em dash for unavailable value.",
+    "Localized No data label remains on the actual visible Text node.",
+    "Inherited font/color and card/detail use retained.",
+    "Hidden label is sizing-only and AX-hidden; no audit or model change."
+  ],
+  "pending": [
+    "First generic app build stopped under 3 GiB host guard; no corrected native execution.",
+    "Unchanged saved-fixture method, actual card/detail label/frame/audit/rendered screenshots.",
+    "Older hosted Xcode, physical-device and spoken VoiceOver coverage."
+  ],
+  "hashes": {
+    "01-source.json": "1a3d17e92ffbeece28c19b9ff241a170d34d2f64ff4c28a4c020673a532fcfa2",
+    "01-red.log": "030ef80c72b53349e4e2520907409ef85c3b441e151fb4cea11721c533b1d294",
+    "01-exit.json": "99b1f3cce4d5dc0fe0b3695c92da17db306995268d293cc284177373dabd1b1f",
+    "02-source.json": "92199bdf9b5514ba4dfa7f118b4de6189aa8a966b5d832de558df75b2894fd18",
+    "02-green.log": "7b4835a9eb5af321f110950c5e2f3997e28f33f16e5fef3000ef44c668abac55",
+    "02-exit.json": "7f12e702819e3d97954f7e7eacbffced19be62e9f07ed9d531f1b10881b0ad0d",
+    "build-exit.json": "00b4fa0406440f7a3cd659bd27676d7493913c3327fc36766e9a716eebd91eb8",
+    "app-build-supervisor.log": "8911f96a153c2ccc043bc3ee2afe02db01efd42832ac17eee6f8ffe10567f50d",
+    "build.log": "979a371701dc1412dcbcb5ee29da8f3f6ccd39c9dff3e567670a190fcc2a06cb",
+    "ownership-release-no-native.json": "a8dfb617e9abd32af003aedf8b0f6b70f98e48c20b884951acc0bd9d72e673a8"
+  },
+  "appBuildAttempt": {
+    "source": "816bcc05e17c7f746766439c350644ce403ca799",
+    "exit": -15,
+    "guardStop": "capacity",
+    "durationSeconds": 178.3447105840023,
+    "minimumInternalBytes": 3210412032,
+    "minimumExternalBytes": 30541893632,
+    "nativeStarted": false,
+    "scope": "Capacity stop before app build completed; no compiler assertion failure or native correction result."
+  }
+}

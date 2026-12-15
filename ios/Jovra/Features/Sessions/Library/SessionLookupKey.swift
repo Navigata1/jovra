@@ -21,7 +21,7 @@ struct LibrarySessionLookup: SessionLookup {
         guard case .ready(let library) = library,
               let entries = try? await library.libraryEntries().entries else { return [] }
         return entries.compactMap { entry in
-            guard let startedAt = entry.createdAt else { return nil }
+            guard let startedAt = entry.sortDate else { return nil }
             return SessionSummary(id: SessionID(rawValue: entry.id), kind: Self.kind(entry), startedAt: startedAt,
                                   isSample: entry.isSample)
         }

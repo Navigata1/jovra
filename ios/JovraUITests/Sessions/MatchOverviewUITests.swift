@@ -7,6 +7,113 @@ final class MatchOverviewUITests: XCTestCase {
     private let demoID = "b75c57d3-04df-5b4d-b969-32ed5cbfd97a"
 
     @MainActor
+    func testChartEndOpensTheLastScoringPoint() throws {
+        let app = try openStory()
+        let chart = app.descendants(matching: .any)["matchOverview.momentum.chart"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 10))
+        try reveal(chart, in: app)
+        chart.coordinate(withNormalizedOffset: .init(dx: 0.998, dy: 0.5)).tap()
+        assertReplay(app, point: "Point 124 · 3 shots", detail: "Set 2 · Game 9 · Jon serving · 5–3, AD–40")
+        XCTAssertTrue(app.staticTexts["replay.time"].label.hasPrefix("53:48"))
+        attachScreenshot(app, name: "s10-story-last-point")
+    }
+
+    @MainActor
+    func testMatchStoryTableOpensSecondPointInReplay() throws {
+        let app = try openStory()
+        let table = app.buttons["matchOverview.momentum.table"]
+        XCTAssertTrue(table.waitForExistence(timeout: 10))
+        try reveal(table, in: app)
+        table.tap()
+        let second = app.buttons["matchOverview.momentum.row.2"]
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.isHittable)
+        second.tap()
+        assertReplay(app, point: "Point 2 · 2 shots", detail: "Set 1 · Game 1 · Jon serving · 0–0, 15–0")
+        XCTAssertTrue(app.staticTexts["replay.time"].label.contains("0:16"))
+        attachScreenshot(app, name: "s10-story-second-point")
+    }
+
+    @MainActor private func openStory() throws -> XCUIApplication {
+        let app = XCUIApplication.jovra { $0.demo = .sample; $0.startRoute = "sessions" }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        addTeardownBlock { @MainActor in app.terminate() }
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 15))
+        let overview = app.buttons["library.overview.\(demoID)"]
+        try reveal(overview, in: app)
+        overview.tap()
+        return app
+    }
+
+    @MainActor private func assertReplay(_ app: XCUIApplication, point: String, detail: String) {
+        XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10))
+        let title = app.staticTexts["replay.point.title"]
+        let expected = NSPredicate(format: "label == %@", point)
+        let ready = XCTNSPredicateExpectation(predicate: expected, object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 12), .completed)
+        XCTAssertEqual(app.staticTexts["replay.point.detail"].label, detail)
+    }
+
+    @MainActor
+    func testMomentumTableOpensFromTheSavedMatchAndReturnsToItsChart() throws {
+        try checkStory("light")
+    }
+
+    @MainActor func testMomentumInDark() throws { try checkStory("dark") }
+    @MainActor func testMomentumAtAX5() throws { try checkStory("ax5") }
+
+    @MainActor private func checkStory(_ variant: String) throws {
+        let app = XCUIApplication.jovra(contentSize: variant == "ax5" ? .accessibility5 : nil) {
+            $0.appearance = variant == "dark" ? .dark : .light
+            $0.demo = .sample
+            $0.startRoute = "sessions"
+        }
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.heading("Your sessions").waitForExistence(timeout: 15))
+        let overview = app.buttons["library.overview.\(demoID)"]
+        try reveal(overview, in: app)
+        overview.tap()
+        let table = app.buttons["matchOverview.momentum.table"]
+        XCTAssertTrue(table.waitForExistence(timeout: 10))
+        try reveal(table, in: app)
+        let chart = app.descendants(matching: .any)["matchOverview.momentum.chart"]
+        XCTAssertTrue(chart.exists)
+        let watch = app.buttons["matchOverview.watch"]
+        XCTAssertTrue(watch.exists)
+        XCTAssertLessThanOrEqual(table.frame.maxY, watch.frame.minY, "Match story precedes Watch match")
+        XCTAssertTrue(app.staticTexts["8 need review"].exists)
+        attachScreenshot(app, name: "s09-\(variant)-match-story")
+        table.tap()
+        let first = app.descendants(matching: .any)["matchOverview.momentum.row.1"]
+        let sheet = app.otherElements["sheet.container"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(sheet.staticTexts["8 need review"].exists)
+        if variant == "ax5" {
+            // The legend alone can fill the screen. Pan through the list by less than
+            // half a viewport so the first row cannot be skipped by a fling.
+            let list = sheet.scrollViews.firstMatch
+            XCTAssertTrue(list.exists)
+            for _ in 0..<6 {
+                if first.exists && list.frame.contains(first.frame) { break }
+                list.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.75))
+                    .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.4)),
+                           withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
+        }
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.label.contains("Point 1"))
+        XCTAssertTrue(first.label.contains("of 1."))
+        attachScreenshot(app, name: "s09-\(variant)-match-story-table")
+        try auditSheet(app)
+        app.buttons["matchOverview.momentum.done"].tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(chart.exists)
+    }
+
+    @MainActor
     func testLibraryOverviewFractionsReplayAndExistingReviewRoute() throws {
         let app = XCUIApplication.jovra { $0.appearance = .light; $0.demo = .sample; $0.startRoute = "sessions" }
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -58,6 +165,7 @@ final class MatchOverviewUITests: XCTestCase {
         XCTAssertTrue(app.buttons["replay.close"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.otherElements["replay.session.\(demoID)"].waitForExistence(timeout: 10),
                       "Replay must be bound to this exact saved session, regardless of original availability")
+        XCTAssertFalse(app.heading("Match overview").exists, "The pushed overview is covered by Replay")
         app.buttons["replay.close"].tap()
         XCTAssertTrue(app.buttons["replay.close"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
@@ -227,9 +335,13 @@ final class MatchOverviewUITests: XCTestCase {
             if element.exists, clear.contains(element.frame), element.isHittable { return }
             let error = element.exists ? element.frame.midY - clear.midY : clear.height / 3
             guard error.isFinite else { throw SetupError.unreachableTarget }
-            let movement = max(-clear.height / 3, min(clear.height / 3, error))
+            // AX5 cards can be taller than a viewport. Start opposite the direction
+            // of travel so a long pan stays inside the gutter even at maximum text size.
+            let limit = clear.height * 0.8
+            let movement = max(-limit, min(limit, error))
+            let originY = clear.midY + movement / 2
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
-                dx: viewport.minX + 8 - app.frame.minX, dy: clear.midY - app.frame.minY))
+                dx: viewport.minX + 8 - app.frame.minX, dy: originY - app.frame.minY))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -movement)),
                         withVelocity: .slow, thenHoldForDuration: 0.1)
         }

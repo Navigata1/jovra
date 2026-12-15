@@ -31,6 +31,18 @@ final class LabelNavigationTests: LabelWindowTestCase {
         try await Task.sleep(nanoseconds: 300_000_000)
     }
 
+    func testOneScrubBurstPresentsTheLatestFrameWithoutPlayingTheBacklog() async throws {
+        try await openSample(findCandidates: false)
+        // The main actor cannot begin a seek until this burst has finished.
+        for frame: Int64 in 1...100 {
+            session.seek(to: SampleVideo.frame(frame * 10))
+        }
+        try await wait("first scrubbed picture", timeout: 5) { self.session.displayedTime != SampleVideo.frame(0) }
+        XCTAssertEqual(session.displayedTime, SampleVideo.frame(1000), "An obsolete drag destination was displayed")
+        await session.seekSettled()
+        try await wait("final frame", timeout: 5) { self.session.displayedTime == SampleVideo.frame(1000) }
+    }
+
     // MARK: Next and previous label
 
     func testNextAndPreviousLabelReachEveryLabelWhenFrameTimesAreNotWholeNinetyKilohertzTicks() async throws {
@@ -145,6 +157,76 @@ final class LabelNavigationTests: LabelWindowTestCase {
     }
 
     // MARK: Next and previous candidate
+
+    func testCheckingAFrameBeforeTheNextDisplayPollDoesNotConsumeIt() async throws {
+        let movie = try await write(SyntheticClip.thirtyFramesPerSecond, named: "display-poll.mov")
+        let player = FramePlayer(muted: true)
+        var tick: CheckedContinuation<Void, Never>?
+        var shown: [CMTime] = []
+        player.onFrame = { shown.append($0.time) }
+        var hold = true
+        let normalTick = player.waitForDisplayTick
+        player.waitForDisplayTick = {
+            if hold { await withCheckedContinuation { tick = $0 } } else { await normalTick() }
+        }
+        defer { player.stop(); tick?.resume() }
+        await player.load(movie, duration: CMTime(value: 135, timescale: 30), rotationDegrees: 0)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while tick == nil, ContinuousClock.now < deadline { await Task.yield() }
+        let paused = try XCTUnwrap(tick)
+        let sound = CMTime(value: 1027, timescale: 1000)
+        let expected = CMTime(value: 30, timescale: 30)
+        await player.seek(to: sound)
+        let decoded = ContinuousClock.now + .seconds(5)
+        while !player.isShowing(expected, at: sound), ContinuousClock.now < decoded { await Task.yield() }
+        XCTAssertTrue(player.isShowing(expected, at: sound), "The target picture is decoded")
+        XCTAssertFalse(shown.contains(expected))
+        XCTAssertFalse(player.isShowing(.zero, at: sound), "A decision on the previous picture must wait")
+        hold = false
+        tick = nil
+        paused.resume()
+        let next = ContinuousClock.now + .seconds(5)
+        while shown.last != expected, ContinuousClock.now < next { await Task.yield() }
+        XCTAssertEqual(shown.last, expected, "Display polling must still deliver the target picture")
+    }
+
+    func testDecisionsUseTheReachedSoundWhenAnotherIsCloserToTheFrameStart() async throws {
+        let shape = SyntheticClip.thirtyFramesPerSecond
+        let movie = try await write(shape, named: "neighbors.mov")
+        try await open(movie, findCandidates: false)
+        let initial = try XCTUnwrap(session.document)
+        let target = try XCTUnwrap(session.labelsURL)
+        let times = [995, 1027, 2000].map { RationalTime(value: Int64($0), timescale: 1000) }
+        let seeded = initial.offering(candidates: times, method: "synthetic")
+        try seeded.stored.encoded().write(to: target)
+        for key: Character in ["h", "j", "r"] {
+            try await open(movie, findCandidates: false)
+            press("n")
+            await session.seekSettled()
+            try await wait("first sound on frame 29") { self.session.displayedTime == shape.frame(29) }
+            press("n")
+            press(key)
+            XCTAssertEqual(session.document?.candidateCounts().pending, 3, "Do not decide on the previous picture")
+            if key == "j" { press("n"); press("p") }
+            await session.seekSettled()
+            try await wait("second sound on frame 30") { self.session.displayedTime == shape.frame(30) }
+            press(key)
+            XCTAssertEqual(session.labels?.hitCandidates?.items.map(\.decision),
+                           [.pending, key == "r" ? .rejected : .confirmed, .pending])
+            if key != "r" {
+                XCTAssertEqual(session.labels?.hits.first?.time, shape.frame(30), "Hits stay on the actual picture")
+            }
+        }
+    }
+
+    func testSteppingSupersedesAnUnstartedScrub() async throws {
+        try await openSample(findCandidates: false)
+        session.seek(to: SampleVideo.frame(900))
+        press(.right)
+        await session.seekSettled()
+        try await wait("next picture") { self.session.displayedTime != SampleVideo.frame(0) }
+        XCTAssertEqual(session.displayedTime, SampleVideo.frame(1))
+    }
 
     func testNextCandidateMovesOnWhenTheSoundStartsLateInItsFrame() async throws {
         let shape = SyntheticClip.thirtyFramesPerSecond
