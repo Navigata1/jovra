@@ -61,6 +61,7 @@ import Testing
     }
 
     /// A camera's sound can start a little after its picture. Its samples must keep their own times.
+    @available(macOS 15, iOS 18, *)
     @Test func soundThatStartsAfterThePictureIsNotMovedForward() async throws {
         let original = AVURLAsset(url: try Fixture.url()), late = CMTime(value: 300, timescale: 1_000)
         let length = CMTime(value: 3, timescale: 1)
