@@ -123,7 +123,7 @@ private final class GatedCaptureClock: CaptureClock, @unchecked Sendable {
 private func seconds(_ time: MediaTime?) -> Double? { time.map { Double($0.value) / Double($0.timescale) } }
 
 /// Polls the journal on disk (the only place high-frequency state lives) until `condition` holds.
-private func journalOnDisk(_ folder: URL, until condition: (CaptureJournalSnapshot) -> Bool) async throws -> CaptureJournalSnapshot {
+func journalOnDisk(_ folder: URL, until condition: (CaptureJournalSnapshot) -> Bool) async throws -> CaptureJournalSnapshot {
     let url = folder.appendingPathComponent("capture-journal.json")
     for _ in 0..<2000 {
         if let snapshot = try? CaptureJournal.open(url: url).snapshot(), condition(snapshot) { return snapshot }

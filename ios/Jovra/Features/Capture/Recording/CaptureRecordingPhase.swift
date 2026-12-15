@@ -23,6 +23,7 @@ struct CaptureRecordingPhase: View {
     }
 
     var state: CaptureRecordingState
+    let previewConnection: CapturePreviewConnection
     var previewSession: AVCaptureSession?
     var fixture: URL?
     var isFixture: Bool
@@ -141,7 +142,7 @@ struct CaptureRecordingPhase: View {
             Color.black
             // Court mode says the preview is off, so the preview is removed, not only covered.
             if previewMode != .courtMode {
-                CapturePreview(session: previewSession, fixture: fixture)
+                CapturePreview(connection: previewConnection, session: previewSession, fixture: fixture)
                     .accessibilityHidden(true)
             }
             CaptureCourtModeSlot(previewMode: previewMode)
