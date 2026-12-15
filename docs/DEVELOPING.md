@@ -236,7 +236,8 @@ verdict on each. It appears only when the registry lists `audio.hitDetection` as
   `hit-reviews/<session>.json`, append-only and matched to a hit by time, so they outlive a new run. Deleting the session
   for good deletes both. Nothing is written to the session document: no point, event or statistic comes from it.
 - **What is measured.** `spec/benchmarks/audio/hitDetection.gate.json` is the one run on the held-out synthetic clips, and
-  it passes. Those clips are clean clicks over hiss. Accuracy on a real court is **unverified**, which is why the registry
+  it passes. A rerun on another macOS finds the same hits up to 0.4 ms apart, because the clips' compressed sound decodes
+  a few samples differently, so the test allows 1 ms. Those clips are clean clicks over hiss. Accuracy on a real court is **unverified**, which is why the registry
   still says `disabled`: its `minimumData` also asks for real sessions at several venues.
 - **Not built from T34:** bounce classification, sound-travel correction, the excluded side, automatic point suggestions,
   and a `rally.segmentation` record. Rally starts match the synthetic truth; its ends do not, because a rally ends when

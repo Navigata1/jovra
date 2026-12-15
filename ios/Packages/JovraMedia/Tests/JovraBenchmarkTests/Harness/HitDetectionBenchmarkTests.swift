@@ -27,11 +27,21 @@ struct HitDetectionBenchmarkTests {
         #expect(record.verdict?.passed == true)
     }
 
-    @Test("the detector still writes the committed record")
+    /// The same hits on every machine, each within a millisecond. The times are not compared exactly: another
+    /// macOS decodes the clips' compressed sound a few samples differently (0.4 ms at most on the hosted runner),
+    /// far inside the gate's 50 ms.
+    @Test("the detector still finds the committed record's hits")
     func reproducible() async throws {
         let committed = try Self.record()
         let fresh = try await EstimatorRegistry.rerun(committed, harness: BenchmarkHarness(catalog: Self.catalog))
-        #expect(fresh.content == committed.content)
+        #expect(fresh.verdict?.passed == committed.verdict?.passed)
+        #expect(fresh.clips.map(\.truthId) == committed.clips.map(\.truthId))
+        for (now, then) in zip(fresh.clips, committed.clips) {
+            let found = try now.outputs.decode(as: [RationalTime].self).map(\.microseconds)
+            let recorded = try then.outputs.decode(as: [RationalTime].self).map(\.microseconds)
+            #expect(found.count == recorded.count, "\(then.truthId)")
+            #expect(zip(found, recorded).allSatisfy { abs($0 - $1) <= 1_000 }, "\(then.truthId)")
+        }
     }
 
     @Test("a detector that cannot tell another court apart fails the gate")
@@ -80,4 +90,5 @@ struct HitDetectionBenchmarkTests {
 
 private extension RationalTime {
     var ms: Int { Int((Double(value) * 1_000 / Double(timescale)).rounded()) }
+    var microseconds: Int { Int((Double(value) * 1_000_000 / Double(timescale)).rounded()) }
 }
