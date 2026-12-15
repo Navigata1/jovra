@@ -137,7 +137,8 @@ extension XCTestCase {
     @MainActor
     func auditScreen(_ app: XCUIApplication, for types: XCUIAccessibilityAuditType = .all, scrollIdentifier: String? = nil,
                      scrollAnchor: String? = nil, companion: (pane: XCUIElement, anchor: String)? = nil, pageTop: CGFloat? = nil, allowUnplacedContrastUnderTabBar: Bool = false,
-                     allowUnattributedCropContrast: Bool = false, retryTimedOutAudit: Bool = true) throws {
+                     allowUnattributedCropContrast: Bool = false, retryTimedOutAudit: Bool = true,
+                     bottomMarker: String? = nil) throws {
         // On a tab screen the lockup is the first row, Space.x1 (8 pt) below the status-bar backdrop.
         let lockup = app.descendants(matching: .any).matching(identifier: "brand.lockup").firstMatch
         let foreground = scrollIdentifier != nil || scrollAnchor != nil
@@ -159,6 +160,7 @@ extension XCTestCase {
         if foreground, !scrollView.exists || !title.exists {
             XCTFail("Missing foreground scroll view or marker: " + (scrollAnchor ?? scrollIdentifier ?? "")); return
         }
+        let initialY = bottomMarker == nil ? 0 : title.frame.minY
         try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, companion: companion, foregroundModal: foreground,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
@@ -169,12 +171,38 @@ extension XCTestCase {
         }
         // The audit itself may move the scroll position, so each step starts again from the top and
         // scrolls `step` slow swipes down; it stops once another swipe no longer moves the page.
-        var previousTitleY = title.frame.minY
+        var previousTitleY = bottomMarker == nil ? title.frame.minY : initialY
+        var coveredBottom = false
         for step in 1...AccessibilityAudit.maximumSteps {
             scrollToTop(scrollView, foregroundTitle: foreground ? title : nil)
-            for _ in 0..<step { scrollView.swipeUp(velocity: .slow) }
+            for _ in 0..<step {
+                if let bottomMarker {
+                    // Place the last row inside the viewport without overscrolling
+                    // to the end. Every page must overlap its predecessor.
+                    let last = scrollView.descendants(matching: .any)[bottomMarker]
+                    let frame = scrollView.frame.intersection(app.frame)
+                    let distance = min(frame.height * 0.6, max(0, last.frame.maxY - frame.maxY + 24))
+                    if distance > 1 {
+                        let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                        start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                                    withVelocity: .slow, thenHoldForDuration: 0.1)
+                    }
+                } else {
+                    scrollView.swipeUp(velocity: .slow)
+                }
+            }
             waitForScrollingToSettle(title)
             let titleY = title.frame.minY
+            if let bottomMarker {
+                let viewport = scrollView.frame.intersection(app.frame)
+                let last = scrollView.descendants(matching: .any)[bottomMarker]
+                XCTAssertTrue(last.exists, "Missing final audit marker")
+                let advance = previousTitleY - titleY
+                XCTAssertGreaterThanOrEqual(advance, -1)
+                XCTAssertLessThanOrEqual(advance, viewport.height * 0.75, "Audit pages must overlap")
+                coveredBottom = !last.frame.isEmpty && viewport.contains(last.frame)
+                print("audit: advanced \(advance) pt in \(viewport.height) pt, last row visible: \(coveredBottom)")
+            }
             guard abs(titleY - previousTitleY) > 1 else { break }
             previousTitleY = titleY
             try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, companion: companion, foregroundModal: foreground,
@@ -182,6 +210,7 @@ extension XCTestCase {
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
                                    retryTimedOutAudit: retryTimedOutAudit)
         }
+        if bottomMarker != nil { XCTAssertTrue(coveredBottom, "The audit must include the whole final row") }
         scrollToTop(scrollView, foregroundTitle: foreground ? title : nil)
     }
 

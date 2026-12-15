@@ -86,6 +86,79 @@ final class ProcessingQueueUITests: XCTestCase {
                             screenshot: "s07-replay-after-analysis-retry")
     }
 
+    @MainActor private func openFailureInDarkMode() -> XCUIApplication {
+        let app = XCUIApplication.launchJovra {
+            $0.appearance = .dark
+            $0.library = .fresh
+            $0.processingAnalyzer = .failsOnce
+        }
+        recordAndOpenProcessing(app, title: "Before retry")
+        let analysis = stage("analyze", in: app)
+        XCTAssertTrue(waitFor(analysis, toStartWith: "Failed", timeout: 30))
+        XCTAssertTrue(app.buttons["processing.retry"].exists)
+        XCTAssertTrue(value(of: stage("prepareReplay", in: app)).hasPrefix("Done"))
+        return app
+    }
+
+    @MainActor
+    func testFailedAnalysisPassesTheDarkAccessibilityAudit() throws {
+        let app = openFailureInDarkMode()
+        try auditScreen(app, scrollIdentifier: "processing.scroll", bottomMarker: "processing.status.wifi")
+        XCTAssertTrue(value(of: stage("analyze", in: app)).hasPrefix("Failed"))
+        XCTAssertTrue(app.buttons["processing.retry"].exists)
+    }
+
+    /// Opening Replay must not require a successful retry.
+    @MainActor
+    func testFailedAnalysisStillOpensTheOriginalBeforeRetryInDarkMode() throws {
+        let app = openFailureInDarkMode()
+        let analysis = stage("analyze", in: app)
+        let view = app.buttons["processing.viewSession"]
+        for _ in 0..<6 where !view.isHittable { app.swipeUp() }
+        XCTAssertTrue(view.isHittable)
+        XCTAssertTrue(value(of: analysis).hasPrefix("Failed"))
+        XCTAssertTrue(app.buttons["processing.retry"].exists)
+        view.tap()
+        assertReplayCanStep(app, opened: "Replay opens with analysis still failed",
+                            screenshot: "s07-replay-before-analysis-retry")
+    }
+
+    @MainActor
+    func testPausedAnalysisRemainsPausedDuringTheLargestTextAudit() throws {
+        let app = XCUIApplication.launchJovra(contentSize: .accessibility5) {
+            $0.appearance = .dark
+            $0.library = .fresh
+            $0.processingAnalyzer = .steady
+        }
+        recordAndOpenProcessing(app, title: "Paused " + UUID().uuidString.prefix(6))
+        let pane = app.scrollViews["processing.scroll"]
+        let title = pane.staticTexts["screen.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let top = title.frame.minY
+        let analysis = stage("analyze", in: app)
+        let moving = NSPredicate { _, _ in
+            let text = self.value(of: analysis)
+            return text.hasPrefix("In progress") && (self.percent(in: text) ?? 0) > 0
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moving, object: nil)], timeout: 15), .completed)
+        let pause = app.buttons["processing.pause"]
+        // Let XCTest scroll directly to the live button. A series of page
+        // swipes can outlast the ten-second fixture at the largest text size.
+        XCTAssertTrue(pause.exists && pause.isEnabled)
+        pause.tap()
+        XCTAssertTrue(waitFor(analysis, toStartWith: "Paused", timeout: 10))
+        let held = try XCTUnwrap(percent(in: value(of: analysis)))
+        XCTAssertGreaterThan(held, 0)
+        XCTAssertTrue(app.buttons["processing.resume"].isHittable)
+        for _ in 0..<8 where title.frame.minY < top - 1 { pane.swipeDown() }
+        waitForScrollingToSettle(title)
+        XCTAssertEqual(title.frame.minY, top, accuracy: 1, "Start the audit at the header")
+        try auditScreen(app, scrollIdentifier: "processing.scroll")
+        XCTAssertTrue(value(of: analysis).hasPrefix("Paused"))
+        XCTAssertEqual(percent(in: value(of: analysis)), held)
+        XCTAssertTrue(app.buttons["processing.resume"].exists)
+    }
+
     @MainActor
     func testWithNoAnalyzerRegisteredAnalysisIsUnavailableInLightDarkAndAX5() throws {
         let variants: [(LaunchConfiguration.Appearance, ContentSize?, String)] = [
