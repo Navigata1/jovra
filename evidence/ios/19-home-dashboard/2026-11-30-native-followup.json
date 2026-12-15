@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-30",
+  "ticket": "T19/#21",
+  "scope": "source-bound Home integration and compact fraction placement; not full-ticket/physical acceptance",
+  "device": {
+    "platform": "iOS Simulator",
+    "model": "iPhone 17 Pro",
+    "osVersion": "27.2",
+    "build": "24B8117",
+    "orientation": "portrait",
+    "screenshotPixels": [
+      1206,
+      2622
+    ]
+  },
+  "receipts": [
+    {
+      "source": "a8d4499b97a30d594f8e855bfe1f258ac35deffc",
+      "result": "Failed",
+      "passed": 40,
+      "failed": 2,
+      "skipped": 0,
+      "expectedFailures": 0,
+      "qualification": "Broad run; AX5 Code-56 and fraction tap selected Profile. Remains failed.",
+      "rawEvidenceSha256": {
+        "24-summary-final.json": "cfc38c16cb787664243d543e2893173d8912eaaeefea958157f08ac72ff28668",
+        "11-native-2.log": "396b6713bf58772901ff0980b4e8046b0377d08f8323220bdf4f52f98038fd15"
+      }
+    },
+    {
+      "source": "695d17ad66ec677839af620baf667f2a98979a9a",
+      "result": "Failed",
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "expectedFailures": 0,
+      "qualification": "Strict viewport refused review-step placement before audit; fraction value passed.",
+      "rawEvidenceSha256": {
+        "20-summary.json": "4d5c7b0d543ec5b9a96ab1fde7c8be400f51cbbac89fa91b85cc538fdeb90baf",
+        "11-native-2.log": "9fb8572881ec1c60f4534f4a3c0f3f99a03d4f2a78104a810ef6eec808f00c6f",
+        "21-tests.json": "0a87cec415288afdb1f9277bc662f7b6c6973f53b4387f547c5d18e7fd0c0d55"
+      }
+    },
+    {
+      "source": "faf1715a6ac85e7436a01c049dbd8bfc212d902e",
+      "result": "Passed",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "expectedFailures": 0,
+      "qualification": "Bounded positioning; AX5 audit and fraction values passed, but pixel QA found fraction clipping.",
+      "rawEvidenceSha256": {
+        "20-summary.json": "70d5a73c1d9446f04372324ca2afec8977cc9be15c4794116ece3ff7da4ece3f",
+        "11-native-2.log": "ace4eae23ef8d870eac4b622ae4ac9906ff8f51b616c2f14eb0a858e47cdf1b8",
+        "21-tests.json": "74e4f7a7eb0918cd1272ca01102ba9ae46f8a61cba533d93e39a1a1d5f865803"
+      }
+    },
+    {
+      "source": "3e6de637d74a2e01d357df8b7a2ed6136a08caf6",
+      "result": "Passed",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "expectedFailures": 0,
+      "qualification": "Insufficient inner-AX geometry check passed while reproducing clipping; not accepted visual proof.",
+      "rawEvidenceSha256": {
+        "20-summary.json": "776f5d15b0412d8099fe9f8155fe3a8e0a3ca0316916a333968f5f4e07355cdd",
+        "11-native-2.log": "8c8706280d9e35ddad96e8e122943508712792371637d11618a98b0fd6fefd31"
+      }
+    },
+    {
+      "source": "694caeb8cd8b204b01e8f782c227fbd173f3049a",
+      "result": "Failed",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "expectedFailures": 0,
+      "qualification": "Genuine whole-card containment failure: card bottom 902 beyond app 874.",
+      "rawEvidenceSha256": {
+        "20-summary.json": "e21c14db2916274a4ac98480ee619a618934043aa69c27ef31319f4a7c577042",
+        "11-native-2.log": "ac40bd68fac0afacb514c962d71da49888cae531251706c50584f76512fede90",
+        "21-tests.json": "e0a26a1a6aac09f2911769b5fdc0394b58577bfdda0900010c5edda8181f1919"
+      }
+    },
+    {
+      "source": "3fc8d7cb9a5eeb70ef065a0ed52faa298d762297",
+      "result": "Passed",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "expectedFailures": 0,
+      "qualification": "Compact-sheet fix; full AX5 audit plus unchanged values and whole-card containment pass.",
+      "rawEvidenceSha256": {
+        "20-summary.json": "64bd01fb0d8c74a028c2f772380749f39b2b1eaf32cc5a93b3c574a15904ba7b",
+        "11-native-2.log": "0fd9297acc1df3760819ad8001d0e8377e65acfe435e0ff61abd877b695d7298",
+        "21-tests.json": "f05a46e76f87dc6dec4d09fdb8f6941c730b9fa7be7b68f576757e428ac55dd6"
+      }
+    },
+    {
+      "source": "7c660b995a3aef3308eb30daadecf9f6fb8ff7e5",
+      "result": "Passed",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "expectedFailures": 0,
+      "qualification": "Fresh-main source-only rebind; same full-card control additionally swipes the sheet down, requires fraction disappearance and selected Home tab. Separate 1/0 receipt, not a combined 4-test run.",
+      "rawEvidenceSha256": {
+        "20-summary.json": "4391fc1844041628cb9bbea0360030722c2181c354a2da7f3b6ea942795278ca",
+        "21-tests.json": "a7a1cbe159991b08d3da1db0516402f6c85e9a6d55859fbf09ea8102bd2b445d",
+        "11-native-2.log": "2561515446ef82b2dcf8f0cb79fb17e08eeb72a2c0dbf8ff8999a74a65346c4f",
+        "24-localization.log": "8666a69ed94b1196836938c2281eb322797239ab46abaf4baf517f0451941235"
+      }
+    }
+  ],
+  "images": [
+    {
+      "file": "s03-2026-11-30-ax5-trend.png",
+      "source": "3fc8d7cb9a5eeb70ef065a0ed52faa298d762297",
+      "sha256": "eb9d0201546d346a27cc492dfb15cd0bb1b120e5deaea8c262630476faccb7e1",
+      "visualReview": "Wk1 and Wk4 labels fully visible; target rectangle fully in measured clear viewport."
+    },
+    {
+      "file": "s03-2026-11-30-ax5-steps.png",
+      "source": "3fc8d7cb9a5eeb70ef065a0ed52faa298d762297",
+      "sha256": "53eea6b685a42d5ff3c646c6b25457786c59bd77e3244c7abbf5263cd10273db",
+      "visualReview": "Full review next-step card inside actual status/tab boundaries."
+    },
+    {
+      "file": "s03-2026-11-30-fraction-sheet.png",
+      "source": "3fc8d7cb9a5eeb70ef065a0ed52faa298d762297",
+      "sha256": "57b8a13d747d0eac0537c4e54aa2c21e450e7c4438f56a78988758e4dca31ebc",
+      "visualReview": "Full title, 67%, 40 of 60, plain definition and Sample badge visible."
+    },
+    {
+      "file": "s03-2026-11-30-fraction-clipped-red.png",
+      "source": "694caeb8cd8b204b01e8f782c227fbd173f3049a",
+      "sha256": "e6dba36ad89fca537fe0eb97692263f32d5c6e1bb5130615029c87d33a691cd7",
+      "visualReview": "Title absent and top of 67% clipped; values existing in AX do not prove pixel visibility."
+    },
+    {
+      "file": "s03-2026-11-30-fraction-dismissed.png",
+      "source": "7c660b995a3aef3308eb30daadecf9f6fb8ff7e5",
+      "sha256": "3b89d4820e621d2a7a18e96ec1f1f95f5a8bd9ed50594a1fe541b1da2cfcc985",
+      "visualReview": "Post-dismissal screenshot; the executed native control requires value disappearance and Home tab selected."
+    }
+  ],
+  "historicalDuplicateSha256": "26111d6f2324c288265524566eaaf1718f941dca456cecfe8d8c976ed1928a8d",
+  "gatesOpen": [
+    "complete current-composition broad suite",
+    "iOS18 runtime",
+    "physical-device layout",
+    "VoiceOver Audio Graph playback by ear",
+    "fresh regular-width fraction presentation"
+  ],
+  "privacy": "Only bundled synthetic Sample data; no private footage or local paths in this receipt.",
+  "currentSourceComposition": "7c660b995a3aef3308eb30daadecf9f6fb8ff7e5",
+  "inheritedMain": "f985835692fd6d9e5bb6f52ea6b37a3c1d61fa4d",
+  "runtimeAttribution": "AX5+values+whole-card3/0 at3fc; stronger dismissal1/0 at7c; no runtime pass relabelled to an evidence publication head.",
+  "localization": {
+    "toolTests": [
+      32,
+      19
+    ],
+    "literalViolations": 0,
+    "copyFindings": 0,
+    "changedOwnedCatalogs": 1,
+    "catalogOwnershipProblems": 0,
+    "source": "7c660b995a3aef3308eb30daadecf9f6fb8ff7e5"
+  },
+  "guardFloorsGiB": {
+    "internal": 9.5,
+    "buildVolume": 8
+  },
+  "measuredMinimumGiB": {
+    "threeCase": {
+      "internal": 11.428,
+      "buildVolume": 59.856
+    },
+    "dismissal": {
+      "internal": 17.062,
+      "buildVolume": 56.213
+    }
+  },
+  "ownedSimulatorCleanup": "Fresh exact identity/no-pair checks before shutdown; fresh post-shutdown state verified. Existing simulator preserved, not deleted.",
+  "sourceSha256": {
+    "ios/Jovra/DesignSystem/Components/Fraction.swift": "a18ec29ad4086390e636c76f25da701661744cbf1e07f9e5c9ec58cd486878ac",
+    "ios/Jovra/Features/Home/HomeComponents.swift": "69036ee98336c9c7f0a7098f7cbd6a2eae9c62bc4f4c01e5078134f879f2aa88",
+    "ios/Jovra/Features/Home/HomeCopy.swift": "b220b32c72bf24d7c84d3512ce8490ca84480ed573bed840a8950d2a6da80632",
+    "ios/Jovra/Features/Home/HomeDashboard.swift": "d790d561134ca952dedcf33471a084c0af27c524bddae721dd5e868d3e44b329",
+    "ios/Jovra/Features/Home/HomeModel.swift": "ab49201048b25b6c65b24404c1041a68d4267e6f6a47ac5c2a142a41663be593",
+    "ios/Jovra/Features/Home/HomeNextStep.swift": "0595ad7c46a73c9461e76d1b84cc96a4d908ac4ea5e5f207db184b84c85825e6",
+    "ios/Jovra/Features/Home/HomeScenario.swift": "3e6305729258a4db4291a2409939c3d889b63a8d4333a496430af2d484fe10bd",
+    "ios/Jovra/Features/Home/HomeSessionSource.swift": "21298096099b35403f2a49c5b9465983f2badbac258af705b897075f04379f29",
+    "ios/Jovra/Features/Home/HomeTrendChart.swift": "c83ec6a3bfa932a59d7cf8998b1b62b9e15f5810edd98bdea68ffc6efab22a5d",
+    "ios/Jovra/Features/Home/HomeView.swift": "3bdda7b19e6a0d739f5e60c139cba0b3eea77a624ede82e4f9958584b0d8a2e2",
+    "ios/JovraUITests/Home/HomeDashboardUITests.swift": "587a5c469895156c629697f379b53133bdfe577f4db8b3a9de6d442d76a38925"
+  },
+  "nativeMethodInventory": {
+    "3fc8d7cb9a5eeb70ef065a0ed52faa298d762297": [
+      {
+        "nodeIdentifier": "HomeDashboardUITests/testDemoAtAX5PassesTheAudit()",
+        "result": "Passed",
+        "durationInSeconds": 210.08413100242615
+      },
+      {
+        "nodeIdentifier": "HomeDashboardUITests/testFirstServesFractionIsOneTapAway()",
+        "result": "Passed",
+        "durationInSeconds": 18.60108196735382
+      },
+      {
+        "nodeIdentifier": "HomeDashboardUITests/testFractionPopoverKeepsItsCompleteValueAndDefinitionVisible()",
+        "result": "Passed",
+        "durationInSeconds": 14.260697960853577
+      }
+    ],
+    "7c660b995a3aef3308eb30daadecf9f6fb8ff7e5": [
+      {
+        "nodeIdentifier": "HomeDashboardUITests/testFractionPopoverKeepsItsCompleteValueAndDefinitionVisible()",
+        "result": "Passed",
+        "durationInSeconds": 26.919610023498535
+      }
+    ]
+  }
+}

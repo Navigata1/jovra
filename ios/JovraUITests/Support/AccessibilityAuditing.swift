@@ -54,6 +54,35 @@ enum AccessibilityAudit {
         type == .contrast && !hasElement && detail == unplacedSwiftUINodeContrast && !textUnderTabBar.isEmpty
     }
 
+    // A caller that starts below the top captures this bound before moving the page.
+    static func pageTop(onTabScreen: Bool, lockupTop: CGFloat, explicit: CGFloat?, accessoryTop: CGFloat? = nil) -> CGFloat {
+        explicit ?? (onTabScreen ? min(lockupTop, accessoryTop ?? lockupTop) - 8 : 0)
+    }
+
+    static func scrollViewport(_ scrollFrame: CGRect, in appFrame: CGRect, top: CGFloat) -> CGRect {
+        guard !scrollFrame.isNull, !scrollFrame.isEmpty, !scrollFrame.isInfinite,
+              !appFrame.isNull, !appFrame.isEmpty, !appFrame.isInfinite,
+              [scrollFrame.minX, scrollFrame.maxX, scrollFrame.minY, scrollFrame.maxY,
+               appFrame.minX, appFrame.maxX, appFrame.minY, appFrame.maxY, top].allSatisfy({ $0.isFinite }) else { return .null }
+        let intersection = scrollFrame.intersection(appFrame)
+        let visibleTop = max(intersection.minY, top)
+        guard !intersection.isNull, !intersection.isEmpty, visibleTop < intersection.maxY else { return .null }
+        return CGRect(x: intersection.minX, y: visibleTop, width: intersection.width,
+                      height: intersection.maxY - visibleTop)
+    }
+
+    static func shouldDeferRenderingIssue(type: XCUIAccessibilityAuditType, frame: CGRect,
+                                         scrollFrame: CGRect, appFrame: CGRect, top: CGFloat, bottom: CGFloat,
+                                         isScrollDescendant: @autoclosure () -> Bool, allowsBarDeferral: Bool) -> Bool {
+        guard type == .contrast || type == .elementDetection else { return false }
+        let viewport = scrollViewport(scrollFrame, in: appFrame, top: top)
+        if isOccludedScrollIssue(type: type, frame: frame, viewport: viewport,
+                                 isScrollDescendant: isScrollDescendant()) { return true }
+        // Top findings require the confirmed scroll-membership/viewport path above.
+        // Preserve the pre-existing bottom edge-band policy.
+        return allowsBarDeferral && frame.maxY > bottom - edgeBand
+    }
+
     /// A renderer cannot assess a scrolling node whose pixels are cropped by its own viewport.
     /// Membership must be established from the scroll subtree; geometry alone must not exempt a
     /// fixed header control. Text clipping and all semantic/interaction findings always fail.
@@ -119,8 +148,6 @@ enum AccessibilityAudit {
 extension XCTestCase {
     /// Audits every part of the current screen for `types` (all audits by default).
     @MainActor
-    /// `pageTop` is where a full-screen page without a tab bar stops scrolling under its status-bar
-    /// backdrop (the component gallery passes it); content above it is clipped, not shown.
     func auditPanes(_ app: XCUIApplication, first: String, second: String) throws {
         // The system inspects the whole window during each scroll. Require both panes
         // and sweep each one, using each element's own viewport for cropped pixels.
@@ -135,14 +162,19 @@ extension XCTestCase {
     }
 
     @MainActor
+    /// `pageTop` is a measured, stable top boundary. A caller starting a tab page after scrolling
+    /// captures it at the initial content edge, before moving the lockup out of view. Full-screen
+    /// pages may supply their fixed header boundary. Only confirmed scroll descendants are deferred there.
     func auditScreen(_ app: XCUIApplication, for types: XCUIAccessibilityAuditType = .all, scrollIdentifier: String? = nil,
                      scrollAnchor: String? = nil, companion: (pane: XCUIElement, anchor: String)? = nil, pageTop: CGFloat? = nil, allowUnplacedContrastUnderTabBar: Bool = false,
-                     allowUnattributedCropContrast: Bool = false, retryTimedOutAudit: Bool = true) throws {
+                     allowUnattributedCropContrast: Bool = false, retryTimedOutAudit: Bool = true,
+                     bottomMarker: String? = nil) throws {
         // On a tab screen the lockup is the first row, Space.x1 (8 pt) below the status-bar backdrop.
         let lockup = app.descendants(matching: .any).matching(identifier: "brand.lockup").firstMatch
         let foreground = scrollIdentifier != nil || scrollAnchor != nil
         let onTabScreen = !foreground && app.otherElements["tabBar"].exists && lockup.exists
-        let visibleTop = onTabScreen ? lockup.frame.minY - 8 : (pageTop ?? 0)
+        let visibleTop = AccessibilityAudit.pageTop(onTabScreen: onTabScreen,
+                                                     lockupTop: onTabScreen ? lockup.frame.minY : 0, explicit: pageTop)
         let scrollView: XCUIElement
         let title: XCUIElement
         if let scrollAnchor {
@@ -159,6 +191,7 @@ extension XCTestCase {
         if foreground, !scrollView.exists || !title.exists {
             XCTFail("Missing foreground scroll view or marker: " + (scrollAnchor ?? scrollIdentifier ?? "")); return
         }
+        let initialY = bottomMarker == nil ? 0 : title.frame.minY
         try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, companion: companion, foregroundModal: foreground,
                                    allowUnplacedContrastUnderTabBar: allowUnplacedContrastUnderTabBar,
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
@@ -169,12 +202,38 @@ extension XCTestCase {
         }
         // The audit itself may move the scroll position, so each step starts again from the top and
         // scrolls `step` slow swipes down; it stops once another swipe no longer moves the page.
-        var previousTitleY = title.frame.minY
+        var previousTitleY = bottomMarker == nil ? title.frame.minY : initialY
+        var coveredBottom = false
         for step in 1...AccessibilityAudit.maximumSteps {
             scrollToTop(scrollView, foregroundTitle: foreground ? title : nil)
-            for _ in 0..<step { scrollView.swipeUp(velocity: .slow) }
+            for _ in 0..<step {
+                if let bottomMarker {
+                    // Place the last row inside the viewport without overscrolling
+                    // to the end. Every page must overlap its predecessor.
+                    let last = scrollView.descendants(matching: .any)[bottomMarker]
+                    let frame = scrollView.frame.intersection(app.frame)
+                    let distance = min(frame.height * 0.6, max(0, last.frame.maxY - frame.maxY + 24))
+                    if distance > 1 {
+                        let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                        start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                                    withVelocity: .slow, thenHoldForDuration: 0.1)
+                    }
+                } else {
+                    scrollView.swipeUp(velocity: .slow)
+                }
+            }
             waitForScrollingToSettle(title)
             let titleY = title.frame.minY
+            if let bottomMarker {
+                let viewport = scrollView.frame.intersection(app.frame)
+                let last = scrollView.descendants(matching: .any)[bottomMarker]
+                XCTAssertTrue(last.exists, "Missing final audit marker")
+                let advance = previousTitleY - titleY
+                XCTAssertGreaterThanOrEqual(advance, -1)
+                XCTAssertLessThanOrEqual(advance, viewport.height * 0.75, "Audit pages must overlap")
+                coveredBottom = !last.frame.isEmpty && viewport.contains(last.frame)
+                print("audit: advanced \(advance) pt in \(viewport.height) pt, last row visible: \(coveredBottom)")
+            }
             guard abs(titleY - previousTitleY) > 1 else { break }
             previousTitleY = titleY
             try auditVisibleScreen(app, for: types, visibleTop: visibleTop, marker: title, scrollView: scrollView, companion: companion, foregroundModal: foreground,
@@ -182,6 +241,7 @@ extension XCTestCase {
                                    allowUnattributedCropContrast: allowUnattributedCropContrast,
                                    retryTimedOutAudit: retryTimedOutAudit)
         }
+        if bottomMarker != nil { XCTAssertTrue(coveredBottom, "The audit must include the whole final row") }
         scrollToTop(scrollView, foregroundTitle: foreground ? title : nil)
     }
 
@@ -331,8 +391,11 @@ extension XCTestCase {
                 setAside.append(element.label)
                 return true
             }
-            for pane in [scrollView, companion?.pane].compactMap({ $0 }) where isRendered && pane.exists {
-                let viewport = pane.frame.intersection(app.frame)
+            let isTabBarItem = element.identifier.hasPrefix("tab.")
+            let isInBottomBar = bottomBar.exists && bottomBar.frame.contains(frame)
+            let appFrame = isRendered ? app.frame : CGRect.null
+            for pane in [scrollView, companion?.pane].compactMap({ $0 }) where isRendered {
+                let scrollFrame = pane.exists ? pane.frame : CGRect.null
                 // Resolving each matching XCTest element can cross the process boundary.
                 // Check membership only when the finding crosses the viewport edge.
                 @MainActor
@@ -342,22 +405,18 @@ extension XCTestCase {
                     ).allElementsBoundByIndex
                     return matches.contains { $0.frame == frame }
                 }
-                if AccessibilityAudit.isOccludedScrollIssue(type: issue.auditType, frame: frame,
-                                                           viewport: viewport, isScrollDescendant: belongsToScroll()) {
-                    print("audit: \(AccessibilityAudit.name(of: issue.auditType)) on scrolling “\(element.label)” at \(frame) cropped by actual viewport \(viewport); assessed when visible")
+                let deferred = AccessibilityAudit.shouldDeferRenderingIssue(
+                    type: issue.auditType, frame: frame, scrollFrame: scrollFrame, appFrame: appFrame,
+                    top: visibleTop, bottom: visibleBottom, isScrollDescendant: belongsToScroll(),
+                    allowsBarDeferral: !isTabBarItem && !isInBottomBar)
+                if deferred {
+                    let viewport = AccessibilityAudit.scrollViewport(scrollFrame, in: appFrame, top: visibleTop)
+                    print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), viewport \(viewport), visible \(visibleTop)–\(visibleBottom): ignored (confirmed crop or existing bottom edge band)")
                     return true
                 }
             }
-            let isTabBarItem = element.identifier.hasPrefix("tab.")
-            let isInBottomBar = bottomBar.exists && bottomBar.frame.contains(frame)
-            let isClipped = !isTabBarItem && !isInBottomBar
-                && (frame.maxY > visibleBottom - AccessibilityAudit.edgeBand || frame.minY < visibleTop)
-            guard isRendered, isClipped else {
-                print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), visible \(visibleTop)–\(visibleBottom): FAILS (\(issue.compactDescription))")
-                return false
-            }
-            print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), visible \(visibleTop)–\(visibleBottom): ignored (clipped or in the edge band)")
-            return true
+            print("audit: \(AccessibilityAudit.name(of: issue.auditType)) issue on “\(element.label)” at \(frame), visible \(visibleTop)–\(visibleBottom): FAILS (\(issue.compactDescription))")
+            return false
         }
         do {
             try app.performAccessibilityAudit(for: types, handler)

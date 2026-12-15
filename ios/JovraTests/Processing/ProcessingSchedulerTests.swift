@@ -64,6 +64,8 @@ final class ProcessingSchedulerTests: XCTestCase {
         XCTAssertEqual(stored.analysis?.state, .unavailable, "the analysis facet agrees")
     }
 
+    // These tests require a controllable thermal hold or a running fixture analyzer.
+    #if DEBUG
     func testWithNoAnalyzerAQueuedAnalysisIsUnavailableWhileTheIPhoneIsTooWarm() async throws {
         let (scheduler, session) = try await scheduled(device: .tooWarm, analyzer: nil)
         try await waitUntil("the heat hold is reported") { scheduler.hold == .tooWarm }
@@ -375,6 +377,26 @@ final class ProcessingSchedulerTests: XCTestCase {
         scheduler.backgroundChanged(false)
         try await waitUntil("returning to JOVRA starts the queue") { scheduler.job(session)?.analyze.status == .running }
     }
+
+    #else
+    func testReleaseCannotAnalyzeAnOriginalWithAnInjectedFixture() async throws {
+        var launch = LaunchConfiguration()
+        launch.processingAnalyzer = .steady
+        launch.processingDevice = .tooWarm
+        let library = try library()
+        let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
+        let id = try await library.importFile(source, playerName: "P")
+        let scheduler = ProcessingScheduler(launch: launch, library: .ready(library))
+        schedulers.append(scheduler)
+        await scheduler.enqueue(id)
+        let stage = try XCTUnwrap(scheduler.job(id)?.analyze)
+        XCTAssertEqual(stage.status, .unavailable)
+        XCTAssertEqual(stage.reason, .noAnalyzerRegistered)
+        XCTAssertEqual(stage.progress, 0)
+        let document = try await library.load(id)
+        XCTAssertEqual(document.analysis?.state, .unavailable)
+    }
+    #endif
 
     // MARK: Helpers
 

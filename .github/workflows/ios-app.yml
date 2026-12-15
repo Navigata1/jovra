@@ -14,6 +14,7 @@ on:
       - "ios/**"
       - "spec/**"
       - "scripts/media/**"
+      - "scripts/ios/check-processing-controls.sh"
       - ".github/workflows/ios-app.yml"
   push:
     branches: [main]
@@ -21,6 +22,7 @@ on:
       - "ios/**"
       - "spec/**"
       - "scripts/media/**"
+      - "scripts/ios/check-processing-controls.sh"
       - ".github/workflows/ios-app.yml"
   workflow_dispatch:
 
@@ -38,6 +40,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Debug and Release processing arguments
+        run: bash scripts/ios/check-processing-controls.sh
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Render media fixtures (JovraMedia and JovraVision tests read them)
@@ -60,4 +64,17 @@ jobs:
             -only-testing:JovraTests \
             -destination "id=$SIM_ID" \
             -derivedDataPath .derivedData \
+            CODE_SIGNING_ALLOWED=NO
+          # Use the same simulator after the Debug suite has finished. Testability
+          # exposes internal symbols only in this test build. DEBUG stays unset.
+          xcodebuild test \
+            -project ios/Jovra.xcodeproj \
+            -scheme Jovra \
+            -configuration Release \
+            -only-testing:JovraTests/LaunchConfigurationTests \
+            -only-testing:JovraTests/VisionAnalyzerTests \
+            -only-testing:JovraTests/ProcessingSchedulerTests \
+            -destination "id=$SIM_ID" \
+            -derivedDataPath .derivedData \
+            ENABLE_TESTABILITY=YES \
             CODE_SIGNING_ALLOWED=NO

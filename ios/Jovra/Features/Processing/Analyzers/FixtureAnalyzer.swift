@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import JovraCore
 
@@ -26,3 +27,4 @@ struct FixtureAnalyzer: SessionAnalyzer {
         }
     }
 }
+#endif
