@@ -1,0 +1,179 @@
+{
+  "date": "2026-11-30",
+  "testedSource": "c227409b0f007c5b2b48213c3db400a181b6d3e6",
+  "currentMainSourceOnlyRebind": "5fe04e470e5178b4d0701e586fb2f6b0b7d83eb3",
+  "mainBase": "18a63266068a7ef090e6f3183a2d3cc7bb1cf08c",
+  "sourceInputsSHA256": {
+    "ios/Jovra/Features/Home/HomeTrendChart.swift": "2314d0882c481c947148f6eeafb16765ce3bcd98d754e0892a9d886cde09ad9f",
+    "ios/JovraUITests/Home/HomeDashboardUITests.swift": "35124d7c00da24a34b64e08e01b0b4096957953a22847712a54d3349e1a04660",
+    "ios/JovraUITests/Support/AccessibilityAuditing.swift": "5ae5d5069bac351d7814cff3a54299e121f3bc0399433b08ac7b7e7bb913bb80",
+    "ios/JovraUITests/Support/ScrollViewportAuditTests.swift": "821fc2c65035f37e61305111dbd5f349c506b38789e6d08525d4b14f183dc336",
+    "ios/JovraUITests/JovraSmokeUITests.swift": "13295ce4ce7a838d9911fa8c05834f705c3b3abf27c3dd07ddbf3983070a4862",
+    "ios/project.yml": "8ffb4c5d3bcbac98a83b60aa30a863830ad9748e599afa76224e91185b0eadd8"
+  },
+  "native": "iPhone 17 Pro / iOS 27.2 build 24B8117 / arm64 Simulator",
+  "chartRegression": {
+    "REDSource": "e21f1c3350bfe09870ed0aba1e153252af73c71b",
+    "fullyVisibleAXValues": [
+      144,
+      165,
+      189,
+      201
+    ],
+    "actualFixturePercentages": [
+      48,
+      55,
+      63,
+      67
+    ],
+    "firstAssertion": "total144 versus 48%",
+    "GREENC227": [
+      "48%",
+      "55%",
+      "63%",
+      "67%"
+    ],
+    "matchingBaselineAndGreenPointFrames": true,
+    "scope": "Correct default accessible values; unchanged plotted data, axes and custom AudioGraph descriptor. Native existing chart-label/headline check passed; physical AudioGraph playback is not proved."
+  },
+  "configurations": {
+    "chart": {
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "expectedFailures": 0
+      },
+      "cases": [
+        {
+          "id": "HomeDashboardUITests/testTheTrendChartIsAnAudioGraph()",
+          "result": "Passed"
+        },
+        {
+          "id": "HomeDashboardUITests/testWeeklyTrendAccessiblePointsReportTheActualPercentages()",
+          "result": "Passed"
+        }
+      ],
+      "summarySHA256": "be7aaf811aab2cf03137c44b7ea6c7366f496f49911098e81e49d5b8c21bbaa6",
+      "testsSHA256": "7a6ad1976f500fe0711d8814c7bc6e9510cb9b4f3a1024743f219de9ad5bdf63",
+      "logSHA256": "626a58d7b3cb40a1a6f1e70d6dff331a02e2b2a7214245528098b02e34dbc695",
+      "runtimeWarnings": []
+    },
+    "light": {
+      "counts": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "expectedFailures": 0
+      },
+      "cases": [
+        {
+          "id": "HomeDashboardUITests/testDemoInSystemAppearancePassesTheAudit()",
+          "result": "Failed"
+        },
+        {
+          "id": "JovraSmokeUITests/testSystemAppearanceIsFollowed()",
+          "result": "Failed"
+        }
+      ],
+      "summarySHA256": "a5efe24b2512994845f3c0fe66019c8e92eb769ab55de6d51825ab7c0432fa89",
+      "testsSHA256": "b15811286aa314dfcc28b3679eaed8127c4a5ff076923d83b9a5780b1b6395cf",
+      "logSHA256": "d2b6a879b42023d36f5c26142fca3219935bdce08b24f4b9203c8d5c318a8e2a",
+      "runtimeWarnings": []
+    },
+    "dark": {
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "expectedFailures": 0
+      },
+      "cases": [
+        {
+          "id": "HomeDashboardUITests/testDemoInSystemAppearancePassesTheAudit()",
+          "result": "Passed"
+        },
+        {
+          "id": "JovraSmokeUITests/testSystemAppearanceIsFollowed()",
+          "result": "Passed"
+        }
+      ],
+      "summarySHA256": "8b33d1a2fbeee31d33beafc620ca16c636bfa6e1b38df079f028fdb7ee18bba5",
+      "testsSHA256": "dce7db84b8f546dd605d8a796625bc33789519f443ddd31375b70b4138cb6dff",
+      "logSHA256": "21327cc8bc1f9014cd8886875d2124c267a4b7d93f798f5d15e5f75f5ac35ba4",
+      "runtimeWarnings": []
+    },
+    "ax5": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "expectedFailures": 0
+      },
+      "cases": [
+        {
+          "id": "HomeDashboardUITests/testDemoAtAX5PassesTheAudit()",
+          "result": "Passed"
+        }
+      ],
+      "summarySHA256": "68f1f87075c33b9423a2f849b424371eaf6c9339f6ff90f85481d25b688fdc24",
+      "testsSHA256": "22cf4899b6a11b90ba010ca5a3e47ceccaa86a16375829838c85befad8fc846e",
+      "logSHA256": "e755c0fa4c1f85f4eed617ea4b6374661c64bf19a82a5ba86a9e32bf3d53d3e5",
+      "runtimeWarnings": []
+    }
+  },
+  "AX5": {
+    "originalMethodUnmodified": true,
+    "allAuditTypesUnmodified": true,
+    "existingSettledPositionRepeats": 2,
+    "timeoutOrTypeSplitFallback": false,
+    "seconds": 153.511,
+    "historicalTimeoutStillRetained": true
+  },
+  "LightContrast": {
+    "unresolved": true,
+    "cause": "Unassigned anonymous SwiftUI node; chart correction does not clear either original method",
+    "privateE21FirstPass": "Exact anonymous failure retained with byte-identical endpoint PNGs and normalized AX; no continuous-rendering or causal claim",
+    "endpointPNGSHA256": "bd817b0d3cd32ef114d5e8c47590e104f78a642e9f1aec72ae346e107a0918fd",
+    "notReleaseTests": true
+  },
+  "build": {
+    "initialExit65": "Zero-test build setup: ignored synthetic sample cache absent in fresh worktree",
+    "cacheAdmission": "11 exact prior-verified sample files, 43,169,127 bytes; no rerender/skip/source change",
+    "incrementalExit": 0,
+    "signedProductFiles": 206,
+    "strictDeepPostflight": true,
+    "productHashesUnchangedAfterTests": true,
+    "twelveBaseSyntheticMP4sMatchPriorBundle": true,
+    "fourInheritedCaptionTestResources": "2-second h264+mov_text synthetic files; fully decoded",
+    "privateDiagnosticMarkerAbsent": true,
+    "artifactBindingSHA256": "bbda2bd5a967eba77be59d83044fe1dac417b707a5c34b32f7c91a9512fdf6a9"
+  },
+  "custody": {
+    "sampledMinimaGiB": {
+      "internal": 11.915005,
+      "results": 21.511093,
+      "products": 9.663822,
+      "BackupPlus": 829.904053,
+      "ExtremeSSD": 61.119141
+    },
+    "noGuardStop": true,
+    "caseReruns": 0,
+    "restoredAppearance": "Light",
+    "freshPostflight": "Same owned existing simulator Shutdown/unpaired; no deletion",
+    "operatorOnly": "Temporary monitor sampling-error repair tested with an owned subprocess, not a simulator; bounded cleanup corrected before first c227 native invocation"
+  },
+  "imagesSHA256": {
+    "s10-2026-11-30-chart-accessible-percentages.png": "316158d33c6051e5f89f5a9936e377d23e766f343cd872c904841f174a9b865d",
+    "s11-2026-11-30-ax5-trend-audit-pass.png": "19a015166c023d15345d7e02a0dfa367678aa0e0e40cf3193d9640fe770225fe",
+    "s12-2026-11-30-light-demo-contrast-still-red.png": "cfa51370e23ecd85b44802e3dd9abe1f633eaf87d96c46f27670a8c02ea6f899",
+    "s13-2026-11-30-light-default-contrast-still-red.png": "992bbc9545d45b1f2b7d000c56f74a47a2033ac8b7587e944a78cc84314671e2"
+  },
+  "limits": [
+    "Anonymous System Light Contrast still blocks #581 and #21; do not merge the full Home candidate.",
+    "All native counts stay bound to c227, not the later 18a source-only rebind or publication.",
+    "Original ee55/3b/747/c6 failures, geometry/setup failures and old timeout remain separately retained.",
+    "Physical VoiceOver/AudioGraph by ear, iOS 18, regular-width fraction layout, broader full-ticket and production readiness are not proved.",
+    "Historical f5 hosted 9/9 compiled UI only; fresh exact-head hosted CI remains required."
+  ]
+}

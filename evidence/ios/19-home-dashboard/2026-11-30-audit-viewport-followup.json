@@ -1,0 +1,174 @@
+{
+  "currentCodeSource": "ee3a04e3388a82bb54198e25cb9416eed057db97",
+  "currentNativeAcceptance": false,
+  "wrapperRestorationSource": "b5dbd9a375a87f7b8d333157220c578408e5def2",
+  "wrapperBytesIdenticalTo": "3b7ce64a40130ab5ea699afded51ac34244c2a2c",
+  "actualNativeSource": "7473396d772dbd64f50aaa37638884b62d376081",
+  "runtime": {
+    "device": "iPhone 17 Pro",
+    "os": "iOS27.2",
+    "build": "24B8117",
+    "kind": "simulator"
+  },
+  "actualNativeConfigurations": {
+    "light": {
+      "result": "Failed",
+      "passedTests": 0,
+      "failedTests": 2,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "5e49f7c64950955c985af4c79bb559d0aad0322197fa2ee1a7027a2813b4d010"
+    },
+    "dark": {
+      "result": "Failed",
+      "passedTests": 1,
+      "failedTests": 1,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "814e217c403670735958ec1afa3bd7108f2e95953fa99d7151627801855f3f59"
+    },
+    "integration": {
+      "result": "Passed",
+      "passedTests": 2,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "1f88ab067f48cbea653451cbfcafe52c389138e4dc7a6b4d58ae480edaafac9c"
+    },
+    "homeRegression": {
+      "result": "Passed",
+      "passedTests": 2,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "expectedFailures": 0,
+      "summarySha256": "5963945ef1d7781c81cbd12d9f9d28db195e8b17c7ca00318e1ea6c9d581093d"
+    }
+  },
+  "qualification": {
+    "demoGeometryAssertion": "Invalid as evidence of visible clipping; scroll frame can extend beneath status bar while content is inset. Both Demo methods stopped before their Sample audit.",
+    "systemLightContrast": "Meaningful anonymous Contrast, no mapped element. No Sample badge visible in captured failing frame; cause unassigned.",
+    "original581": "Original ee55 fully-visible Sample and3b cropped Sample retained; neither claimed cleared.",
+    "homeRegression": "Full scrolling AX5 audit plus fraction/dismissal, no timeout fallback. Not a full broad T19 run."
+  },
+  "failureImage": {
+    "file": "s03-2026-11-30-system-light-anonymous-red.png",
+    "sha256": "e59300154ee7a7aafe7eb420a78d073da1861d368281264d0f803f8c7a327a0b"
+  },
+  "hostControls": [
+    {
+      "source": "3d10c2a50168e1d874d886ea82bbb4317738e1c1",
+      "methods": 8,
+      "assertionFailures": 16,
+      "rawLogSha256": "7f4ffed3ef4f95a2ce6fac35b07258debbf417a6d81e9dda408fd498172f4f8e",
+      "sourceManifestSha256": "dd450d2b44d3049a0d38b5d4cf260db2b793fd803d535b92dca2aedcd0296295",
+      "exitSha256": "061a37139f421ae15418e52b06caf30570f14bbcbf129a5d4b820452e14622eb"
+    },
+    {
+      "source": "ff6a62c25f0b9a16461db27d2dea3e01b60bb028",
+      "methods": 8,
+      "assertionFailures": 1,
+      "rawLogSha256": "d906147589de1e855da299e6823251f946959eec0e509ce25c8937aacffd304b",
+      "sourceManifestSha256": "794184bd062da271b7e97685061162864012ab34a6d47e2aa188c7b90b366089",
+      "exitSha256": "d041e929eba81303c1be9d9628114a362df042a659fbc56d72588e33f42ed556"
+    },
+    {
+      "source": "0b61bd7ecac9e6215893322acab7341feabae2df",
+      "methods": 8,
+      "assertionFailures": 0,
+      "rawLogSha256": "6dbcd7ffea5528d31486d99a1696daa7d362e37e55bc41a858f574412d2a5cf6",
+      "sourceManifestSha256": "54904f361f5120bfc9a32d9aaf2b61798e3a489d347e1b829ddcdc3f772ec2cb",
+      "exitSha256": "9fafc40084956365f3c72e7c6627f7648b31b41d26957a1d4cd14552d454600e"
+    },
+    {
+      "source": "04f05b975a320a27217231e20f761dd97fdd0f52",
+      "methods": 9,
+      "assertionFailures": 1,
+      "rawLogSha256": "535eef4db1feafd9cc73595e00783e709742c618f4cc125d4d9c8464cff6ab27",
+      "sourceManifestSha256": "7cf161bd4eac0b34aa925c1dfd83beab5308e084d04d6224af18cf29f36f8d7b",
+      "exitSha256": "324c293a84b86d168628e0ba9eab05363904ed3b9889d7e5c61725201c19e712"
+    },
+    {
+      "source": "50d2f09ca908989dc9361e8bb30c369632e22c0d",
+      "methods": 9,
+      "assertionFailures": 0,
+      "rawLogSha256": "fd1c4fb79258c442a046bfd27bb218b2ba446fdeb620461c65b95c54f4de5e51",
+      "sourceManifestSha256": "154660f05e6cc8a970c04ae254e92352a83609b83bd4e289ca30d0f4faffb311",
+      "exitSha256": "3c12d9a7ef37f2c43dd98aaf5e45bb31c0a04f4222dfbf5c0bcc8196f5b4c9cb"
+    },
+    {
+      "source": "0c97aee1f92a180538568d9471c8b14220dc03b5",
+      "methods": 11,
+      "assertionFailures": 2,
+      "rawLogSha256": "ba605d5f37a88867278421d47d207b582479ad033235608e10e019663aa87314",
+      "sourceManifestSha256": "1b10232ee2d721794809f4e995230b2e4f090959cf4448f91d2fc6d8cea4f664",
+      "exitSha256": "019c0074ffac88e96a159c67b441c150733e17b04a9b5829173b7ecd3020e366"
+    },
+    {
+      "source": "ee3a04e3388a82bb54198e25cb9416eed057db97",
+      "methods": 11,
+      "assertionFailures": 0,
+      "rawLogSha256": "38920d6e6c93a63b36bb94b02cb23502ae8d3fb100f6a56070fdd15b3fd89d1a",
+      "sourceManifestSha256": "79aa8880d549e577289700fa6f2ea42d9e28a4a408385e3a960bb91344c2346c",
+      "exitSha256": "ee31fb030b71b0d39629e3ca6ac42b5dfb8ec1d8d46cd0d067773dfd14a28f90"
+    }
+  ],
+  "hostScope": "Exact pure enum prefix and actual geometry tests; real XCTest type with three published iOS-only bit names supplied by a host-only adapter. No UI/audit/device invocation.",
+  "composition580": {
+    "source": "66bdd0fff0339bc35f80e75c35eb736997429946",
+    "state": "Source/control ported with attribution; PR remains separate",
+    "outerAndInnerMembershipLazy": true,
+    "sameExactMatcher": true
+  },
+  "unchangedPolicies": [
+    "Anonymous issue branch",
+    "All audit flags and SDK remainder",
+    "All non-rendering failures",
+    "Existing bottom edge-band policy",
+    "Default SystemSmoke source file"
+  ],
+  "sourceSha256": {
+    "ios/Jovra/DesignSystem/Components/Screens.swift": "628919a9a527be11e5cd554d1ab8a50fbb6baf8d351305c9abc660524e86bd94",
+    "ios/JovraUITests/Home/HomeDashboardUITests.swift": "f821b73330b76cbcaec2fca51d2cbe89e0a83805d73fb9fb03a6b98ce8ecf4ed",
+    "ios/JovraUITests/Support/AccessibilityAuditing.swift": "f9ee48992bcfd9759bebfd180525f69a1cbeb1d36569c51617fb7ffadd46eb48",
+    "ios/JovraUITests/Support/ScrollViewportAuditTests.swift": "821fc2c65035f37e61305111dbd5f349c506b38789e6d08525d4b14f183dc336"
+  },
+  "nativeOwnership": {
+    "originalAppearanceRestored": "light",
+    "ownedSimulatorShutdownAndPreserved": true,
+    "prebootStableGiB": 12,
+    "stableSeconds": 30,
+    "prelaunchGiB": 9.5,
+    "inRunEmergencyGiB": 8,
+    "externalGiB": 8,
+    "priorSetupStop": "Separate source747 first setup booted but ran zero XCTest; retained, not reclassified"
+  },
+  "hosted747": [
+    {
+      "run": 46490700031,
+      "attempt": 1,
+      "jobConclusion": "cancelled",
+      "steps": 0,
+      "runnerAssigned": false,
+      "failure": "The job was not acquired by Runner of type hosted even after multiple attempts",
+      "jobSha256": "1cb4e7146e05765568b121932494f773afd0b516aaf51cc3102e96a94cbc974e",
+      "annotationsSha256": "00d4b70dfc78e5930ae6c74d87b8cb549f534b7466e0a57178fc723fd37eb5c0"
+    },
+    {
+      "run": 46490700031,
+      "attempt": 2,
+      "jobConclusion": "cancelled",
+      "steps": 0,
+      "runnerAssigned": false,
+      "failure": "The job was not acquired by Runner of type hosted even after multiple attempts",
+      "jobSha256": "96f33b77bde57554276573ccf96ee151aba8ad08a0cfb1ec3e163453850fbf51",
+      "annotationsSha256": "00d4b70dfc78e5930ae6c74d87b8cb549f534b7466e0a57178fc723fd37eb5c0"
+    }
+  ],
+  "remaining": [
+    "Fresh source-bound iOS build and actual System Light/Dark Sample+default smoke",
+    "Fresh shared-screen and AX5/fraction checks on corrected source",
+    "Fresh hosted exact-head gate",
+    "Source-reviewed publication and parent issue-level acceptance",
+    "Full broad T19/iOS18/physical/AudioGraph/regular-width/full#21 gates"
+  ]
+}
