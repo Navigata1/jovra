@@ -18,6 +18,7 @@ struct LaunchConfigurationTests {
         #expect(configuration.startRoute == nil)
         #expect(configuration.processingAnalyzer == nil)
         #expect(configuration.processingDevice == nil)
+        #expect(configuration.rallyTimeline == nil)
         #expect(configuration.library == nil)
         #expect(configuration.profile == nil)
         #expect(configuration.appleSignIn == nil)
@@ -43,6 +44,7 @@ struct LaunchConfigurationTests {
             "-startRoute", "insights",
             "-processingAnalyzer", "failsOnce",
             "-processingDevice", "lowPowerOnBattery",
+            "-rallyTimeline", "on",
             "-library", "fresh",
             "-profile", "persistentNew",
             "-appleSignIn", "cancelled",
@@ -57,6 +59,7 @@ struct LaunchConfigurationTests {
         #expect(configuration.startRoute == "insights")
         #expect(configuration.processingAnalyzer == .failsOnce)
         #expect(configuration.processingDevice == .lowPowerOnBattery)
+        #expect(configuration.rallyTimeline == .on)
         #expect(configuration.library == .fresh)
         #expect(configuration.profile == .persistentNew)
         #expect(configuration.appleSignIn == .cancelled)
@@ -86,6 +89,7 @@ struct LaunchConfigurationTests {
         (["-processingAnalyzer", "real"], "-processingAnalyzer: unknown value “real” (expected steady, failsOnce, visionFixture)"),
         (["-library", "shared"], "-library: unknown value “shared” (expected fresh, relaunchable, relaunch, facets)"),
         (["-processingDevice", "hot"], "-processingDevice: unknown value “hot” (expected lowPowerOnBattery, tooWarm)"),
+        (["-rallyTimeline", "maybe"], "-rallyTimeline: unknown value “maybe” (expected on)"),
         (["-profile", "shared"], "-profile: unknown value “shared” (expected fresh, onboarded, persistentNew, persistent)"),
         (["-appleSignIn", "maybe"], "-appleSignIn: unknown value “maybe” (expected succeeded, cancelled, failed)"),
     ])
@@ -107,6 +111,7 @@ struct LaunchConfigurationTests {
         configuration.startRoute = "capture"
         configuration.processingAnalyzer = .steady
         configuration.processingDevice = .tooWarm
+        configuration.rallyTimeline = .on
         configuration.library = .fresh
         configuration.profile = .onboarded
         configuration.appleSignIn = .failed

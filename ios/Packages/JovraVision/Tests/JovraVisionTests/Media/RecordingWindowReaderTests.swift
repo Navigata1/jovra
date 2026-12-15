@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Foundation
 import JovraCore
 import JovraVision
@@ -57,6 +58,32 @@ import Testing
         #expect(audio.start == (try MediaTime(value: 1_000_000, timescale: 1_000_000)))
         #expect(audio.samples.count == 24_000)
         #expect(audio.samples.allSatisfy { $0.isFinite && abs($0) <= 1.0001 })
+    }
+
+    /// A camera's sound can start a little after its picture. Its samples must keep their own times.
+    @Test func soundThatStartsAfterThePictureIsNotMovedForward() async throws {
+        let original = AVURLAsset(url: try Fixture.url()), late = CMTime(value: 300, timescale: 1_000)
+        let length = CMTime(value: 3, timescale: 1)
+        let composition = AVMutableComposition()
+        for (type, start) in [(AVMediaType.video, CMTime.zero), (.audio, late)] {
+            let source = try #require(try await original.loadTracks(withMediaType: type).first)
+            let track = try #require(composition.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid))
+            try track.insertTimeRange(CMTimeRange(start: .zero, duration: length), of: source, at: start)
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let export = try #require(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
+        try await export.export(to: file, as: .mov)
+
+        let window = AnalysisWindow(index: 0, segment: 0, startMs: 0, endMs: 2_500)
+        let plain = try await RecordingWindowReader.open([.init(url: try Fixture.url(), startMs: 0, durationMs: 3_000)])
+        let shifted = try await RecordingWindowReader.open([.init(url: file, startMs: 0, durationMs: 3_000)])
+        func loudest(_ reader: RecordingWindowReader) async throws -> Int {
+            let samples = try #require(try await reader.audio(in: window)).samples
+            return try #require(samples.indices.max { abs(samples[$0]) < abs(samples[$1]) })
+        }
+        let moved = try await loudest(shifted) - loudest(plain)
+        #expect(abs(moved - 14_400) <= 48, "the loudest sample moved by \(moved) samples instead of 300 ms")
     }
 
     @Test(arguments: [(true, 0), (false, -1), (false, 1), (false, Int.min), (false, Int.max)])

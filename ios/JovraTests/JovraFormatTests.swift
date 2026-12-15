@@ -71,4 +71,12 @@ struct JovraFormatTests {
         #expect(JovraFormat.speed(167.4, unit: .kilometersPerHour, locale: english) == "167 km/h")
         #expect(JovraFormat.speed(167.4, unit: .kilometersPerHour, locale: spanish) == "167 km/h")
     }
+
+    @Test("short lengths keep tenths of a second, in the locale's decimal mark")
+    func secondsWithTenths() {
+        #expect(JovraFormat.seconds(ms: 8_400, locale: english) == "8.4s")
+        #expect(JovraFormat.seconds(ms: 1_349, locale: english) == "1.3s")
+        #expect(JovraFormat.seconds(ms: -5, locale: english) == "0.0s")
+        #expect(JovraFormat.seconds(ms: 8_400, locale: spanish).hasPrefix("8,4"))
+    }
 }

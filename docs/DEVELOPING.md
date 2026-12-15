@@ -148,6 +148,7 @@ destination; the app then opens on Home). With no arguments, everything is live.
 | `-reduceMotion` | `YES`, `NO` | forces Reduce Motion on (read it from `\.launchConfiguration` together with the system setting) |
 | `-pseudoLocale` | `accented`, `doubleLength`, `rightToLeft` | also adds the matching Foundation pseudolanguage arguments |
 | `-startRoute` | any destination's launch name (`AppDestination.catalog`): a tab (`home` … `profile`), `welcome`, `onboarding`, a push (`sessions.matchOverview`, `profile.settings`, …), a full-screen route (`capture`, `replay`, …) or a sheet (`sheet.pointEditor`, `sheet.permission.camera`, …) | where the app opens (example payloads) |
+| `-rallyTimeline` | `on` | shows Replay's rally timeline although `audio.hitDetection` is `disabled` in the capability registry. For testing only: its values stay marked Estimated |
 | `-library` | `fresh`, `facets` | a new local library in a temporary folder for this launch; the library saved on the device is not read or changed. An explicit library selection takes precedence over `-demo sample`: `fresh` starts empty until the player installs the sample. `facets` seeds Sample sessions covering every original, analysis, review and archive state, one session in Trash and one unreadable document set aside in quarantine (T20) |
 | `-importSelection` | Debug only, absolute paths separated by a vertical bar | supplies synthetic picker results on the import screen. A `cloud:` prefix simulates a file waiting to download. |
 | `-importStall` | Debug only, `YES` or `NO` | pauses publication of a staged import for the interruption test. Use only on an isolated test simulator. |
@@ -219,6 +220,27 @@ edit the container:
 - **Simulator.** The route records through the labelled "Simulator fixture camera". A DEBUG "Simulate interruption"
   control drives `CaptureEngine.interrupt`, the path a camera interruption takes. `CaptureRecordingUITests` reaches every
   state with the real engine, including a killed process and a segment replaced by undecodable bytes.
+
+## Rally timeline (T34)
+
+`Features/Replay/Rallies` shows the rallies heard in a recording, the hits in the one on screen and the player's
+verdict on each. It appears only when the registry lists `audio.hitDetection` as `estimated` or `validated`, or with
+`-rallyTimeline on`.
+
+- **What runs.** The player taps Find rallies. `HitDetectionStage` (`Features/Processing/Analyzers/Audio`) runs through
+  `VisionAnalyzer`, so it checkpoints, pauses and resumes like every other stage. It saves every sudden sound
+  (`SoundOnset`); `HitDetector.hits` then chooses the hits over the whole recording, and `RallySegmenter` groups them.
+- **Trying again** goes on from the last saved window and touches only this stage's files. Never pass a second attempt to
+  `VisionAnalyzer` here: that empties the analysis folder, which every other stage shares.
+- **What is kept.** The sounds are in the analysis folder, which another stage's retry may empty. The player's verdicts are in
+  `hit-reviews/<session>.json`, append-only and matched to a hit by time, so they outlive a new run. Deleting the session
+  for good deletes both. Nothing is written to the session document: no point, event or statistic comes from it.
+- **What is measured.** `spec/benchmarks/audio/hitDetection.gate.json` is the one run on the held-out synthetic clips, and
+  it passes. Those clips are clean clicks over hiss. Accuracy on a real court is **unverified**, which is why the registry
+  still says `disabled`: its `minimumData` also asks for real sessions at several venues.
+- **Not built from T34:** bounce classification, sound-travel correction, the excluded side, automatic point suggestions,
+  and a `rally.segmentation` record. Rally starts match the synthetic truth; its ends do not, because a rally ends when
+  the ball is dead, about a second after the last hit, and that moment makes no sound.
 
 ## Localization
 

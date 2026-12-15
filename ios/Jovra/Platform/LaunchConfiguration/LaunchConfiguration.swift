@@ -28,6 +28,7 @@ struct LaunchConfiguration: Equatable, Sendable {
         static let startRoute = "-startRoute"
         static let processingAnalyzer = "-processingAnalyzer"
         static let processingDevice = "-processingDevice"
+        static let rallyTimeline = "-rallyTimeline"
         static let library = "-library"
         static let recordFixtureSession = "-recordFixtureSession"
         static let profile = "-profile"
@@ -104,6 +105,12 @@ struct LaunchConfiguration: Equatable, Sendable {
         case tooWarm
     }
 
+    /// Shows Replay's rally timeline although hit detection has not passed its gate (T34). Every value in it stays
+    /// marked as an estimate.
+    enum RallyTimelinePreview: String, CaseIterable, Sendable {
+        case on
+    }
+
     /// Which local library a launch uses.
     enum Library: String, CaseIterable, Sendable {
         /// A new, empty library in a temporary folder for this launch only. The library saved on the
@@ -156,6 +163,8 @@ struct LaunchConfiguration: Equatable, Sendable {
     var processingAnalyzer: ProcessingAnalyzer?
     /// nil reads the device's own power and thermal state.
     var processingDevice: ProcessingDevice?
+    /// nil follows the capability registry.
+    var rallyTimeline: RallyTimelinePreview?
     /// nil uses the library saved on the device.
     var library: Library?
     /// Records a session of this many seconds through the capture engine and the fixture camera at launch,
@@ -215,6 +224,7 @@ struct LaunchConfiguration: Equatable, Sendable {
         if let startRoute { result += [Key.startRoute, startRoute] }
         if let processingAnalyzer { result += [Key.processingAnalyzer, processingAnalyzer.rawValue] }
         if let processingDevice { result += [Key.processingDevice, processingDevice.rawValue] }
+        if let rallyTimeline { result += [Key.rallyTimeline, rallyTimeline.rawValue] }
         if let library { result += [Key.library, library.rawValue] }
         if let recordFixtureSessionSeconds { result += [Key.recordFixtureSession, String(recordFixtureSessionSeconds)] }
         if let profile { result += [Key.profile, profile.rawValue] }
@@ -235,7 +245,7 @@ struct LaunchConfiguration: Equatable, Sendable {
     private static let standardKeys: Set<String> = [
         Key.appearance, Key.demo, Key.fixtureCamera, Key.permissions,
         Key.archiveState, Key.reduceMotion, Key.pseudoLocale, Key.startRoute, Key.library, Key.processingAnalyzer,
-        Key.processingDevice, Key.recordFixtureSession, Key.profile, Key.appleSignIn,
+        Key.processingDevice, Key.rallyTimeline, Key.recordFixtureSession, Key.profile, Key.appleSignIn,
     ]
 
     #if DEBUG
@@ -256,6 +266,7 @@ struct LaunchConfiguration: Equatable, Sendable {
         case Key.startRoute: startRoute = value
         case Key.processingAnalyzer: processingAnalyzer = parse(ProcessingAnalyzer.self, value, for: key)
         case Key.processingDevice: processingDevice = parse(ProcessingDevice.self, value, for: key)
+        case Key.rallyTimeline: rallyTimeline = parse(RallyTimelinePreview.self, value, for: key)
         case Key.library: library = parse(Library.self, value, for: key)
         case Key.recordFixtureSession: parseFixtureSeconds(value)
         case Key.profile: profile = parse(ProfileStoreChoice.self, value, for: key)

@@ -17,6 +17,8 @@ struct VisionAnalyzer: SessionAnalyzer {
     var library: LocalCaptureLibrary
     var stages: @Sendable () -> [any AnalysisStage]
     var budget: any AnalysisBudget = DeviceAnalysisBudget()
+    /// Told when the phone's heat or battery starts holding the run.
+    var onHold: @Sendable (AnalysisPause) async -> Void = { _ in }
 
     private static let log = Logger(subsystem: "com.islanddevcrew.jovra", category: "processing.vision")
 
@@ -28,6 +30,7 @@ struct VisionAnalyzer: SessionAnalyzer {
         let runner = AnalysisRunner(stages: stages(), reader: reader, workspace: await library.analysisFolder(session),
                                     budget: budget) { pause in
             Self.log.notice("analysis held: \(pause.rawValue, privacy: .public)")
+            await onHold(pause)
         }
         // The queue resets progress to 0 only for a retry, which starts again rather than resuming.
         let restart = attempt > 1 && progress == 0
