@@ -134,6 +134,7 @@ public actor SessionStore {
     /// or player edit cannot be replaced with a snapshot read before an await.
     func updateAnalysisStatus(_ id: String, state: SessionAnalysisState, reason: String?) throws {
         var document = try load(id)
+        guard document.original?.state != .trashed else { return }
         var analysis = document.analysis ?? SessionAnalysis(state: state, runs: [])
         analysis.state = state
         analysis.reason = reason

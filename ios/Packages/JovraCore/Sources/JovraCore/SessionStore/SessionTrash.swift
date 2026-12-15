@@ -101,12 +101,24 @@ extension SessionStore {
     /// session to be quarantined. Leftovers in `purging/` were already confirmed for deletion.
     func removeSessionFolder(_ id: String) throws {
         let source = try folder(id)
+        // Vision output is a sibling of sessions, not a child. Validate both
+        // directories before touching either, including a dangling redirect.
+        let analysisRoot = sessions.deletingLastPathComponent().appendingPathComponent("analysis", isDirectory: true)
+        let analysis = analysisRoot.appendingPathComponent(id, isDirectory: true)
+        try Self.refuseSymbolicLink(analysisRoot)
+        try Self.refuseSymbolicLink(analysis)
         let purging = try auxiliaryFolder("purging")
         for leftover in try FileManager.default.contentsOfDirectory(at: purging, includingPropertiesForKeys: nil) {
             try FileManager.default.removeItem(at: leftover)
         }
         let parentIdentity = try DurableDirectory.identity(of: sessions)
         let destination = purging.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        // Keep the session in Trash and retryable if cleaning up derived data fails.
+        if FileManager.default.fileExists(atPath: analysis.path) {
+            let parent = try DurableDirectory.identity(of: analysisRoot)
+            try FileManager.default.removeItem(at: analysis)
+            try DurableDirectory.synchronize(analysisRoot, matching: parent)
+        }
         guard rename(source.path, destination.path) == 0 else { throw SessionStoreError.renameFailed(errno) }
         do { try DurableDirectory.synchronize(sessions, matching: parentIdentity) }
         catch DirectoryDurabilityError.filesystem(let failure) { throw SessionStoreError.durabilityUnconfirmed(failure) }

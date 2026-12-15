@@ -13,6 +13,7 @@ struct ProcessingScreen: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.launchConfiguration) private var launch
     @Environment(\.localCaptureLibrary) private var library
+    @State private var pauseFailed = false
     @State private var model = ProcessingScreenModel()
     @AppStorage(AppearancePreference.storageKey) private var appearance = AppearancePreference.system
 
@@ -128,8 +129,15 @@ struct ProcessingScreen: View {
     @ViewBuilder private func analysisAction(_ stage: ProcessingStageState?) -> some View {
         switch ProcessingStagePresentation.analysisAction(for: stage?.status) {
         case .pause?:
+            if pauseFailed {
+                BannerView(tone: .attention,
+                           title: String(localized: "Couldn’t save the pause. Analysis may continue. Try pausing again.", table: "Processing"),
+                           message: nil, primaryAction: nil, secondaryAction: nil)
+                    .accessibilityIdentifier("processing.pauseFailed")
+            }
             actionButton(String(localized: "Pause analysis", table: "Processing"), symbol: "pause.fill", id: "processing.pause") {
-                await ProcessingScheduler.shared.pauseAnalysis(session)
+                let saved = await ProcessingScheduler.shared.pauseAnalysis(session)
+                pauseFailed = !saved
             }
         case .resume?:
             actionButton(String(localized: "Resume analysis", table: "Processing"), symbol: "play.fill", id: "processing.resume") {

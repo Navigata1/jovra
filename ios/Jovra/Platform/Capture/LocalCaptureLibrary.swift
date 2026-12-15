@@ -112,7 +112,9 @@ actor LocalCaptureLibrary: RecordingSink {
         if let processingQueue { return try await processingQueue.value }
         let task = Task {
             _ = await reconcileAtStartup()
-            let queue = try await ProcessingQueueStore.open(root: root, sessions: store)
+            let queue = try await ProcessingQueueStore.open(root: root, sessions: store) { [media] document in
+                await media.hasProcessingOriginals(document)
+            }
             for (id, media) in recoveredForProcessing.sorted(by: { $0.key < $1.key }) {
                 do {
                     try await enqueueRecovery(id, media: media, in: queue)
@@ -258,11 +260,8 @@ actor LocalCaptureLibrary: RecordingSink {
     /// Withdrawn consent or a discarded take: the player confirmed, so the whole session folder, originals
     /// and journal included, goes through the store's own Trash and confirmed purge.
     func deleteCapture(_ id: SessionID) async throws {
-        try await store.trash(id.rawValue)
-        let confirmation = try await store.purgeConfirmation(for: id.rawValue)
-        try await store.purge(id.rawValue, confirmation: confirmation)
-        let analysis = analysisFolder(id)
-        if FileManager.default.fileExists(atPath: analysis.path) { try FileManager.default.removeItem(at: analysis) }
+        try await trash(id)
+        try await purge(id)
     }
 
     // MARK: Library (T20)
@@ -283,15 +282,35 @@ actor LocalCaptureLibrary: RecordingSink {
     }
 
     /// Moves a session to Trash; its video and every other facet stay until a confirmed purge (story 129).
-    func trash(_ id: SessionID) async throws { try await store.trash(id.rawValue) }
+    func trash(_ id: SessionID) async throws {
+        try await changeLibrary(id) { try await store.trash(id.rawValue) }
+    }
 
     /// Undo and Restore: the session comes back with the exact original state it had.
-    func restore(_ id: SessionID) async throws { try await store.restoreFromTrash(id.rawValue) }
+    func restore(_ id: SessionID) async throws {
+        try await changeLibrary(id) { try await store.restoreFromTrash(id.rawValue) }
+    }
 
     /// Permanently deletes a trashed session after the player confirmed the dialog that states its scope.
     func purge(_ id: SessionID) async throws {
-        let confirmation = try await store.purgeConfirmation(for: id.rawValue)
-        try await store.purge(id.rawValue, confirmation: confirmation)
+        try await changeLibrary(id) {
+            let confirmation = try await store.purgeConfirmation(for: id.rawValue)
+            try await store.purge(id.rawValue, confirmation: confirmation)
+        }
+    }
+
+    /// A damaged queue must never prevent someone withdrawing consent. When
+    /// processing is available, drain the worker before moving or deleting files.
+    private func changeLibrary(_ id: SessionID, perform: () async throws -> Void) async throws {
+        let queue = try? await processing()
+        try await queue?.beginLibraryChange(id.rawValue)
+        do {
+            try await perform()
+        } catch {
+            await queue?.endLibraryChange(id.rawValue)
+            throw error
+        }
+        await queue?.endLibraryChange(id.rawValue)
     }
 
     /// Measures without creating anything: listing the library never writes to a session folder.
@@ -390,5 +409,20 @@ actor LocalCaptureLibrary: RecordingSink {
 
     func saveRecording(sessionID: String, recording: SessionRecording, marks: [SessionMark]) async throws {
         try await store.saveCapture(recording, marks: marks, for: sessionID)
+    }
+}
+
+private extension MediaLibrary {
+    /// Reopening or restoring a document is not proof its video is still local.
+    /// Only inspect finalized parts. A partial recovery can include rejected parts.
+    func hasProcessingOriginals(_ document: SessionDocument) async -> Bool {
+        for part in document.recording.segments where part.finalized {
+            guard part.durationMs > 0, part.file.path.hasPrefix("originals/"),
+                  let url = try? await fileURL(sessionID: document.id, relativePath: part.file.path),
+                  let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                  values.isRegularFile == true, let size = values.fileSize, size > 0,
+                  part.file.bytes == nil || part.file.bytes == size else { return false }
+        }
+        return true
     }
 }

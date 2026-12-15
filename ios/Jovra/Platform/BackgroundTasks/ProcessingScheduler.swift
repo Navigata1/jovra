@@ -1,5 +1,6 @@
 import Foundation
 import JovraCore
+import JovraMedia
 import Observation
 import os
 
@@ -21,9 +22,13 @@ final class ProcessingScheduler {
     /// False on the iOS 18 path (or when the system refuses a continued-processing task): work stops
     /// when JOVRA leaves the foreground, and the screen says so.
     private(set) var continuesInBackground = ProcessingBackgroundTasks.supportsContinuedProcessing
-    var conditions: ProcessingConditions { monitor.conditions }
+    var conditions: ProcessingConditions {
+        // Capture can start before its notification reaches the main actor.
+        var snapshot = monitor.conditions
+        snapshot.captureActive = captureActive()
+        return snapshot
+    }
 
-    private enum StopReason { case pause, interrupt }
     private struct Running {
         var session: String
         var stage: ProcessingStage
@@ -35,8 +40,11 @@ final class ProcessingScheduler {
     @ObservationIgnored private let monitor: ProcessingConditionsMonitor
     @ObservationIgnored private var store: ProcessingQueueStore?
     @ObservationIgnored private var running: Running?
-    @ObservationIgnored private var stopReason: StopReason?
+    /// Cleared by a pause arriving while the store is still committing the start.
+    @ObservationIgnored private var startingAnalysis: String?
+    @ObservationIgnored var captureActive: () -> Bool = { CaptureActivity.app.isActive }
     @ObservationIgnored private var pumping = false
+    @ObservationIgnored private var pumpRequested = false
     @ObservationIgnored private var activation: Task<Void, Never>?
     @ObservationIgnored private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var inBackground = false
@@ -71,6 +79,9 @@ final class ProcessingScheduler {
             availability = .unavailable
             return
         }
+        await store?.observeLibraryChanges { [weak self] id in
+            await self?.libraryChanged(id)
+        }
         monitor.onChange = { [weak self] conditions in self?.conditionsChanged(conditions) }
         monitor.onBackground = { [weak self] background in self?.backgroundChanged(background) }
         monitor.start()
@@ -99,16 +110,20 @@ final class ProcessingScheduler {
         pump()
     }
 
-    func pauseAnalysis(_ session: SessionID) async {
-        guard let store else { return }
-        if let running, running.session == session.rawValue, running.stage == .analyze {
-            stop(.pause)
-            await running.task.value
-        } else {
-            try? await store.pauseAnalysis(for: session.rawValue)
-        }
+    @discardableResult
+    func pauseAnalysis(_ session: SessionID) async -> Bool {
+        guard let store else { return false }
+        if startingAnalysis == session.rawValue { startingAnalysis = nil }
+        let task = running.flatMap { $0.session == session.rawValue && $0.stage == .analyze ? $0.task : nil }
+        task?.cancel()
+        // A pause is a durable player action, not a cancellation reason. The store
+        // accepts it from running or queued, and interrupt never requeues paused work.
+        do { try await store.pauseAnalysis(for: session.rawValue) }
+        catch { log.error("Could not write analysis pause or its session status") }
+        await task?.value
         await refresh(session.rawValue)
         pump()
+        return job(session)?.analyze.status == .paused
     }
 
     func resumeAnalysis(_ session: SessionID) async {
@@ -143,7 +158,7 @@ final class ProcessingScheduler {
     /// new starts until JOVRA returns to the foreground or the next overnight run.
     func overnightExpired() {
         overnightActive = false
-        stop(.interrupt)
+        interruptRunning()
     }
 
     /// Waits until nothing is running and nothing can start.
@@ -155,7 +170,7 @@ final class ProcessingScheduler {
 
     /// Stops the running stage at its saved progress (the continued-processing task ran out of time).
     func interruptRunning() {
-        stop(.interrupt)
+        running?.task.cancel()
     }
 
     private var policy: ProcessingBackgroundPolicy {
@@ -166,18 +181,24 @@ final class ProcessingScheduler {
     // MARK: Scheduling
 
     private func pump() {
-        guard availability != .unavailable, running == nil, !pumping, let store else { return }
+        guard availability != .unavailable, running == nil, let store else { return }
+        guard !pumping else { pumpRequested = true; return }
         pumping = true
         Task {
             // Re-checked on every turn: JOVRA may leave the foreground while a decision is being made.
             while running == nil, policy.mayStart {
-                let decision = await store.next(under: monitor.conditions, stages: Self.scheduledStages)
+                pumpRequested = false
+                let snapshot = conditions
+                let decision = await store.next(under: snapshot, stages: Self.scheduledStages)
+                // An enqueue or a capture ending can invalidate even an idle/held result.
+                if pumpRequested || snapshot != conditions { continue }
                 guard case .run(let stage, let session) = decision else {
                     if case .hold(let reason) = decision { hold = reason } else { hold = nil }
                     break
                 }
                 hold = nil
-                guard await begin(stage, session, store: store) else { break }
+                let started = await begin(stage, session, store: store)
+                if !started && !pumpRequested && snapshot == conditions { break }
             }
             pumping = false
             requestOvernightIfNeeded()
@@ -212,18 +233,44 @@ final class ProcessingScheduler {
             await refresh(session)
             return true
         }
+        guard policy.mayStart else { return false }
+        startingAnalysis = stage == .analyze ? session : nil
+        defer { startingAnalysis = nil }
         do {
-            try await store.start(stage, for: session, under: monitor.conditions)
+            try await store.start(stage, for: session, under: conditions)
         } catch ProcessingQueueError.held(let reason) {
             hold = reason
             return false
-        } catch {
-            log.error("start failed: \(String(describing: error), privacy: .public)")
+        } catch ProcessingQueueError.invalidTransition(_, .paused) {
+            // The player paused the selected job before the start reached the store.
+            await refresh(session)
+            return true
+        } catch is ProcessingQueueError {
             return false
+        } catch {
+            // The store commits the queue before mirroring the status into the
+            // session. Only a committed start can proceed to the worker below.
+            guard await store.job(session)?[stage].status == .running else {
+                log.error("Could not persist processing start")
+                return false
+            }
+            log.warning("Processing started but its session status could not be mirrored")
         }
         await refresh(session)
-        let saved = jobs[session]?[stage].progress ?? 0
-        let attempt = jobs[session]?[stage].attempts ?? 1
+        guard let state = jobs[session]?[stage], state.status == .running else { return true }
+        // Selection, persistence and refresh can all suspend. Never start a worker on
+        // a stale foreground, capture, thermal, power or player decision.
+        guard policy.mayStart, ProcessingQueue.hold(for: stage, under: conditions) == nil,
+              stage != .analyze || startingAnalysis == session else {
+            do { try await store.interrupt(stage, for: session) }
+            catch { log.error("Could not write interruption or its session status") }
+            // The queue can already be committed when its session mirror fails.
+            // Refresh even then so overnight planning sees the waiting job.
+            await refresh(session)
+            return jobs[session]?[stage].status != .running
+        }
+        let saved = state.progress
+        let attempt = state.attempts
         let task = Task<Void, Never> { [weak self] in
             await self?.perform(stage, session, from: saved, attempt: attempt, store: store)
         }
@@ -240,6 +287,10 @@ final class ProcessingScheduler {
             await self?.progressed(session, stage)
         }
         do {
+            try Task.checkCancellation()
+            guard policy.mayStart, ProcessingQueue.hold(for: stage, under: conditions) == nil else {
+                throw CancellationError()
+            }
             switch stage {
             case .prepareReplay:
                 guard let library else { throw PrepareReplayStage.Failure(reason: .originalMissing) }
@@ -273,12 +324,9 @@ final class ProcessingScheduler {
 
     private func settle(_ stage: ProcessingStage, _ session: String, after error: any Error, store: ProcessingQueueStore) async {
         let cancelled = error is CancellationError || Task.isCancelled
-        switch (cancelled, stopReason) {
-        case (true, .pause):
-            try? await store.pauseAnalysis(for: session)
-        case (true, _):
+        if cancelled {
             try? await store.interrupt(stage, for: session)
-        default:
+        } else {
             let reason = (error as? PrepareReplayStage.Failure)?.reason ?? .analyzerFailed
             log.error("\(stage.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             try? await store.fail(stage, for: session, reason: reason)
@@ -289,15 +337,8 @@ final class ProcessingScheduler {
         await refresh(session)
         let stage = running?.stage
         running = nil
-        stopReason = nil
         if stage == .analyze { ProcessingBackgroundTasks.endContinuedProcessing(success: jobs[session]?.analyze.status == .done) }
         pump()
-    }
-
-    private func stop(_ reason: StopReason) {
-        guard let running else { return }
-        stopReason = reason
-        running.task.cancel()
     }
 
     private func progressed(_ session: String, _ stage: ProcessingStage) async {
@@ -307,11 +348,28 @@ final class ProcessingScheduler {
         }
     }
 
+    /// Admission closes before Trash or purge touches the files. Drain only this
+    /// worker. The second notification follows the durable library change.
+    private func libraryChanged(_ id: String) async {
+        if startingAnalysis == id { startingAnalysis = nil }
+        if let worker = running, worker.session == id {
+            worker.task.cancel()
+            await worker.task.value
+        }
+        await refresh(id)
+        if jobs[id] != nil {
+            try? await store?.updateBackup(monitor.conditions.backup)
+            await markUnanalyzable()
+            await refresh(id)
+        }
+        pump()
+    }
+
     private func conditionsChanged(_ conditions: ProcessingConditions) {
+        if let running, ProcessingQueue.hold(for: running.stage, under: conditions) != nil { interruptRunning() }
         Task {
             try? await store?.updateBackup(conditions.backup)
             await refreshAll()
-            if let running, ProcessingQueue.hold(for: running.stage, under: conditions) != nil { stop(.interrupt) }
             pump()
         }
     }
@@ -322,7 +380,7 @@ final class ProcessingScheduler {
         inBackground = background
         if background {
             if policy.interruptsOnLeaving(running: running?.stage) {
-                stop(.interrupt)
+                interruptRunning()
             } else {
                 requestOvernightIfNeeded()
             }

@@ -98,6 +98,38 @@ private func day(_ text: String) -> Date { ISO8601DateFormatter().date(from: tex
     await #expect(throws: SessionStoreError.self) { try await store.purge("doomed", confirmation: token) }
 }
 
+@Test func purgeRespectsAnalysisOwnershipAndRejectsARedirectedFolder() async throws {
+    let root = temporaryRoot()
+    let manager = FileManager.default
+    defer { try? manager.removeItem(at: root) }
+    let store = try SessionStore(root: root)
+    let analysis = root.appendingPathComponent("analysis")
+    let foreign = root.appendingPathComponent("untouched")
+    let sentinel = foreign.appendingPathComponent("doomed/evidence.json")
+    try manager.createDirectory(at: sentinel.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("untouched".utf8).write(to: sentinel)
+    try manager.createSymbolicLink(at: analysis, withDestinationURL: foreign)
+    try await store.create(try fixture(id: "doomed"))
+    try await store.trash("doomed")
+    let token = try await store.purgeConfirmation(for: "doomed")
+    await #expect(throws: SessionStoreError.unsafePath) { try await store.purge("doomed", confirmation: token) }
+    #expect(try Data(contentsOf: sentinel) == Data("untouched".utf8))
+    #expect(try await store.load("doomed").original?.state == .trashed)
+    try manager.removeItem(at: analysis)
+    let mine = analysis.appendingPathComponent("doomed")
+    let other = analysis.appendingPathComponent("other")
+    try manager.createDirectory(at: mine, withIntermediateDirectories: true)
+    try manager.createDirectory(at: other, withIntermediateDirectories: true)
+    try await store.restoreFromTrash("doomed")
+    #expect(manager.fileExists(atPath: mine.path))
+    try await store.trash("doomed")
+    let retry = try await store.purgeConfirmation(for: "doomed")
+    try await store.purge("doomed", confirmation: retry)
+    #expect(!manager.fileExists(atPath: mine.path))
+    #expect(manager.fileExists(atPath: other.path))
+    #expect(try Data(contentsOf: sentinel) == Data("untouched".utf8))
+}
+
 @Test func restoringASessionInvalidatesItsPurgeToken() async throws {
     let root = temporaryRoot(); defer { try? FileManager.default.removeItem(at: root) }
     let store = try SessionStore(root: root)
@@ -119,6 +151,8 @@ private func day(_ text: String) -> Date { ISO8601DateFormatter().date(from: tex
     try Data("irreplaceable".utf8).write(to: original)
     try await store.trash("old-trash", at: day("2025-01-01T00:00:00Z"))
     try await store.trash("recent-trash", at: day("2026-10-01T00:00:00Z"))
+    let analysis = root.appendingPathComponent("analysis/old-trash")
+    try FileManager.default.createDirectory(at: analysis, withIntermediateDirectories: true)
     let now = day("2026-10-11T00:00:00Z")
 
     #expect(TrashRetention.default.autoEmpty == false)
@@ -129,6 +163,7 @@ private func day(_ text: String) -> Date { ISO8601DateFormatter().date(from: tex
     let purged = try await store.emptyTrash(retention: .init(autoEmpty: true, afterDays: 30), now: now)
 
     #expect(purged == ["old-trash"])
+    #expect(!FileManager.default.fileExists(atPath: analysis.path))
     #expect(!FileManager.default.fileExists(atPath: original.path))
     #expect(try await store.list(.init(includeTrashed: true)).map(\.id).sorted() == ["old-live", "recent-trash"])
 }
