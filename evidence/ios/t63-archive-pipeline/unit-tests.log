@@ -1,0 +1,33 @@
+$ python3 -m unittest discover -s scripts/ios/tests -t scripts/ios -p test_archive.py -v   (/bin/bash 3.2.57(1)-release, macOS)
+test_a_placeholder_or_malformed_team_is_refused_not_silently_unsigned (tests.test_archive.ArchiveScriptTests.test_a_placeholder_or_malformed_team_is_refused_not_silently_unsigned) ... ok
+test_archive_failure_stops_the_run_and_names_the_log (tests.test_archive.ArchiveScriptTests.test_archive_failure_stops_the_run_and_names_the_log) ... ok
+test_archives_release_for_generic_ios_with_the_build_number_override (tests.test_archive.ArchiveScriptTests.test_archives_release_for_generic_ios_with_the_build_number_override) ... ok
+test_committed_export_options_export_for_app_store_connect_without_a_team (tests.test_archive.ArchiveScriptTests.test_committed_export_options_export_for_app_store_connect_without_a_team) ... ok
+test_default_build_number_is_a_monotonic_utc_timestamp (tests.test_archive.ArchiveScriptTests.test_default_build_number_is_a_monotonic_utc_timestamp) ... ok
+test_fails_when_the_archive_does_not_carry_the_sample_media (tests.test_archive.ArchiveScriptTests.test_fails_when_the_archive_does_not_carry_the_sample_media) ... ok
+test_fails_when_the_archive_is_not_an_iphoneos_build (tests.test_archive.ArchiveScriptTests.test_fails_when_the_archive_is_not_an_iphoneos_build) ... ok
+test_fails_when_the_archived_build_number_is_not_the_override (tests.test_archive.ArchiveScriptTests.test_fails_when_the_archived_build_number_is_not_the_override) ... ok
+test_fails_when_the_archived_marketing_version_differs_from_the_project (tests.test_archive.ArchiveScriptTests.test_fails_when_the_archived_marketing_version_differs_from_the_project) ... ok
+test_marketing_version_comes_from_the_project (tests.test_archive.ArchiveScriptTests.test_marketing_version_comes_from_the_project) ... ok
+test_never_uploads (tests.test_archive.ArchiveScriptTests.test_never_uploads) ... ok
+test_only_one_of_the_two_credentials_is_an_error (tests.test_archive.ArchiveScriptTests.test_only_one_of_the_two_credentials_is_an_error) ... ok
+test_output_argument_is_used_when_given (tests.test_archive.ArchiveScriptTests.test_output_argument_is_used_when_given) ... ok
+test_prints_output_paths_and_free_space_before_and_after (tests.test_archive.ArchiveScriptTests.test_prints_output_paths_and_free_space_before_and_after) ... ok
+test_reads_the_team_from_signing_xcconfig_and_exports_for_app_store_connect (tests.test_archive.ArchiveScriptTests.test_reads_the_team_from_signing_xcconfig_and_exports_for_app_store_connect) ... ok
+test_refuses_to_overwrite_an_existing_archive (tests.test_archive.ArchiveScriptTests.test_refuses_to_overwrite_an_existing_archive) ... ok
+test_refuses_when_output_volume_is_below_the_free_space_floor (tests.test_archive.ArchiveScriptTests.test_refuses_when_output_volume_is_below_the_free_space_floor) ... ok
+test_refuses_without_output_or_build_root_and_creates_nothing (tests.test_archive.ArchiveScriptTests.test_refuses_without_output_or_build_root_and_creates_nothing) ... ok
+test_rejects_a_build_number_app_store_connect_would_refuse (tests.test_archive.ArchiveScriptTests.test_rejects_a_build_number_app_store_connect_would_refuse) ... ok
+test_renders_sample_media_and_generates_the_project_before_archiving (tests.test_archive.ArchiveScriptTests.test_renders_sample_media_and_generates_the_project_before_archiving) ... ok
+test_stops_before_archiving_when_sample_media_cannot_be_rendered (tests.test_archive.ArchiveScriptTests.test_stops_before_archiving_when_sample_media_cannot_be_rendered) ... ok
+test_the_script_hard_codes_no_machine_path (tests.test_archive.ArchiveScriptTests.test_the_script_hard_codes_no_machine_path) ... ok
+test_the_signing_config_is_ignored_and_the_example_is_only_a_placeholder (tests.test_archive.ArchiveScriptTests.test_the_signing_config_is_ignored_and_the_example_is_only_a_placeholder) ... ok
+test_validates_with_altool_only_when_credentials_are_in_the_environment (tests.test_archive.ArchiveScriptTests.test_validates_with_altool_only_when_credentials_are_in_the_environment) ... ok
+test_validation_failure_fails_the_run (tests.test_archive.ArchiveScriptTests.test_validation_failure_fails_the_run) ... ok
+test_without_a_team_it_is_an_unsigned_archive_build_check_only (tests.test_archive.ArchiveScriptTests.test_without_a_team_it_is_an_unsigned_archive_build_check_only) ... ok
+test_writes_under_idc_build_root_when_set (tests.test_archive.ArchiveScriptTests.test_writes_under_idc_build_root_when_set) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 21.298s
+
+OK
