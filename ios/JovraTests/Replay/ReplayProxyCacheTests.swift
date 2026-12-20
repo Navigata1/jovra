@@ -14,16 +14,13 @@ final class ReplayProxyCacheTests: XCTestCase {
         let library = try LocalCaptureLibrary(root: root)
         let source = try XCTUnwrap(Bundle.main.url(forResource: "fixture-camera-720p30", withExtension: "mp4"))
         let id = try await library.importFile(source, playerName: "P")
-        var proxyFolders: [URL?] = []
-        let model = ReplayPlaybackModel(sampleMedia: nil) { url, proxies, saved in
-            proxyFolders.append(proxies)
-            return try await PlaybackController.open(url: url, proxyDirectory: proxies, savedRotation: saved)
-        }
+        let opens = ProxyFolderRecorder()
+        let model = ReplayPlaybackModel(sampleMedia: nil, openController: opens.open)
         let cache = try await library.recordingFolder(id).appendingPathComponent("cache", isDirectory: true)
 
         await model.open(library: library, session: id)
         XCTAssertEqual(model.state, .ready)
-        XCTAssertEqual(proxyFolders.compactMap { $0?.standardizedFileURL }, [cache.standardizedFileURL],
+        XCTAssertEqual(opens.folders.compactMap { $0?.standardizedFileURL }, [cache.standardizedFileURL],
                        "the proxy folder is the session's cache folder, not the app-wide Caches folder")
         let first = try XCTUnwrap(model.controller)
         await first.seek(toFrame: 60)
@@ -78,5 +75,16 @@ final class ReplayProxyCacheTests: XCTestCase {
 
     private func inode(of url: URL) throws -> UInt64 {
         try XCTUnwrap(FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? UInt64)
+    }
+}
+
+/// Records the proxy folder Replay hands the real frame-accurate player, then opens it unchanged.
+@MainActor
+private final class ProxyFolderRecorder {
+    private(set) var folders: [URL?] = []
+
+    func open(_ url: URL, _ proxies: URL?, _ saved: SessionSegmentRotationDegrees?) async throws -> PlaybackController {
+        folders.append(proxies)
+        return try await PlaybackController.open(url: url, proxyDirectory: proxies, savedRotation: saved)
     }
 }
