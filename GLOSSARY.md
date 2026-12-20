@@ -635,6 +635,13 @@ A proxy made for cutting films: constant frame rate, rotation applied once, SDR 
 back to the original.
 _Avoid_: Export, analysis proxy, Space Saver copy
 
+**Frame-step proxy**:
+An intra-only copy of a window of an original's frames around the Replay playhead, made so a backward frame step
+decodes one frame instead of everything since the previous sync frame. Frame n of it is frame `first + n` of the
+original. It is named by the original's identity and its window, kept in the session's cache folder within a byte
+budget, reused by the next Replay open and deleted with the session. It is never shown as the original.
+_Avoid_: Preview, low-res copy, render proxy
+
 **PTS table**:
 The hashed table, kept with a render proxy, from each original presentation timestamp to the proxy frame made from it.
 It is how a frame cut from a proxy is traced back to the exact frame of the original.
