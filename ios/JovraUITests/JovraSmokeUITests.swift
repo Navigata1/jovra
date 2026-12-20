@@ -77,9 +77,7 @@ final class JovraSmokeUITests: XCTestCase {
         let app = launch(appearance: .system)
         XCTAssertTrue(heading("Home", in: app).waitForExistence(timeout: 5))
         attachScreenshot(app, name: "system-home")
-        // Home with whatever sessions the simulator holds: the documented unplaced-contrast-under-the-tab-bar
-        // exception applies, as in HomeDashboardUITests (#581).
-        try auditScreen(app, allowUnplacedContrastUnderTabBar: true)
+        try auditScreen(app)
     }
 
     /// The largest accessibility text size (AX5). The tab bar must stay one compact row, and every

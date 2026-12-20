@@ -19,7 +19,7 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "s03-light-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-light-demo-lower")
-        try auditHome(app, pageTop: pageTop)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     /// The smoke test can inherit any number of saved sessions. Exercise the populated
@@ -32,7 +32,7 @@ final class HomeDashboardUITests: XCTestCase {
         XCTAssertEqual(tile.value as? String, "no data")
         let top = try capturedHomeAuditTop(app)
         attachScreenshot(app, name: "home-system-practice")
-        try auditHome(app, pageTop: top)
+        try auditScreen(app, pageTop: top)
     }
 
     /// The lower screenshot test starts after a swipe. Audit the initial position separately
@@ -41,7 +41,7 @@ final class HomeDashboardUITests: XCTestCase {
     func testSystemDemoFromTheTop() throws {
         let app = launch(appearance: .system, demo: true)
         try assertDemoNumbers(app)
-        try auditHome(app, pageTop: capturedHomeAuditTop(app))
+        try auditScreen(app, pageTop: capturedHomeAuditTop(app))
     }
 
     /// Run under both actual simulator system appearances; no forced app color scheme.
@@ -53,11 +53,12 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "s03-system-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-system-demo-lower")
-        try auditHome(app, pageTop: pageTop)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     /// #581: Home with sessions of the player's own (no Sample badges), in the actual simulator appearance, scrolled
-    /// down before the audit like the smoke test's inherited library.
+    /// down before the audit like the smoke test's inherited library. The full audit runs with no opt-in exception, so
+    /// an element-less contrast finding here fails.
     @MainActor
     func testStoredSessionsInSystemAppearancePassTheAudit() throws {
         let app = launch(appearance: .system, scenario: "realPlusSample")
@@ -66,7 +67,7 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "home-system-stored")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "home-system-stored-lower")
-        try auditHome(app, pageTop: pageTop)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     @MainActor
@@ -77,7 +78,7 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "s03-dark-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-dark-demo-lower")
-        try auditHome(app, pageTop: pageTop)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     @MainActor
@@ -101,7 +102,7 @@ final class HomeDashboardUITests: XCTestCase {
             print("Home evidence station \(part): \(target), frame \(station.frame), viewport \(viewport)")
             attachScreenshot(app, name: "s03-ax5-demo-\(part)")
         }
-        try auditHome(app, pageTop: pageTop)
+        try auditScreen(app, pageTop: pageTop)
     }
 
     @MainActor
@@ -203,7 +204,7 @@ final class HomeDashboardUITests: XCTestCase {
                        "no Sample badge anywhere once a session of your own exists")
         XCTAssertFalse(element(app, "home.trend.sample").exists)
         attachScreenshot(app, name: "home-light-real-plus-sample")
-        try auditHome(app)
+        try auditScreen(app)
     }
 
     // MARK: Empty and no data
@@ -213,7 +214,7 @@ final class HomeDashboardUITests: XCTestCase {
         let app = launch(appearance: .light, scenario: "empty")
         try assertEmptyState(app)
         attachScreenshot(app, name: "s03-light-empty")
-        try auditHome(app)
+        try auditScreen(app)
     }
 
     @MainActor
@@ -221,7 +222,7 @@ final class HomeDashboardUITests: XCTestCase {
         let app = launch(appearance: .dark, scenario: "empty")
         try assertEmptyState(app)
         attachScreenshot(app, name: "s03-dark-empty")
-        try auditHome(app)
+        try auditScreen(app)
     }
 
     @MainActor
@@ -229,7 +230,7 @@ final class HomeDashboardUITests: XCTestCase {
         let app = launch(appearance: .light, scenario: "empty", contentSize: .accessibility5)
         XCTAssertTrue(element(app, "home.empty").waitForExistence(timeout: 10))
         attachScreenshot(app, name: "s03-ax5-empty")
-        try auditHome(app)
+        try auditScreen(app)
     }
 
     @MainActor
@@ -312,18 +313,6 @@ final class HomeDashboardUITests: XCTestCase {
     }
 
     // MARK: Helpers
-
-    /// The full audit (every type) over the whole page. Home opts in to the helper's documented "unplaced contrast
-    /// under the tab bar" exception (#581): the stored-session page in system Light failed only with an element-less
-    /// "Contrast failed for SwiftUI.AccessibilityNode" after the audit itself moved the page 59.67 pt, leaving card
-    /// text under the tab bar. A 7 pt sweep of three stored-session states found 231 contrast findings at settled
-    /// positions, every one on the lone dash or on text within 16 pt of the tab bar, none on fully visible text
-    /// (evidence/ios/t19-home-contrast-offmain/581-attribution.md). Each use is logged with the text under the bar;
-    /// any placed finding, any other audit type, and any element-less finding with nothing under the bar still fail.
-    @MainActor
-    private func auditHome(_ app: XCUIApplication, pageTop: CGFloat? = nil) throws {
-        try auditScreen(app, pageTop: pageTop, allowUnplacedContrastUnderTabBar: true)
-    }
 
     @MainActor
     private func assertResumeRow(scenario: String, session: String, screenshot: String?) {

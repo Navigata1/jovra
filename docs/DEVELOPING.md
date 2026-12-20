@@ -399,19 +399,14 @@ There are three documented audit exceptions, and the test logs every issue it ig
   `ColorRoleContrastTests`. `AuditExceptionTests` holds the negative controls.
 
 One further exception is opt-in per call (`auditScreen(app, allowUnplacedContrastUnderTabBar: true)`) and is
-used by S07's AX5 results audit (T26), Home's audits and the system-appearance smoke test, which lands on Home
-(T19, #581):
+used only by S07's AX5 results audit (T26):
 
 - **Unplaced contrast under the tab bar.** A contrast finding with no element whose description is exactly
   "Contrast failed for SwiftUI.AccessibilityNode", at the settled position on a tab screen, while some
   scroll-content text reaches into the tab bar's 16 pt band or lies beneath it. The audit names a SwiftUI child
   node it cannot hand back as an element, so the clipped-content rule cannot place it. Each use is logged with
   the text under the bar and its frames; on S07 that was the Files and Google Drive tiles' text, which passes
-  the full audit, contrast included, on the AX5 sources state with no exception. On Home (#581) it appeared in
-  system Light only after the audit itself scrolled the page 59.67 pt and left the latest-session card's text under
-  the bar; a 7 pt sweep of three stored-session states found contrast findings only on the lone dash and on text
-  within the bar's band, never on fully visible text (`evidence/ios/t19-home-contrast-offmain/581-attribution.md`).
-  `AuditExceptionTests` holds
+  the full audit, contrast included, on the AX5 sources state with no exception. `AuditExceptionTests` holds
   the negative controls (a placed element, another description, another audit type, no text under the bar).
 
 Two robustness rules sit beside them, and neither drops a finding. A rendered finding that has no
