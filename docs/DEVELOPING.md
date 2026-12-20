@@ -524,7 +524,8 @@ With neither it stops and creates nothing (there is no default location). Each r
 per step and `build-info.json` (versions, signed, exported, validated, commit, Xcode). DerivedData is shared at
 `jovra-archive/DerivedData` unless `DERIVED_DATA` is set. It prints the paths and the free space on the output
 volume (and the system data volume, when different) before and after, and refuses to start with less than
-`JOVRA_ARCHIVE_MIN_FREE_GB` (default 8) GB free. A cold unsigned run on the build Mac took about 5 minutes and
+`JOVRA_ARCHIVE_MIN_FREE_GB` (default 8) GB free. The floor must be a whole number of GB; any other value (`0.5`,
+`1e3`, `abc`) stops the run before anything is built. A cold unsigned run on the build Mac took about 5 minutes and
 used about 0.5 GB (a 100 MB archive and 400 MB of DerivedData).
 
 **Versions.** `MARKETING_VERSION` is the project's (`ios/project.yml`). `CURRENT_PROJECT_VERSION` is a build-setting

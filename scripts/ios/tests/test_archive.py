@@ -193,6 +193,25 @@ class ArchiveScriptTests(unittest.TestCase):
         self.assertIn("free", result.stderr)
         self.assertEqual(self.tool_calls("xcodebuild", "archive"), [])
 
+    def test_refuses_a_free_space_floor_that_is_not_a_whole_number_of_gb(self):
+        # A non-integer floor once broke the shell arithmetic inside the `if`, so the check was skipped
+        # and the archive ran anyway. Each of these must stop the run before anything is built.
+        for bad in ("0.5", "7.5", "1e3", "abc", "-1", " 8", "8 ", "0x10", "1234567890"):
+            result = self.run_script("--output", str(self.out), "--build-number", "42", JOVRA_ARCHIVE_MIN_FREE_GB=bad)
+            self.assertEqual(result.returncode, 1, f"{bad!r}: {result.stdout}{result.stderr}")
+            self.assertIn("JOVRA_ARCHIVE_MIN_FREE_GB", result.stderr, bad)
+            self.assertNotIn("syntax error", result.stderr, bad)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(self.out.exists())
+
+    def test_a_free_space_floor_with_a_leading_zero_is_read_as_decimal(self):
+        # Shell arithmetic would read 08 as a broken octal number; the floor is decimal GB.
+        self.assert_ok(self.run_script("--output", str(self.out), "--build-number", "42", JOVRA_ARCHIVE_MIN_FREE_GB="00"))
+        result = self.run_script("--output", str(self.out), "--build-number", "43", JOVRA_ARCHIVE_MIN_FREE_GB="099999999")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("not enough free space", result.stderr)
+        self.assertEqual(len(self.tool_calls("xcodebuild", "archive")), 1)
+
     # Sample media and versions
 
     def test_renders_sample_media_and_generates_the_project_before_archiving(self):

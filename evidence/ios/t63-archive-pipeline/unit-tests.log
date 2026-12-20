@@ -1,4 +1,5 @@
-$ python3 -m unittest discover -s scripts/ios/tests -t scripts/ios -p test_archive.py -v   (/bin/bash 3.2.57(1)-release, macOS)
+$ python3 -m unittest discover -s scripts/ios/tests -t scripts/ios -p test_archive.py -v   (3.2.57(1)-release, macOS)
+test_a_free_space_floor_with_a_leading_zero_is_read_as_decimal (tests.test_archive.ArchiveScriptTests.test_a_free_space_floor_with_a_leading_zero_is_read_as_decimal) ... ok
 test_a_placeholder_or_malformed_team_is_refused_not_silently_unsigned (tests.test_archive.ArchiveScriptTests.test_a_placeholder_or_malformed_team_is_refused_not_silently_unsigned) ... ok
 test_a_relative_output_is_made_absolute (tests.test_archive.ArchiveScriptTests.test_a_relative_output_is_made_absolute) ... ok
 test_archive_failure_stops_the_run_and_names_the_log (tests.test_archive.ArchiveScriptTests.test_archive_failure_stops_the_run_and_names_the_log) ... ok
@@ -15,6 +16,7 @@ test_only_one_of_the_two_credentials_is_an_error (tests.test_archive.ArchiveScri
 test_output_argument_is_used_when_given (tests.test_archive.ArchiveScriptTests.test_output_argument_is_used_when_given) ... ok
 test_prints_output_paths_and_free_space_before_and_after (tests.test_archive.ArchiveScriptTests.test_prints_output_paths_and_free_space_before_and_after) ... ok
 test_reads_the_team_from_signing_xcconfig_and_exports_for_app_store_connect (tests.test_archive.ArchiveScriptTests.test_reads_the_team_from_signing_xcconfig_and_exports_for_app_store_connect) ... ok
+test_refuses_a_free_space_floor_that_is_not_a_whole_number_of_gb (tests.test_archive.ArchiveScriptTests.test_refuses_a_free_space_floor_that_is_not_a_whole_number_of_gb) ... ok
 test_refuses_to_overwrite_an_existing_archive (tests.test_archive.ArchiveScriptTests.test_refuses_to_overwrite_an_existing_archive) ... ok
 test_refuses_when_output_volume_is_below_the_free_space_floor (tests.test_archive.ArchiveScriptTests.test_refuses_when_output_volume_is_below_the_free_space_floor) ... ok
 test_refuses_without_output_or_build_root_and_creates_nothing (tests.test_archive.ArchiveScriptTests.test_refuses_without_output_or_build_root_and_creates_nothing) ... ok
@@ -29,6 +31,6 @@ test_without_a_team_it_is_an_unsigned_archive_build_check_only (tests.test_archi
 test_writes_under_idc_build_root_when_set (tests.test_archive.ArchiveScriptTests.test_writes_under_idc_build_root_when_set) ... ok
 
 ----------------------------------------------------------------------
-Ran 28 tests in 15.461s
+Ran 30 tests in 8.950s
 
 OK

@@ -9,7 +9,8 @@
 # build-info.json; DerivedData is shared at jovra-archive/DerivedData (or $DERIVED_DATA).
 #
 # What it does:
-#   1. checks free space on the output volume (at least $JOVRA_ARCHIVE_MIN_FREE_GB, default 8 GB) and prints it;
+#   1. checks free space on the output volume (at least $JOVRA_ARCHIVE_MIN_FREE_GB, a whole number,
+#      default 8 GB) and prints it;
 #   2. generates the project and renders or verifies the synthetic sample media (render.py --check --set sample),
 #      because the Release build's sample-media phase refuses to skip it;
 #   3. runs xcodebuild archive (Release, generic iOS) with CURRENT_PROJECT_VERSION set to the build number:
@@ -55,6 +56,12 @@ while [ $# -gt 0 ]; do
     *) die "unknown argument '$1' (see --help)" ;;
   esac
 done
+
+# The floor feeds shell arithmetic inside an `if`, where `set -e` does not stop a broken expression:
+# anything but a whole number of GB would skip the check and archive anyway, so refuse it up front.
+[[ "$MIN_FREE_GB" =~ ^[0-9]{1,9}$ ]] ||
+  die "JOVRA_ARCHIVE_MIN_FREE_GB='$MIN_FREE_GB' is not a whole number of GB (for example 8). Nothing was built."
+MIN_FREE_GB=$((10#$MIN_FREE_GB))
 
 # Output location: never a fallback the caller did not choose.
 if [ -n "$OUTPUT" ]; then

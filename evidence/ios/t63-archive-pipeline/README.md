@@ -10,8 +10,8 @@ uploaded.
 | `archive-unsigned-first-run.log` | The same command earlier (cold DerivedData, uncommitted tree). Exit 0. |
 | `archive-inspection.txt` | Independent reads of both archives: versions in the app and archive Info.plist, `iphoneos` arm64 Mach-O, not signed, no provisioning profile, 11 sample media files bundled, sizes. The second build number is larger than the first. |
 | `build-info.json` | The record the script writes beside the archive (second run). |
-| `archive-refusals.log` | Real refusals: no output location, placeholder team, invalid build number, half the credentials, free-space floor, an existing run folder. None generated or built anything. |
-| `unit-tests.log` | `scripts/ios/tests/test_archive.py`: 28 tests driving the script with fake `xcodebuild` and `xcrun` (also run by CI job `l10n`). |
+| `archive-refusals.log` | Real refusals: no output location, placeholder team, invalid build number, half the credentials, free-space floor, an existing run folder, and (round 1 fix) a non-integer free-space floor (`0.5`, `7.5`, `1e3`, `abc`). None generated or built anything. |
+| `unit-tests.log` | `scripts/ios/tests/test_archive.py`: 30 tests driving the script with fake `xcodebuild` and `xcrun` (also run by CI job `l10n`). |
 
 Not proven here (needs the founder's team and credentials): the signed archive, `-exportArchive`, and
 `xcrun altool --validate-app`.
