@@ -19,7 +19,7 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "s03-light-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-light-demo-lower")
-        try auditScreen(app, pageTop: pageTop)
+        try auditHome(app, pageTop: pageTop)
     }
 
     /// The smoke test can inherit any number of saved sessions. Exercise the populated
@@ -32,7 +32,7 @@ final class HomeDashboardUITests: XCTestCase {
         XCTAssertEqual(tile.value as? String, "no data")
         let top = try capturedHomeAuditTop(app)
         attachScreenshot(app, name: "home-system-practice")
-        try auditScreen(app, pageTop: top)
+        try auditHome(app, pageTop: top)
     }
 
     /// The lower screenshot test starts after a swipe. Audit the initial position separately
@@ -41,7 +41,7 @@ final class HomeDashboardUITests: XCTestCase {
     func testSystemDemoFromTheTop() throws {
         let app = launch(appearance: .system, demo: true)
         try assertDemoNumbers(app)
-        try auditScreen(app, pageTop: capturedHomeAuditTop(app))
+        try auditHome(app, pageTop: capturedHomeAuditTop(app))
     }
 
     /// Run under both actual simulator system appearances; no forced app color scheme.
@@ -53,7 +53,20 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "s03-system-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-system-demo-lower")
-        try auditScreen(app, pageTop: pageTop)
+        try auditHome(app, pageTop: pageTop)
+    }
+
+    /// #581: Home with sessions of the player's own (no Sample badges), in the actual simulator appearance, scrolled
+    /// down before the audit like the smoke test's inherited library.
+    @MainActor
+    func testStoredSessionsInSystemAppearancePassTheAudit() throws {
+        let app = launch(appearance: .system, scenario: "realPlusSample")
+        XCTAssertTrue(element(app, "home.tile.sessions").waitForExistence(timeout: 10))
+        let pageTop = try capturedHomeAuditTop(app)
+        attachScreenshot(app, name: "home-system-stored")
+        app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        attachScreenshot(app, name: "home-system-stored-lower")
+        try auditHome(app, pageTop: pageTop)
     }
 
     @MainActor
@@ -64,7 +77,7 @@ final class HomeDashboardUITests: XCTestCase {
         attachScreenshot(app, name: "s03-dark-demo")
         app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         attachScreenshot(app, name: "s03-dark-demo-lower")
-        try auditScreen(app, pageTop: pageTop)
+        try auditHome(app, pageTop: pageTop)
     }
 
     @MainActor
@@ -88,7 +101,7 @@ final class HomeDashboardUITests: XCTestCase {
             print("Home evidence station \(part): \(target), frame \(station.frame), viewport \(viewport)")
             attachScreenshot(app, name: "s03-ax5-demo-\(part)")
         }
-        try auditScreen(app, pageTop: pageTop)
+        try auditHome(app, pageTop: pageTop)
     }
 
     @MainActor
@@ -126,7 +139,12 @@ final class HomeDashboardUITests: XCTestCase {
         XCTAssertEqual(value.value as? String, "67 percent, 40 of 60, manual, sample data")
         XCTAssertTrue(viewport.contains(value.frame), "the complete title, value and fraction must fit the presentation")
         XCTAssertTrue(viewport.contains(definition.frame), "the complete plain definition must fit the presentation")
-        popover.swipeDown(velocity: .slow)
+        // Dismiss with one deliberate drag: from the sheet's top edge (beside its drag indicator) to the bottom of the
+        // screen, released there. A slow swipe from the middle could travel less than the sheet's dismissal distance
+        // and settle back to the medium detent (#646); this drag always carries the sheet past it.
+        let sheetTop = popover.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 4))
+        let screenBottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -4))
+        sheetTop.press(forDuration: 0.1, thenDragTo: screenBottom, withVelocity: .default, thenHoldForDuration: 0)
         XCTAssertTrue(value.waitForNonExistence(timeout: 5), "the native sheet dismisses back to Home")
         XCTAssertTrue(app.buttons["tab.home"].isSelected)
         attachScreenshot(app, name: "home-light-fraction-dismissed")
@@ -185,7 +203,7 @@ final class HomeDashboardUITests: XCTestCase {
                        "no Sample badge anywhere once a session of your own exists")
         XCTAssertFalse(element(app, "home.trend.sample").exists)
         attachScreenshot(app, name: "home-light-real-plus-sample")
-        try auditScreen(app)
+        try auditHome(app)
     }
 
     // MARK: Empty and no data
@@ -195,7 +213,7 @@ final class HomeDashboardUITests: XCTestCase {
         let app = launch(appearance: .light, scenario: "empty")
         try assertEmptyState(app)
         attachScreenshot(app, name: "s03-light-empty")
-        try auditScreen(app)
+        try auditHome(app)
     }
 
     @MainActor
@@ -203,7 +221,7 @@ final class HomeDashboardUITests: XCTestCase {
         let app = launch(appearance: .dark, scenario: "empty")
         try assertEmptyState(app)
         attachScreenshot(app, name: "s03-dark-empty")
-        try auditScreen(app)
+        try auditHome(app)
     }
 
     @MainActor
@@ -211,7 +229,7 @@ final class HomeDashboardUITests: XCTestCase {
         let app = launch(appearance: .light, scenario: "empty", contentSize: .accessibility5)
         XCTAssertTrue(element(app, "home.empty").waitForExistence(timeout: 10))
         attachScreenshot(app, name: "s03-ax5-empty")
-        try auditScreen(app)
+        try auditHome(app)
     }
 
     @MainActor
@@ -294,6 +312,18 @@ final class HomeDashboardUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// The full audit (every type) over the whole page. Home opts in to the helper's documented "unplaced contrast
+    /// under the tab bar" exception (#581): the stored-session page in system Light failed only with an element-less
+    /// "Contrast failed for SwiftUI.AccessibilityNode" after the audit itself moved the page 59.67 pt, leaving card
+    /// text under the tab bar. A 7 pt sweep of three stored-session states found 231 contrast findings at settled
+    /// positions, every one on the lone dash or on text within 16 pt of the tab bar, none on fully visible text
+    /// (evidence/ios/t19-home-contrast-offmain/581-attribution.md). Each use is logged with the text under the bar;
+    /// any placed finding, any other audit type, and any element-less finding with nothing under the bar still fail.
+    @MainActor
+    private func auditHome(_ app: XCUIApplication, pageTop: CGFloat? = nil) throws {
+        try auditScreen(app, pageTop: pageTop, allowUnplacedContrastUnderTabBar: true)
+    }
 
     @MainActor
     private func assertResumeRow(scenario: String, session: String, screenshot: String?) {

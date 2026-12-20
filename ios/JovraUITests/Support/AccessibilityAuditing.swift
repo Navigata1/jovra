@@ -31,7 +31,9 @@ import XCTest
 ///   of it. Found on S07 at AX5 (T26): the audit names a SwiftUI child node it cannot hand back as an element, so
 ///   the clipped-content exception above cannot place it; at the failing position the Files and Google Drive
 ///   tiles' text ran under the bar's backdrop. Every such text is audited clear of the bar at a later step,
-///   where any contrast finding on it fails. Logged with the text under the bar each time it is used.
+///   where any contrast finding on it fails. Logged with the text under the bar each time it is used. Found again on
+///   Home in system Light (T19, #581) after the audit itself moved the page and left card text under the bar; Home's
+///   audits and the system-appearance smoke test opt in.
 /// - *Unattributed finding on cut scroll content* (opt-in per call, `allowUnattributedCropContrast`): a contrast or
 ///   element-detection finding with no element, at a first (not repeated) pass, while some scroll content is cut by
 ///   the viewport's edge on a screen with no tab bar. Found on the Profile hub's edit screen (T18): a goal-chip row
