@@ -7,11 +7,22 @@ public enum ShortGOPProxyError: Error, Equatable, Sendable {
 }
 
 /// An intra-only (every frame a sync frame) H.264 copy of a recording's video, used only for backward frame
-/// steps. Each frame keeps the original's presentation time, so frame N of the proxy is frame N of the
-/// original. The original is never modified; the proxy lives in the caller's proxy folder and can be deleted.
+/// steps. It holds the whole clip or a window of it (`frames`); frame `firstFrame + n` of the original is the
+/// proxy's frame n. The original is never modified; the proxy lives in the caller's proxy folder and can be deleted.
 public struct ShortGOPProxy: Sendable {
     public let url: URL
     public let frameCount: Int
+    /// The original's frame shown by the proxy's first frame: 0 for a whole-clip proxy.
+    public let firstFrame: Int
+
+    public var frames: ClosedRange<Int> { firstFrame...(firstFrame + frameCount - 1) }
+    public func covers(_ frame: Int) -> Bool { frames.contains(frame) }
+
+    init(url: URL, frameCount: Int, firstFrame: Int = 0) {
+        self.url = url
+        self.frameCount = frameCount
+        self.firstFrame = firstFrame
+    }
 
     /// Longest side of the proxy; smaller sources keep their size.
     public static let maximumDimension = 1280
@@ -30,6 +41,7 @@ public struct ShortGOPProxy: Sendable {
         let receiver: ProxyDirectory
         let finalName: String
         let frameCount: Int
+        var firstFrame = 0
         var retiredWriter: URL { movie.retiredWriter }
         var final: URL { receiver.url.appendingPathComponent(finalName) }
 
@@ -45,13 +57,16 @@ public struct ShortGOPProxy: Sendable {
             let publication = try commit(expectedFrameCount: expectedFrameCount)
             let verified = try await publication.verified()
             return try withExtendedLifetime(verified) {
-                ShortGOPProxy(url: try verified.acknowledge(), frameCount: frameCount)
+                ShortGOPProxy(url: try verified.acknowledge(), frameCount: frameCount, firstFrame: firstFrame)
             }
         }
     }
 
+    /// Encodes the whole clip, or only `frames` (original frame indices on the clip's video clock) when given.
+    /// A window must come out complete and contiguous, or the encode fails. `name` replaces the unique default.
     static func encode(from source: URL, into directory: URL, frameRate: FrameRate,
                        savedRotation: SessionSegmentRotationDegrees? = nil,
+                       frames window: ClosedRange<Int>? = nil, name: String? = nil,
                        afterFirstFrame: (@Sendable () async -> Void)? = nil) async throws -> Staged {
         try Task.checkCancellation()
         let receiver = try ProxyDirectory(directory)
@@ -71,6 +86,17 @@ public struct ShortGOPProxy: Sendable {
         output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { throw ShortGOPProxyError.readFailed }
         reader.add(output)
+        // Frame indices count from the first video frame, as PlaybackController's clock does.
+        var videoStart = CMTime.zero
+        if let window {
+            let (range, edits) = try await track.load(.timeRange, .segments)
+            videoStart = edits.first(where: { !$0.isEmpty })?.timeMapping.target.start ?? range.start
+            if !videoStart.isNumeric { videoStart = .zero }
+            // One frame of margin either side; the sample filter below keeps exactly the window.
+            let first = CMTimeAdd(videoStart, CMTime(frame: max(0, window.lowerBound - 1), at: frameRate))
+            let end = CMTimeAdd(videoStart, CMTime(frame: window.upperBound + 2, at: frameRate))
+            reader.timeRange = CMTimeRange(start: first, end: end)
+        }
 
         let job = "JOVRA-Proxy-" + UUID().uuidString
         // AVAssetWriter needs a URL. The stage is exclusive and kept inside the OS-provided
@@ -119,6 +145,15 @@ public struct ShortGOPProxy: Sendable {
             while let sample = output.copyNextSampleBuffer() {
                 try Task.checkCancellation()
                 guard CMSampleBufferGetImageBuffer(sample) != nil else { continue }
+                if let window {
+                    let index = CMTimeSubtract(CMSampleBufferGetPresentationTimeStamp(sample), videoStart).frameIndex(at: frameRate)
+                    if index < window.lowerBound { continue }
+                    if index > window.upperBound { break }
+                    // Frame n of the proxy must be frame firstFrame + n of the original, with nothing skipped.
+                    guard index == window.lowerBound + written else {
+                        throw ShortGOPProxyError.frameCountMismatch(expected: window.lowerBound + written, written: index)
+                    }
+                }
                 if !started {
                     writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sample))
                     started = true
@@ -132,7 +167,15 @@ public struct ShortGOPProxy: Sendable {
                 written += 1
                 if written == 1, let afterFirstFrame { await afterFirstFrame() }
             }
-            guard reader.status == .completed else { throw ShortGOPProxyError.readFailed }
+            if let window {
+                guard written == window.count else {
+                    throw ShortGOPProxyError.frameCountMismatch(expected: window.count, written: written)
+                }
+                // The window ends before the clip does: stop reading the rest.
+                if reader.status == .reading { reader.cancelReading() }
+            } else {
+                guard reader.status == .completed else { throw ShortGOPProxyError.readFailed }
+            }
             input.markAsFinished()
             await writer.finishWriting()
             guard writer.status == .completed else { throw ShortGOPProxyError.writeFailed }
@@ -143,7 +186,8 @@ public struct ShortGOPProxy: Sendable {
         }
         let sealedMovie = try ProxyMovie(retiring: movie, in: scratch)
         try Task.checkCancellation()
-        return Staged(movie: sealedMovie, receiver: receiver, finalName: "\(job).proxy.mov", frameCount: written)
+        return Staged(movie: sealedMovie, receiver: receiver, finalName: name ?? "\(job).proxy.mov", frameCount: written,
+                      firstFrame: window?.lowerBound ?? 0)
     }
 }
 
@@ -152,9 +196,11 @@ public struct ShortGOPProxy: Sendable {
 public actor ProxyBackwardStepper {
     public let proxy: ShortGOPProxy
     private let playback: FramePlayback
+    private let rate: FrameRate
 
     public init(proxy: ShortGOPProxy, frameRate: FrameRate) throws {
         self.proxy = proxy
+        rate = frameRate
         playback = try FramePlayback(url: proxy.url, rate: frameRate, frameCount: proxy.frameCount)
     }
 
@@ -166,8 +212,25 @@ public actor ProxyBackwardStepper {
         return try ProxyBackwardStepper(proxy: proxy, frameRate: frameRate)
     }
 
-    /// The decoded proxy frame at `index`, verified to be that frame (FramePlayback refuses a mismatch).
+    /// Opens a proxy published earlier (a later Replay open) once its movie holds exactly the frames its name says.
+    static func adopt(_ proxy: ShortGOPProxy, frameRate: FrameRate) async throws -> ProxyBackwardStepper {
+        let asset = AVURLAsset(url: proxy.url)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw ShortGOPProxyError.noVideo }
+        let duration = try await track.load(.timeRange).duration
+        let frames = duration.isNumeric && duration.value > 0 ? Int((duration.seconds * frameRate.framesPerSecond).rounded()) : 0
+        guard frames == proxy.frameCount else {
+            throw ShortGOPProxyError.frameCountMismatch(expected: proxy.frameCount, written: frames)
+        }
+        return try ProxyBackwardStepper(proxy: proxy, frameRate: frameRate)
+    }
+
+    /// The decoded proxy frame for the original's frame `index`, verified to be that frame (FramePlayback refuses a
+    /// mismatch). A frame outside the proxy's window is `outOfRange`.
     public func frame(at index: Int) async throws -> PlaybackFrame {
-        try await playback.frame(at: index)
+        guard proxy.covers(index) else { throw FramePlaybackError.outOfRange }
+        let local = try await playback.frame(at: index - proxy.firstFrame)
+        guard proxy.firstFrame > 0 else { return local }
+        return PlaybackFrame(image: local.image, index: index,
+                             time: CMTimeAdd(local.time, CMTime(frame: proxy.firstFrame, at: rate)))
     }
 }

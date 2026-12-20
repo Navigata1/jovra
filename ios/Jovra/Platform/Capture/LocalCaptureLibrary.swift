@@ -180,6 +180,12 @@ actor LocalCaptureLibrary: RecordingSink {
         try await media.recordingFolder(sessionID: id.rawValue)
     }
 
+    /// Where Replay keeps the session's frame-step proxies: its `cache/` folder (never backed up), so purging the
+    /// session deletes them with it.
+    func proxyFolder(_ id: SessionID) async throws -> URL {
+        try await media.recordingFolder(sessionID: id.rawValue).appendingPathComponent("cache", isDirectory: true)
+    }
+
     func fileURL(_ id: SessionID, relativePath: String) async throws -> URL {
         try await media.fileURL(sessionID: id.rawValue, relativePath: relativePath)
     }
