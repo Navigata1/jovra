@@ -1,0 +1,6 @@
+// Copy to ios/Config/Signing.xcconfig (git-ignored, never committed) and replace the placeholder with your
+// 10-character Apple Developer Team ID (Xcode > Settings > Accounts, or developer.apple.com > Membership).
+// Only scripts/ios/archive.sh reads it: it passes the team to `xcodebuild archive` as a build-setting override,
+// so simulator builds and scripts/ios/check-build-config.sh stay unsigned. Without this file, archive.sh runs an
+// unsigned archive build check only. The repository is public: never commit a filled-in copy.
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
