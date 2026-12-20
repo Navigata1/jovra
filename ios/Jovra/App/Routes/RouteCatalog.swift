@@ -18,7 +18,9 @@ struct RouteInfo: Equatable, Sendable {
     var closeLabel: String?
     /// The file that renders the destination, relative to `ios/Jovra`.
     var file: String
-    /// False for the tab roots and for T07's own permission sheet, which are not placeholders.
+    /// True while the destination still renders a placeholder; the single source of whether a Release build
+    /// may reach it (`RouteAvailability`, W1-03). False for T07's own permission sheet and for every tab root
+    /// except Insights, which says so through `InsightsView.isPlaceholder` until its ticket makes it real.
     var isPlaceholder: Bool = true
 }
 
@@ -121,7 +123,8 @@ private extension AppTab {
         case .insights: ("T47", "Features/Insights/InsightsView.swift")
         case .profile: ("T18", "Features/Profile/ProfileView.swift")
         }
-        return RouteInfo(kind: .tab, launchName: rawValue, ticket: ticket, title: title, file: file, isPlaceholder: false)
+        return RouteInfo(kind: .tab, launchName: rawValue, ticket: ticket, title: title, file: file,
+                         isPlaceholder: self == .insights && InsightsView.isPlaceholder)
     }
 }
 

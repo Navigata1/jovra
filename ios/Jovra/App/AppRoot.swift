@@ -101,7 +101,10 @@ struct AppRoot: View {
         guard Self.restoresSavedState(launch: .current), let savedState else { return }
         do {
             let restored = try RouterState(restorationData: savedState)
-            if let state = Self.restoration(of: restored, savedDraft: savedDraft, model: profile) { router.state = state }
+            // A saved route to a screen this build hides is dropped, never opened (W1-03).
+            if let state = Self.restoration(of: restored, savedDraft: savedDraft, model: profile) {
+                router.state = state.keeping(router.availability)
+            }
         } catch {
             Logger(subsystem: "com.islanddevcrew.jovra", category: "Restoration")
                 .notice("Saved navigation state did not decode; starting fresh. \(String(describing: error), privacy: .public)")

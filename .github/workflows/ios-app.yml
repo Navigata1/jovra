@@ -74,6 +74,7 @@ jobs:
             -only-testing:JovraTests/LaunchConfigurationTests \
             -only-testing:JovraTests/VisionAnalyzerTests \
             -only-testing:JovraTests/ProcessingSchedulerTests \
+            -only-testing:JovraTests/RouteAvailabilityTests \
             -destination "id=$SIM_ID" \
             -derivedDataPath .derivedData \
             ENABLE_TESTABILITY=YES \

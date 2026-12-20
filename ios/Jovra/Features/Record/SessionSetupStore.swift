@@ -72,6 +72,18 @@ final class SessionSetupStore {
         setup = next
     }
 
+    /// Moves a remembered setup onto what this build offers: a Release build records only the modes and
+    /// formats capture supports (W1-03), so a remembered doubles or practice mode becomes singles and an
+    /// unsupported format the default. Debug builds offer everything and change nothing.
+    func restrict(to availability: RouteAvailability) {
+        if !availability.sessionModes.contains(setup.mode), let first = availability.sessionModes.first {
+            select(first)
+        }
+        if setup.mode.isMatch, !availability.offers(setup.format) {
+            setup.format = FormatChoice()
+        }
+    }
+
     /// "Check camera position" (story 54): presents capture with exactly this setup. A setup that still
     /// has a problem is never presented; the screen lists the problem instead.
     func checkCameraPosition(_ router: AppRouter) {
