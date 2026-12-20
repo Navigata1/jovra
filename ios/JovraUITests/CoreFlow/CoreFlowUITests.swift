@@ -55,9 +55,10 @@ final class CoreFlowUITests: XCTestCase {
         attachScreenshot(app, name: "replay-correction-after-notice")
         try auditScreen(app, scrollIdentifier: "replay.scroll")
         revealReplayControl(app.buttons["replay.export"], in: app); app.buttons["replay.export"].tap()
-        XCTAssertTrue(app.textFields["export.from"].waitForExistence(timeout: 15))
-        replace(app.textFields["export.from"], with: "0")
-        replace(app.textFields["export.to"], with: "1000")
+        // Opened without a point, the sheet starts on the whole recorded segment.
+        XCTAssertTrue(app.descendants(matching: .any)["export.from"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.descendants(matching: .any)["export.from"].value as? String, "0.0 seconds")
+        revealReplayControl(app.buttons["export.create"], in: app)
         XCTAssertTrue(app.buttons["export.create"].isEnabled)
         app.buttons["export.create"].tap()
         XCTAssertTrue(app.staticTexts["export.done"].waitForExistence(timeout: 30))

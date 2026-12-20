@@ -57,9 +57,8 @@ final class ReplayAdaptiveUITests: XCTestCase {
         reveal(app.buttons["transport.nextFrame"], in: app); app.buttons["transport.nextFrame"].tap()
         assertFrame(1, in: app)
         reveal(app.buttons["replay.export"], in: app); app.buttons["replay.export"].tap()
-        XCTAssertTrue(app.textFields["export.from"].waitForExistence(timeout: 15))
-        replace(app.textFields["export.from"], with: "0", in: app)
-        replace(app.textFields["export.to"], with: "1000", in: app)
+        // Opened without a point, the sheet starts on the whole recorded segment.
+        XCTAssertTrue(app.descendants(matching: .any)["export.from"].waitForExistence(timeout: 15))
         reveal(app.buttons["export.create"], in: app); app.buttons["export.create"].tap()
         XCTAssertTrue(app.staticTexts["export.done"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["export.share"].isEnabled)
