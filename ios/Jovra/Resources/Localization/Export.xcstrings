@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "About %@": {
+      "comment": "Estimated clip size, e.g. About 45 MB",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %@"
+          }
+        }
+      }
+    },
     "Audio included": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -8,6 +19,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio included"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "comment": "Large clip alert: cancel",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
@@ -89,6 +111,17 @@
         }
       }
     },
+    "Create anyway": {
+      "comment": "Large clip alert: export anyway",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create anyway"
+          }
+        }
+      }
+    },
     "Create export": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -100,13 +133,13 @@
         }
       }
     },
-    "End time (ms)": {
-      "comment": "Bounded native local export",
+    "End": {
+      "comment": "Clip end time control",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End time (ms)"
+            "value": "End"
           }
         }
       }
@@ -144,6 +177,28 @@
         }
       }
     },
+    "Large clip": {
+      "comment": "Alert title before a large export",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large clip"
+          }
+        }
+      }
+    },
+    "Large clip. JOVRA asks before saving it.": {
+      "comment": "Inline warning under the clip size",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large clip. JOVRA asks before saving it."
+          }
+        }
+      }
+    },
     "Latest correction status is unavailable.": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -151,6 +206,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Latest correction status is unavailable."
+          }
+        }
+      }
+    },
+    "Length %@": {
+      "comment": "Clip length, m:ss with tenths",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Length %@"
           }
         }
       }
@@ -233,6 +299,28 @@
         }
       }
     },
+    "Played %@ to %@": {
+      "comment": "The point's own times on the session clock, m:ss with tenths",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Played %@ to %@"
+          }
+        }
+      }
+    },
+    "Point %@": {
+      "comment": "Clip sheet point, e.g. “Point 42”",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point %@"
+          }
+        }
+      }
+    },
     "Preparing files. Keep JOVRA open until they're saved.": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -240,17 +328,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preparing files. Keep JOVRA open until they're saved."
-          }
-        }
-      }
-    },
-    "Range values use the session clock in milliseconds. Gaps cannot be exported.": {
-      "comment": "Bounded native local export",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Range values use the session clock in milliseconds. Gaps cannot be exported."
           }
         }
       }
@@ -300,13 +377,112 @@
         }
       }
     },
-    "Start time (ms)": {
-      "comment": "Bounded native local export",
+    "Start": {
+      "comment": "Clip start time control",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start time (ms)"
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "Swipe up or down to move it by half a second.": {
+      "comment": "VoiceOver hint on a clip time",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe up or down to move it by half a second."
+          }
+        }
+      }
+    },
+    "The clip adds %@ before and %@ after.": {
+      "comment": "Pre-roll and post-roll actually in the range, e.g. 1.5s",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clip adds %@ before and %@ after."
+          }
+        }
+      }
+    },
+    "The clip no longer covers the whole point.": {
+      "comment": "Shown when a nudge cuts into the point",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clip no longer covers the whole point."
+          }
+        }
+      }
+    },
+    "This clip is about %@ and stays in JOVRA until you delete it. A shorter range uses less space.": {
+      "comment": "Large clip alert message; %@ is a file size",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip is about %@ and stays in JOVRA until you delete it. A shorter range uses less space."
+          }
+        }
+      }
+    },
+    "This point has no saved start and end, so the whole segment is selected.": {
+      "comment": "Save clip opened for an untimed point",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This point has no saved start and end, so the whole segment is selected."
+          }
+        }
+      }
+    },
+    "This point isn't in the session any more, so the whole segment is selected.": {
+      "comment": "Save clip opened for a point that no longer exists",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This point isn't in the session any more, so the whole segment is selected."
+          }
+        }
+      }
+    },
+    "This point isn't inside a saved segment of the video, so the whole segment is selected.": {
+      "comment": "Save clip opened for a point in a gap",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This point isn't inside a saved segment of the video, so the whole segment is selected."
+          }
+        }
+      }
+    },
+    "Times count from the start of the recording. A clip can't cross a gap.": {
+      "comment": "Footnote under the clip range",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times count from the start of the recording. A clip can't cross a gap."
+          }
+        }
+      }
+    },
+    "Use point range": {
+      "comment": "Returns the range to the point's clip",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use point range"
           }
         }
       }

@@ -25,7 +25,10 @@ final class NativeExportModelTests: XCTestCase {
         XCTAssertFalse(model.includeAudio)
         XCTAssertNil(model.package)
         model.includeAudio = true // Requested audio cannot create a track in the silent original.
-        model.fromText = "0"; model.toText = "1000"
+        XCTAssertEqual(model.range, MediaRange(fromMs: segment.startMs, toMs: segment.startMs + segment.durationMs),
+                       "Opened without a point, the range is the whole segment")
+        model.nudge(.end, by: -NativeExportModel.nudgeMs); model.nudge(.end, by: -NativeExportModel.nudgeMs)
+        XCTAssertEqual(model.range, MediaRange(fromMs: 0, toMs: 1000))
         await model.export()
         XCTAssertFalse(model.isWorking)
         XCTAssertNil(model.error)
@@ -43,10 +46,11 @@ final class NativeExportModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: original), bytes)
         XCTAssertEqual(model.currentVersion, package.eventLogVersion)
         XCTAssertEqual(model.isStale, false)
-        model.toText = "3000"
-        await model.export()
-        XCTAssertNotNil(model.error)
-        XCTAssertNil(model.package, "A failed new request must not present the prior files as newly done")
+        model.nudge(.end, by: NativeExportModel.nudgeMs)
+        XCTAssertNil(model.package, "A changed range must not present the prior files as its own")
+        for _ in 0..<8 { model.nudge(.end, by: NativeExportModel.nudgeMs) }
+        XCTAssertEqual(model.range?.toMs, segment.startMs + segment.durationMs, "The range never leaves the segment")
+        XCTAssertFalse(model.canNudge(.end, by: NativeExportModel.nudgeMs))
         let after = try await library.load(id)
         XCTAssertEqual(after.exports?.count, 2)
         await model.open(library: library, session: id)
