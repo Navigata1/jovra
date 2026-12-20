@@ -1,0 +1,40 @@
+# W1-01 / T63 privacy manifest check, local run 2026-12-20T11:53Z on main 3118c54f + this branch
+# Release app built with: xcodebuild build -scheme Jovra -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+
+## 1. Positive: the built Release .app
+$ python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Build/Products/Release-iphonesimulator/Jovra.app
+declared NSPrivacyAccessedAPICategoryFileTimestamp: C617.1, 3B52.1
+declared NSPrivacyAccessedAPICategoryDiskSpace: E174.1, 85F4.1
+declared NSPrivacyAccessedAPICategoryUserDefaults: CA92.1
+privacy manifest check: PASS for Jovra.app
+exit=0
+
+$ cmp .derivedData/Build/Products/Release-iphonesimulator/Jovra.app/PrivacyInfo.xcprivacy ios/Jovra/Resources/PrivacyInfo.xcprivacy && echo 'bundle copy is byte-identical to the committed manifest'
+bundle copy is byte-identical to the committed manifest
+exit=0
+
+## 2. Seeded negative: the same .app with PrivacyInfo.xcprivacy removed
+$ python3 scripts/ci/check_privacy_manifest.py --app .tmp/neg1/Jovra.app
+FAIL app: PrivacyInfo.xcprivacy is missing from Jovra.app
+privacy manifest check: 1 finding(s) for Jovra.app
+exit=1
+
+## 3. Seeded negative: the DiskSpace category deleted from the bundled manifest
+$ python3 scripts/ci/check_privacy_manifest.py --app .tmp/neg2/Jovra.app
+FAIL app: uses NSPrivacyAccessedAPICategoryDiskSpace but does not declare it: ios/Packages/JovraMedia/Sources/JovraMedia/DeviceBudget/DeviceBudget.swift:28 (volume capacity keys); ios/Packages/JovraMedia/Sources/JovraMedia/DeviceBudget/DeviceBudget.swift:29 (systemFreeSize); ios/Packages/JovraMedia/Sources/JovraMedia/DeviceBudget/DeviceBudget.swift:30 (volume capacity keys); Jovra: symbol NSFileSystemFreeSize; Jovra: symbol NSURLVolumeAvailableCapacityForImportantUsageKey
+privacy manifest check: 1 finding(s) for Jovra.app
+exit=1
+
+## 4. Seeded negative: a third-party-SDK-only reason and tracking switched on
+$ python3 scripts/ci/check_privacy_manifest.py --app .tmp/neg3/Jovra.app
+FAIL app: NSPrivacyTracking must be present and false (ADR-0013: no tracking)
+FAIL app: C56D.1 under NSPrivacyAccessedAPICategoryUserDefaults may only be declared by a third-party SDK
+privacy manifest check: 2 finding(s) for Jovra.app
+exit=1
+
+## 5. Seeded negative: a new boot-time call in a linked package source (file removed afterwards)
+$ python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Build/Products/Release-iphonesimulator/Jovra.app
+FAIL app: uses NSPrivacyAccessedAPICategorySystemBootTime but does not declare it: ios/Packages/JovraCore/Sources/JovraCore/SeededNegative.swift:2 (systemUptime)
+privacy manifest check: 1 finding(s) for Jovra.app
+exit=1
+

@@ -74,6 +74,7 @@ All scripts live in `scripts/ios/` and keep derived data in `.derivedData/` at t
 | `scripts/ios/sync-sample-library.sh [--check]` | Refreshes `ios/Jovra/Resources/SampleLibrary.bundle`, the app's byte-identical copy of the demo library (`spec/fixtures/sample/library`, the analysis overlays and the media manifest) that "Explore a demo" installs (T18). A `.bundle` folder is one resource, so its layout survives. `--check` changes nothing and names each difference; the hosted test `BundledSampleLibraryTests` fails on any. Run it after regenerating the sample fixtures. |
 | `scripts/ios/bundle-sample-media.sh` | The Jovra target's build phase: copies the rendered sample media into the app (`SampleMedia/`), failing with the render command when it is missing. Set `JOVRA_SKIP_SAMPLE_MEDIA=YES` for a Debug build that does not need the demo video. |
 | `swift run --package-path ios/Packages/JovraMedia jovra-benchmark run ...` | Runs a registered estimator through the benchmark harness and writes a benchmark record (`scripts/media/README.md`). |
+| `python3 scripts/ci/check_privacy_manifest.py --app <Jovra.app>` | Fails unless the built app carries `PrivacyInfo.xcprivacy` (from `ios/Jovra/Resources/`) with no tracking, and every required-reason API (file timestamp, boot time, disk space, active keyboards, user defaults) found in the sources compiled into the app or in its binary has a declared category with a reason Apple allows. It also fails on a category declared without use. When code starts using one of these APIs, add the category and its reason to the manifest in the same change; the reasons are listed in the manifest's header comment. Its tests: `python3 -m unittest discover -s scripts/ci`. |
 | `scripts/ios/render-app-icon.sh [proof.png]` | Re-renders `AppIcon-1024.png` from `BrandGeometry.swift` (and optionally a brand proof sheet). Run after changing the mark. |
 
 Single package directly: `swift test --package-path ios/Packages/JovraCore`.
@@ -519,8 +520,9 @@ it when you finish a ticket: `rm -rf .derivedData`.
 - `media-fixtures`: on Ubuntu, `render.py --check` (renders with apt's ffmpeg and requires the committed
   decoded-frame hashes) and `scripts/spec/validate.py`.
 - `ios-app` (its own workflow, `.github/workflows/ios-app.yml`): runs by itself on every pull request
-  and main push that touches `ios/`, `spec/` or `scripts/media/`, and on `workflow_dispatch`. On macOS
-  it runs both package test suites, generates the project, builds the app and runs `JovraTests`. It is
+  and main push that touches `ios/`, `spec/`, `scripts/media/` or `scripts/ci/`, and on `workflow_dispatch`. On macOS
+  it runs both package test suites, generates the project, builds the app and runs `JovraTests`, then runs
+  the privacy manifest check on the Release app. It is
   path-filtered, so it must not be made a required check. Simulator UI suites run on the build Mac,
   and their evidence goes on the PR (ADR-0006).
 
