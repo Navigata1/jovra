@@ -1,0 +1,46 @@
+==> stopping leftover testmanagerd in <simulator> (pid 27671 )
+==> xcodebuild build (no Drive.xcconfig), DEVELOPMENT_TEAM empty
+    team: ''
+    entitlements (__TEXT,__entitlements): {"application-identifier": "<team>.com.islanddevcrew.jovra", "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": []}
+    code signature: Signature=adhoc TeamIdentifier=not set 
+ok:   HealthKit entitlement is in the unsigned simulator build
+ok:   no Sign in with Apple entitlement (ADR-0032)
+ok:   JovraAppleSignInEnabled: NO (ADR-0032)
+ok:   NSCameraUsageDescription: JOVRA uses the camera to record your tennis sessions. Videos are saved on this device.
+ok:   NSMicrophoneUsageDescription: Optional. JOVRA can use the microphone to capture audio for hit detection and voice notes. Recording works without it.
+ok:   NSPhotoLibraryAddUsageDescription: JOVRA saves clips and exports you choose to your photo library.
+ok:   NSHealthUpdateUsageDescription: If you turn on Apple Health in Settings, JOVRA saves each tennis session as a workout with only its start time, end time and session reference, nothing else.
+ok:   BGTaskSchedulerPermittedIdentifiers: ["com.islanddevcrew.jovra.processing.overnight","com.islanddevcrew.jovra.continued.*","com.islanddevcrew.jovra.continued.studio-render"]
+ok:   UIBackgroundModes: processing
+ok:   JovraDriveClientID is empty
+ok:   JovraDriveRedirectScheme is the inert placeholder
+    URL schemes: 'jovra com.islanddevcrew.jovra.drive-unconfigured'
+ok:   URL schemes valid: 2 URL type(s), all valid
+ok:   no Google Drive URL scheme registered
+ok:   the Drive URL type carries the placeholder scheme
+==> install and launch the unsigned build on <simulator>
+com.islanddevcrew.jovra: 31429
+ok:   launched on the simulator
+ok:   still running after 3 s (pid 31429)
+==> xcodebuild build (with scripts/ios/fixtures/Drive.test.xcconfig as Drive.xcconfig), DEVELOPMENT_TEAM empty
+    team: ''
+    entitlements (__TEXT,__entitlements): {"application-identifier": "<team>.com.islanddevcrew.jovra", "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": []}
+    code signature: Signature=adhoc TeamIdentifier=not set 
+ok:   HealthKit entitlement is in the unsigned simulator build
+ok:   no Sign in with Apple entitlement (ADR-0032)
+ok:   JovraAppleSignInEnabled: NO (ADR-0032)
+ok:   NSCameraUsageDescription: JOVRA uses the camera to record your tennis sessions. Videos are saved on this device.
+ok:   NSMicrophoneUsageDescription: Optional. JOVRA can use the microphone to capture audio for hit detection and voice notes. Recording works without it.
+ok:   NSPhotoLibraryAddUsageDescription: JOVRA saves clips and exports you choose to your photo library.
+ok:   NSHealthUpdateUsageDescription: If you turn on Apple Health in Settings, JOVRA saves each tennis session as a workout with only its start time, end time and session reference, nothing else.
+ok:   BGTaskSchedulerPermittedIdentifiers: ["com.islanddevcrew.jovra.processing.overnight","com.islanddevcrew.jovra.continued.*","com.islanddevcrew.jovra.continued.studio-render"]
+ok:   UIBackgroundModes: processing
+    URL schemes: 'jovra com.googleusercontent.apps.000000000000-jovratest'
+ok:   URL schemes valid: 2 URL type(s), all valid
+ok:   reversed client id is a URL scheme
+ok:   JovraDriveClientID is the test client id
+==> rebuild without Drive.xcconfig so later runs use the default chain
+==> xcodebuild build (no Drive.xcconfig), DEVELOPMENT_TEAM empty
+    team: ''
+ok:   back to an empty client id
+==> 0 failure(s)
