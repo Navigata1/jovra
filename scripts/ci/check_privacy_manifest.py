@@ -15,8 +15,9 @@ Checks, each of which fails the run:
 4. Every required-reason API found in the app's own Mach-O files (undefined symbols and Objective-C
    selectors) has its category declared. A framework or app extension inside the app that uses one needs
    its own manifest (Apple: the bundle that includes an executable or dynamic library reports what it uses).
-   A hosted test bundle and Xcode's testing frameworks, which `xcodebuild test` embeds but an archive never
-   ships, are skipped and listed.
+   A hosted test bundle, its dSYM and Xcode's testing frameworks, which `xcodebuild test` puts in the app but
+   an archive never ships, are skipped and listed. In such a test build, a local package that Xcode made a dynamic
+   `*_PackageProduct.framework` (because the tests link it too) is counted as app code, as in an archive.
 5. No category is declared without evidence in the sources or the binary.
 
 The category lists and reasons follow Apple's "Describing use of required reason API" and
@@ -110,6 +111,12 @@ SELECTORS = {
 TEST_FRAMEWORKS = {"XCTest.framework", "XCTestCore.framework", "XCTestSupport.framework",
                    "XCUIAutomation.framework", "XCUnit.framework", "Testing.framework",
                    "libXCTestBundleInject.dylib", "libXCTestSwiftSupport.dylib", "lib_TestingInterop.dylib"}
+
+# A test build also turns each local package that both the app and its tests link into a dynamic
+# `<Package>_<hash>_PackageProduct.framework` inside the app; an archive links the same package statically into
+# the app executable. Only in a test build (a `PlugIns/*.xctest` is present) is such a framework counted as the
+# app's own code; anywhere else it is an embedded framework and needs its own manifest.
+PACKAGE_PRODUCT = "_PackageProduct.framework"
 
 SOURCE_SUFFIXES = {".swift", ".m", ".mm", ".c", ".h"}
 BUNDLE_SUFFIXES = (".app", ".framework", ".appex", ".xpc")
@@ -341,9 +348,23 @@ def binary_categories(symbols: set[str], data: bytes) -> dict[str, set[str]]:
     return found
 
 
-def owning_bundle(app: pathlib.Path, path: pathlib.Path) -> pathlib.Path:
+def is_test_build(app: pathlib.Path) -> bool:
+    return any((app / "PlugIns").glob("*.xctest"))
+
+
+def test_build_package_frameworks(app: pathlib.Path) -> list[str]:
+    """In a test build, the local packages shared by the app and its tests that Xcode made dynamic."""
+    if not is_test_build(app):
+        return []
+    return sorted(f"Frameworks/{p.name}" for p in (app / "Frameworks").glob(f"*{PACKAGE_PRODUCT}"))
+
+
+def owning_bundle(app: pathlib.Path, path: pathlib.Path, test_build: bool = False) -> pathlib.Path:
     for parent in path.parents:
-        if parent == app or (parent.is_relative_to(app) and parent.name.endswith(BUNDLE_SUFFIXES)):
+        if parent == app or (test_build and parent.parent == app / "Frameworks"
+                             and parent.name.endswith(PACKAGE_PRODUCT)):
+            return app
+        if parent.is_relative_to(app) and parent.name.endswith(BUNDLE_SUFFIXES):
             return parent
     return app
 
@@ -351,24 +372,25 @@ def owning_bundle(app: pathlib.Path, path: pathlib.Path) -> pathlib.Path:
 def _test_only(app: pathlib.Path, path: pathlib.Path) -> pathlib.Path | None:
     parts = path.relative_to(app).parts
     for index, part in enumerate(parts):
-        if part.endswith(".xctest") or (index == 1 and parts[0] == "Frameworks" and part in TEST_FRAMEWORKS):
+        if part.endswith((".xctest", ".dSYM")) or (index == 1 and parts[0] == "Frameworks" and part in TEST_FRAMEWORKS):
             return app.joinpath(*parts[:index + 1])
     return None
 
 
 def test_only_paths(app: pathlib.Path) -> list[str]:
-    """Test bundles and Xcode testing frameworks a test build embedded in the app (relative paths, sorted)."""
+    """Test bundles, Xcode testing frameworks and debug symbols a test build put in the app (sorted)."""
     found = {_test_only(app, p) for p in app.rglob("*")} - {None}
     return sorted(str(p.relative_to(app)) for p in found if not any(p.is_relative_to(q) and p != q for q in found))
 
 
 def scan_app_binaries(app: pathlib.Path, reader: BinaryReader) -> dict[pathlib.Path, dict[str, set[str]]]:
     owners: dict[pathlib.Path, dict[str, set[str]]] = {}
+    test_build = is_test_build(app)
     for path in sorted(p for p in app.rglob("*") if p.is_file() and not p.is_symlink() and is_macho(p)):
         if _test_only(app, path):
             continue
         found = binary_categories(*reader(path))
-        bucket = owners.setdefault(owning_bundle(app, path), {})
+        bucket = owners.setdefault(owning_bundle(app, path, test_build), {})
         for category, evidence in found.items():
             bucket.setdefault(category, set()).update(f"{path.relative_to(app)}: {e}" for e in evidence)
     return owners
@@ -412,7 +434,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"privacy manifest check: {len(findings)} finding(s) for {args.app.name}")
         return 1
     for skipped in test_only_paths(args.app.resolve()):
-        print(f"skipped (test build only, never archived): {skipped}")
+        print(f"skipped (test build only or debug symbols, never shipped code): {skipped}")
+    for shared in test_build_package_frameworks(args.app.resolve()):
+        print(f"counted as app code (dynamic only in a test build; archives link it statically): {shared}")
     document = plistlib.loads((args.app / MANIFEST).read_bytes())
     for entry in document.get("NSPrivacyAccessedAPITypes", []):
         print(f"declared {entry['NSPrivacyAccessedAPIType']}: {', '.join(entry['NSPrivacyAccessedAPITypeReasons'])}")

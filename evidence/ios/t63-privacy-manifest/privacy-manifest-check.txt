@@ -1,15 +1,15 @@
-# W1-01 / T63 privacy manifest check, local run 2026-12-20T11:53Z on main 3118c54f + this branch
-# Release app built with: xcodebuild build -scheme Jovra -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+# W1-01 / T63 privacy manifest check, local run 2026-12-20T12:14Z on main 3118c54f + this branch
+# App under test: the unsigned device Release archive (xcodebuild archive -scheme Jovra -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 
-## 1. Positive: the built Release .app
-$ python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Build/Products/Release-iphonesimulator/Jovra.app
+## 1. Positive: the archived Release .app
+$ python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Jovra.xcarchive/Products/Applications/Jovra.app
 declared NSPrivacyAccessedAPICategoryFileTimestamp: C617.1, 3B52.1
 declared NSPrivacyAccessedAPICategoryDiskSpace: E174.1, 85F4.1
 declared NSPrivacyAccessedAPICategoryUserDefaults: CA92.1
 privacy manifest check: PASS for Jovra.app
 exit=0
 
-$ cmp .derivedData/Build/Products/Release-iphonesimulator/Jovra.app/PrivacyInfo.xcprivacy ios/Jovra/Resources/PrivacyInfo.xcprivacy && echo 'bundle copy is byte-identical to the committed manifest'
+$ cmp .derivedData/Jovra.xcarchive/Products/Applications/Jovra.app/PrivacyInfo.xcprivacy ios/Jovra/Resources/PrivacyInfo.xcprivacy && echo 'bundle copy is byte-identical to the committed manifest'
 bundle copy is byte-identical to the committed manifest
 exit=0
 
@@ -33,7 +33,7 @@ privacy manifest check: 2 finding(s) for Jovra.app
 exit=1
 
 ## 5. Seeded negative: a new boot-time call in a linked package source (file removed afterwards)
-$ python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Build/Products/Release-iphonesimulator/Jovra.app
+$ python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Jovra.xcarchive/Products/Applications/Jovra.app
 FAIL app: uses NSPrivacyAccessedAPICategorySystemBootTime but does not declare it: ios/Packages/JovraCore/Sources/JovraCore/SeededNegative.swift:2 (systemUptime)
 privacy manifest check: 1 finding(s) for Jovra.app
 exit=1

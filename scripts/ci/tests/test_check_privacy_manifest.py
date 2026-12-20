@@ -254,6 +254,41 @@ class BinaryCoverageTests(FixtureTestCase):
             "Frameworks/Testing.framework", "Frameworks/XCTest.framework", "Frameworks/XCUIAutomation.framework",
             "Frameworks/libXCTestSwiftSupport.dylib", "PlugIns/JovraTests.xctest"])
 
+    def test_debug_symbols_next_to_a_test_bundle_are_not_code(self):
+        # A Release test build puts the test bundle's dSYM in PlugIns; its DWARF file is a Mach-O full of names.
+        dwarf = self.repo.app / "PlugIns" / "JovraTests.xctest.dSYM" / "Contents" / "Resources" / "DWARF"
+        dwarf.mkdir(parents=True)
+        (dwarf / "JovraTests").write_bytes(MACHO)
+        (self.repo.app / "PlugIns" / "JovraTests.xctest").mkdir()
+        self.repo.ship(manifest())
+        symbols = {"JovraTests": (set(), MACHO + b"\x00systemUptime\x00activeInputModes\x00")}
+        self.assertEqual(self.repo.check(symbols), [])
+        self.assertIn("PlugIns/JovraTests.xctest.dSYM", checker.test_only_paths(self.repo.app))
+
+    def package_product(self, name="JovraCore_-53A7585A580D8F6C_PackageProduct.framework"):
+        framework = self.repo.app / "Frameworks" / name
+        framework.mkdir(parents=True)
+        (framework / name.split(".")[0]).write_bytes(MACHO)
+        return {name.split(".")[0]: ({"_fstat"}, MACHO)}
+
+    def test_in_a_test_build_a_shared_package_framework_is_the_apps_own_code(self):
+        # A test build turns a local package that both the app and its tests link into a dynamic
+        # `<Package>_<hash>_PackageProduct.framework`; an archive links the same package statically.
+        tests = self.repo.app / "PlugIns" / "JovraTests.xctest"
+        tests.mkdir(parents=True)
+        symbols = self.package_product()
+        self.repo.ship(manifest())
+        self.assertFinding(self.repo.check(symbols), "app: uses NSPrivacyAccessedAPICategoryFileTimestamp",
+                           "JovraCore_-53A7585A580D8F6C_PackageProduct.framework/")
+        self.repo.ship(manifest(("FileTimestamp", ["C617.1"])))
+        self.assertEqual(self.repo.check(symbols), [])
+
+    def test_outside_a_test_build_a_package_framework_needs_its_own_manifest(self):
+        symbols = self.package_product()
+        self.repo.ship(manifest(("FileTimestamp", ["C617.1"])))
+        self.assertFinding(self.repo.check(symbols), "JovraCore_-53A7585A580D8F6C_PackageProduct.framework",
+                           "missing")
+
     def test_a_framework_that_only_looks_like_a_testing_framework_is_still_checked(self):
         framework = self.repo.app / "Frameworks" / "XCTestimonials.framework"
         framework.mkdir(parents=True)
