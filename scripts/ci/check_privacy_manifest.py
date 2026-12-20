@@ -109,7 +109,8 @@ SELECTORS = {
 # `xcodebuild test` embeds the hosted test bundle and these Xcode testing frameworks in the app it builds. An
 # archive (what ships) never contains them, so they are reported as skipped rather than checked.
 TEST_FRAMEWORKS = {"XCTest.framework", "XCTestCore.framework", "XCTestSupport.framework",
-                   "XCUIAutomation.framework", "XCUnit.framework", "Testing.framework",
+                   "XCTAutomationSupport.framework", "XCUIAutomation.framework", "XCUnit.framework",
+                   "Testing.framework",
                    "libXCTestBundleInject.dylib", "libXCTestSwiftSupport.dylib", "lib_TestingInterop.dylib"}
 
 # A test build also turns each local package that both the app and its tests link into a dynamic
@@ -369,17 +370,20 @@ def owning_bundle(app: pathlib.Path, path: pathlib.Path, test_build: bool = Fals
     return app
 
 
-def _test_only(app: pathlib.Path, path: pathlib.Path) -> pathlib.Path | None:
+def _test_only(app: pathlib.Path, path: pathlib.Path, test_build: bool) -> pathlib.Path | None:
+    """The test bundle, dSYM or (in a test build only) Xcode testing framework that contains `path`."""
     parts = path.relative_to(app).parts
     for index, part in enumerate(parts):
-        if part.endswith((".xctest", ".dSYM")) or (index == 1 and parts[0] == "Frameworks" and part in TEST_FRAMEWORKS):
+        injected = test_build and index == 1 and parts[0] == "Frameworks" and part in TEST_FRAMEWORKS
+        if part.endswith((".xctest", ".dSYM")) or injected:
             return app.joinpath(*parts[:index + 1])
     return None
 
 
 def test_only_paths(app: pathlib.Path) -> list[str]:
     """Test bundles, Xcode testing frameworks and debug symbols a test build put in the app (sorted)."""
-    found = {_test_only(app, p) for p in app.rglob("*")} - {None}
+    test_build = is_test_build(app)
+    found = {_test_only(app, p, test_build) for p in app.rglob("*")} - {None}
     return sorted(str(p.relative_to(app)) for p in found if not any(p.is_relative_to(q) and p != q for q in found))
 
 
@@ -387,7 +391,7 @@ def scan_app_binaries(app: pathlib.Path, reader: BinaryReader) -> dict[pathlib.P
     owners: dict[pathlib.Path, dict[str, set[str]]] = {}
     test_build = is_test_build(app)
     for path in sorted(p for p in app.rglob("*") if p.is_file() and not p.is_symlink() and is_macho(p)):
-        if _test_only(app, path):
+        if _test_only(app, path, test_build):
             continue
         found = binary_categories(*reader(path))
         bucket = owners.setdefault(owning_bundle(app, path, test_build), {})

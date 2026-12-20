@@ -241,18 +241,29 @@ class BinaryCoverageTests(FixtureTestCase):
         tests = self.repo.app / "PlugIns" / "JovraTests.xctest"
         (tests / "Frameworks").mkdir(parents=True)
         (tests / "JovraTests").write_bytes(MACHO)
-        for name in ("XCTest.framework", "Testing.framework", "XCUIAutomation.framework"):
+        # XCTAutomationSupport is what the hosted CI runner's Xcode embedded (ios-app run 50623786641).
+        for name in ("XCTest.framework", "Testing.framework", "XCUIAutomation.framework",
+                     "XCTAutomationSupport.framework"):
             (self.repo.app / "Frameworks" / name).mkdir(parents=True)
             (self.repo.app / "Frameworks" / name / name.split(".")[0]).write_bytes(MACHO)
         (self.repo.app / "Frameworks" / "libXCTestSwiftSupport.dylib").write_bytes(MACHO)
         self.repo.ship(manifest())
         uses = ({"_mach_absolute_time", "_statfs"}, MACHO + b"\x00activeInputModes\x00")
         symbols = {name: uses for name in ("JovraTests", "XCTest", "Testing", "XCUIAutomation",
-                                           "libXCTestSwiftSupport.dylib")}
+                                           "XCTAutomationSupport", "libXCTestSwiftSupport.dylib")}
         self.assertEqual(self.repo.check(symbols), [])
         self.assertEqual(checker.test_only_paths(self.repo.app), [
-            "Frameworks/Testing.framework", "Frameworks/XCTest.framework", "Frameworks/XCUIAutomation.framework",
-            "Frameworks/libXCTestSwiftSupport.dylib", "PlugIns/JovraTests.xctest"])
+            "Frameworks/Testing.framework", "Frameworks/XCTAutomationSupport.framework", "Frameworks/XCTest.framework",
+            "Frameworks/XCUIAutomation.framework", "Frameworks/libXCTestSwiftSupport.dylib",
+            "PlugIns/JovraTests.xctest"])
+
+    def test_testing_frameworks_outside_a_test_build_are_checked_like_any_framework(self):
+        framework = self.repo.app / "Frameworks" / "XCTest.framework"
+        framework.mkdir(parents=True)
+        (framework / "XCTest").write_bytes(MACHO)
+        self.repo.ship(manifest())
+        findings = self.repo.check({"XCTest": ({"_mach_absolute_time"}, MACHO)})
+        self.assertFinding(findings, "Frameworks/XCTest.framework", "missing")
 
     def test_debug_symbols_next_to_a_test_bundle_are_not_code(self):
         # A Release test build puts the test bundle's dSYM in PlugIns; its DWARF file is a Mach-O full of names.
