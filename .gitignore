@@ -36,6 +36,7 @@ captures/
 !.env.example
 ios/Config/Secrets.xcconfig
 ios/Config/Drive.xcconfig
+ios/Config/Signing.xcconfig
 android/secrets.properties
 
 # Backend local config and secrets (S75): Wrangler dev vars, the local JWT signing key, Supabase CLI state and the
