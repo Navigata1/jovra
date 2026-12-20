@@ -95,6 +95,35 @@ final class ProxyDirectory: Sendable {
         return child
     }
 
+    /// Reopens a proxy this folder published earlier, under the rules a fresh publication meets (a private regular
+    /// file with one link, owned by this user, no ACL, not empty), and marks it as just used for eviction order.
+    func reopenPublished(_ name: String) throws {
+        try verify()
+        let fd = openat(descriptor, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw ShortGOPProxyError.readFailed }
+        defer { Darwin.close(fd) }
+        let metadata = try proxyMetadata(fd)
+        guard metadata.st_size > 0 else { throw ShortGOPProxyError.readFailed }
+        try ProxyMovie.Commit.requirePrivateFile(fd, metadata, size: metadata.st_size)
+        guard try entry(name, type: S_IFREG) == ProxyFileIdentity(metadata), futimens(fd, nil) == 0 else {
+            throw ShortGOPProxyError.readFailed
+        }
+    }
+
+    /// The metadata of a regular file entry, without following a link; nil for anything else.
+    func regularFile(_ name: String) -> stat? {
+        var value = stat()
+        guard fstatat(descriptor, name, &value, AT_SYMLINK_NOFOLLOW) == 0, value.st_mode & S_IFMT == S_IFREG else { return nil }
+        return value
+    }
+
+    /// Unlinks one non-directory entry by name. A link is removed itself, never followed.
+    @discardableResult
+    func removeEntry(_ name: String) -> Bool {
+        guard (try? verify()) != nil else { return false }
+        return unlinkat(descriptor, name, 0) == 0
+    }
+
     func discardPrivateChild(_ child: ProxyDirectory) {
         let name = child.url.lastPathComponent
         guard (try? verify()) != nil, (try? child.verify()) != nil,
@@ -225,7 +254,7 @@ final class ProxyMovie: Sendable {
             return receiver.url.appendingPathComponent(name)
         }
 
-        private static func requirePrivateFile(_ fd: Int32, _ metadata: stat, size: off_t) throws {
+        static func requirePrivateFile(_ fd: Int32, _ metadata: stat, size: off_t) throws {
             try refuseProxyACL(fd)
             guard metadata.st_mode & S_IFMT == S_IFREG, metadata.st_mode & 0o777 == 0o600,
                   metadata.st_uid == geteuid(), metadata.st_nlink == 1, metadata.st_size == size else {
