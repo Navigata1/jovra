@@ -1,0 +1,21 @@
+# scripts/ios/archive.sh --output <worktree>/.derivedData/t63-archive   (second run, committed tree 4a628ef6, no Signing.xcconfig)
+# exit status: 0
+==> free space before: <worktree>/.derivedData/t63-archive/jovra-archive: 47.1 GB free of 99.8 GB (volume <external-volume>)
+==> free space before (system data volume): /System/Volumes/Data: 4.5 GB free of 926.3 GB (volume /System/Volumes/Data)
+==> JOVRA 0.1.0 (20261220113905), unsigned
+==> archive:      <worktree>/.derivedData/t63-archive/jovra-archive/0.1.0-20261220113905/Jovra.xcarchive
+==> derived data: <worktree>/.derivedData/t63-archive/jovra-archive/DerivedData
+==> generating the Xcode project (log: <worktree>/.derivedData/t63-archive/jovra-archive/0.1.0-20261220113905/generate.log)
+==> rendering or verifying the synthetic sample media (Release builds never skip it)
+==> xcodebuild archive (log: <worktree>/.derivedData/t63-archive/jovra-archive/0.1.0-20261220113905/archive.log)
+==> checking the archive
+    com.islanddevcrew.jovra 0.1.0 (20261220113905), iphoneos, minimum iOS 18.0, sample media 11 files bundled
+
+==> unsigned archive build check only: no ios/Config/Signing.xcconfig, so it was built with CODE_SIGNING_ALLOWED=NO.
+==> not exported and not validated: an unsigned archive cannot be installed, exported or sent to App Store Connect.
+==> archive:    <worktree>/.derivedData/t63-archive/jovra-archive/0.1.0-20261220113905/Jovra.xcarchive
+==> build info: <worktree>/.derivedData/t63-archive/jovra-archive/0.1.0-20261220113905/build-info.json
+==> logs:       <worktree>/.derivedData/t63-archive/jovra-archive/0.1.0-20261220113905/*.log
+==> free space after: <worktree>/.derivedData/t63-archive/jovra-archive: 46.6 GB free of 99.8 GB (volume <external-volume>)
+==> free space after (system data volume): /System/Volumes/Data: 3.7 GB free of 926.3 GB (volume /System/Volumes/Data)
+scripts/ios/archive.sh --output $W/.derivedData/t63-archive  222.37s user 36.25s system 104% cpu 4:07.99 total

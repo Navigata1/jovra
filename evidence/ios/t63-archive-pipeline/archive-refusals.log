@@ -1,0 +1,49 @@
+# Real refusals on the build Mac (each stops before generating or building anything)
+
+$ scripts/ios/archive.sh   (no --output, no IDC_BUILD_ROOT)
+error: no output location: pass --output <dir>, or run under the build-storage wrapper that sets IDC_BUILD_ROOT. Nothing was created.
+# exit status: 1
+
+$ JOVRA_SIGNING_XCCONFIG=<copy of Signing.example.xcconfig> scripts/ios/archive.sh --output <out>
+error: .tmp/Signing.placeholder.xcconfig does not set DEVELOPMENT_TEAM to a 10-character Team ID (placeholder, empty or malformed). Fill it in, or move the file aside for an unsigned archive build check.
+# exit status: 1
+
+$ scripts/ios/archive.sh --output <out> --build-number 1.2.3.4
+error: build number '1.2.3.4' is not one to three period-separated integers (App Store Connect refuses it)
+# exit status: 1
+
+$ APP_STORE_CONNECT_API_KEY_ID=<set> scripts/ios/archive.sh --output <out>   (issuer missing)
+error: APP_STORE_CONNECT_API_KEY_ID is set without APP_STORE_CONNECT_API_ISSUER_ID
+# exit status: 1
+
+$ JOVRA_ARCHIVE_MIN_FREE_GB=100000 scripts/ios/archive.sh --output <out>
+==> free space before: <worktree>/.tmp/refusal-out/jovra-archive: 46.7 GB free of 99.8 GB (volume <external-volume>)
+==> free space before (system data volume): /System/Volumes/Data: 4.7 GB free of 926.3 GB (volume /System/Volumes/Data)
+error: not enough free space for an archive at <worktree>/.tmp/refusal-out/jovra-archive (needs at least 100000 GB free; JOVRA_ARCHIVE_MIN_FREE_GB changes the floor). Nothing was built.
+# exit status: 1
+
+$ scripts/ios/archive.sh --output <worktree>/.derivedData/t63-archive --build-number 20261220113905   (existing run)
+error: <worktree>/.derivedData/t63-archive/jovra-archive/0.1.0-20261220113905 already exists; pass another --build-number or move it aside
+# exit status: 1
+
+# created by the refusals: 0 entries in <out>
+
+# Non-integer free-space floors (round 1 fix): each stops before reading the disk, generating or building
+
+$ JOVRA_ARCHIVE_MIN_FREE_GB=0.5 scripts/ios/archive.sh --output <out> --build-number 5
+error: JOVRA_ARCHIVE_MIN_FREE_GB='0.5' is not a whole number of GB (for example 8). Nothing was built.
+# exit status: 1
+
+$ JOVRA_ARCHIVE_MIN_FREE_GB=7.5 scripts/ios/archive.sh --output <out> --build-number 5
+error: JOVRA_ARCHIVE_MIN_FREE_GB='7.5' is not a whole number of GB (for example 8). Nothing was built.
+# exit status: 1
+
+$ JOVRA_ARCHIVE_MIN_FREE_GB=1e3 scripts/ios/archive.sh --output <out> --build-number 5
+error: JOVRA_ARCHIVE_MIN_FREE_GB='1e3' is not a whole number of GB (for example 8). Nothing was built.
+# exit status: 1
+
+$ JOVRA_ARCHIVE_MIN_FREE_GB=abc scripts/ios/archive.sh --output <out> --build-number 5
+error: JOVRA_ARCHIVE_MIN_FREE_GB='abc' is not a whole number of GB (for example 8). Nothing was built.
+# exit status: 1
+
+# created by these refusals: 0 entries in <out>

@@ -1,0 +1,42 @@
+== 0.1.0-20261220113150
+app Info.plist CFBundleIdentifier = com.islanddevcrew.jovra
+app Info.plist CFBundleShortVersionString = 0.1.0
+app Info.plist CFBundleVersion = 20261220113150
+app Info.plist DTPlatformName = iphoneos
+app Info.plist DTSDKName = iphoneos27.2
+app Info.plist MinimumOSVersion = 18.0
+archive ApplicationProperties.CFBundleShortVersionString = '0.1.0'
+archive ApplicationProperties.CFBundleVersion = '20261220113150'
+archive ApplicationProperties.SigningIdentity = ''
+archive ApplicationProperties.Team = ''
+lipo -archs: arm64
+file: Mach-O 64-bit executable arm64
+codesign: code object is not signed at all
+embedded.mobileprovision: absent
+SampleMedia/bundle-status.json: {"status": "bundled", "files": 11, "bytes": 43169127}
+archive size: 102M
+** ARCHIVE SUCCEEDED **
+archive.log warnings: 5 (existing app-source warnings, unchanged by T63)
+
+== 0.1.0-20261220113905
+app Info.plist CFBundleIdentifier = com.islanddevcrew.jovra
+app Info.plist CFBundleShortVersionString = 0.1.0
+app Info.plist CFBundleVersion = 20261220113905
+app Info.plist DTPlatformName = iphoneos
+app Info.plist DTSDKName = iphoneos27.2
+app Info.plist MinimumOSVersion = 18.0
+archive ApplicationProperties.CFBundleShortVersionString = '0.1.0'
+archive ApplicationProperties.CFBundleVersion = '20261220113905'
+archive ApplicationProperties.SigningIdentity = ''
+archive ApplicationProperties.Team = ''
+lipo -archs: arm64
+file: Mach-O 64-bit executable arm64
+codesign: code object is not signed at all
+embedded.mobileprovision: absent
+SampleMedia/bundle-status.json: {"status": "bundled", "files": 11, "bytes": 43169127}
+archive size: 102M
+** ARCHIVE SUCCEEDED **
+archive.log warnings: 5 (existing app-source warnings, unchanged by T63)
+
+DerivedData size after both runs: 396M
+Build numbers: 20261220113150 (first) < 20261220113905 (second)
