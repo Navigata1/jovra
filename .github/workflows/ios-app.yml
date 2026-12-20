@@ -15,6 +15,7 @@ on:
       - "spec/**"
       - "scripts/media/**"
       - "scripts/ios/check-processing-controls.sh"
+      - "scripts/ci/**"
       - ".github/workflows/ios-app.yml"
   push:
     branches: [main]
@@ -23,6 +24,7 @@ on:
       - "spec/**"
       - "scripts/media/**"
       - "scripts/ios/check-processing-controls.sh"
+      - "scripts/ci/**"
       - ".github/workflows/ios-app.yml"
   workflow_dispatch:
 
@@ -42,6 +44,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify Debug and Release processing arguments
         run: bash scripts/ios/check-processing-controls.sh
+      - name: Privacy manifest checker tests
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py' -v
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Render media fixtures (JovraMedia and JovraVision tests read them)
@@ -79,3 +83,7 @@ jobs:
             -derivedDataPath .derivedData \
             ENABLE_TESTABILITY=YES \
             CODE_SIGNING_ALLOWED=NO
+      # W1-01: the Release app carries PrivacyInfo.xcprivacy, and every required-reason API in the linked
+      # sources and in the binary has a declared category (scripts/ci/check_privacy_manifest.py).
+      - name: Privacy manifest in the built Release app
+        run: python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Build/Products/Release-iphonesimulator/Jovra.app

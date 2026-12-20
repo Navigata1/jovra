@@ -9,8 +9,10 @@ import Observation
 /// - chase-time seeking with one seek in flight: coarse while dragging, exact on release;
 /// - `step(byCount:)` exact frame steps, clamped to the clip;
 /// - rates 0.25×–2×, a 10 s skip, and an A–B loop enforced by the item's forward end time;
-/// - a short-GOP proxy, built when backward steps are slow and used for every backward step once ready:
-///   the proxy's exact frame is shown at once (`still`) while the original chases to the same frame.
+/// - a short-GOP proxy, built when backward steps are slow and used for every backward step it covers:
+///   the proxy's exact frame is shown at once (`still`) while the original chases to the same frame. A proxy
+///   holds only a window around the playhead, is named by the original's identity so a later open reuses it,
+///   and the proxy folder is kept within a byte budget when a proxy is published and when the controller closes.
 ///
 /// Video stays playable when exact stepping is unavailable; that is the caller's fallback (`open` throws
 /// `.variableFrameRate`, and a plain `AVPlayer` can still play the file).
@@ -47,6 +49,15 @@ public final class PlaybackController {
     /// A backward step slower than this (without the proxy) starts building the proxy.
     @ObservationIgnored public let slowBackwardStep: Duration
     @ObservationIgnored private let proxyDirectory: URL?
+    /// The original's identity; nil without a proxy folder or when the file cannot be identified (no reuse then).
+    @ObservationIgnored private let proxyKey: ProxyKey?
+    /// The frames each new proxy holds around the playhead.
+    @ObservationIgnored var proxyWindow: ProxyWindowPolicy = .replay
+    /// The proxy folder's byte budget, enforced on publication and on close. The proxy in use is never evicted.
+    @ObservationIgnored var proxyByteBudget: Int64 = ProxyCache.defaultByteBudget
+    /// Windows published for this original in the proxy folder; nil until listed (or after an eviction).
+    @ObservationIgnored private var knownProxyWindows: [ClosedRange<Int>]?
+    @ObservationIgnored private var evictionTask: Task<Void, Never>?
     @ObservationIgnored private let videoStart: CMTime
     @ObservationIgnored private var stepper: ProxyBackwardStepper?
     @ObservationIgnored private var proxyTask: Task<Void, Never>?
@@ -100,9 +111,10 @@ public final class PlaybackController {
         let frames = Self.frameCount(of: CMTimeSubtract(range.end, firstVideoTime), at: rate)
         guard frames > 0 else { throw PlaybackOpenError.noVideo }
         let playable = try await ImportRotation.presentationAsset(asset, saved: savedRotation)
+        let key = proxyDirectory == nil ? nil : try? ProxyKey(original: url, frameRate: rate, savedRotation: savedRotation)
         let controller = PlaybackController(url: url, asset: playable, savedRotation: savedRotation,
                                             frameRate: rate, frameCount: frames, videoStart: firstVideoTime,
-                                            proxyDirectory: proxyDirectory, slowBackwardStep: slowBackwardStep)
+                                            proxyDirectory: proxyDirectory, proxyKey: key, slowBackwardStep: slowBackwardStep)
         return try await withTaskCancellationHandler {
             do {
                 try Task.checkCancellation()
@@ -144,13 +156,14 @@ public final class PlaybackController {
 
     private init(url: URL, asset: AVAsset, savedRotation: SessionSegmentRotationDegrees?,
                  frameRate: FrameRate, frameCount: Int, videoStart: CMTime,
-                 proxyDirectory: URL?, slowBackwardStep: Duration) {
+                 proxyDirectory: URL?, proxyKey: ProxyKey?, slowBackwardStep: Duration) {
         self.url = url
         self.savedRotation = savedRotation
         self.frameRate = frameRate
         self.frameCount = frameCount
         self.videoStart = videoStart.isNumeric ? videoStart : .zero
         self.proxyDirectory = proxyDirectory
+        self.proxyKey = proxyKey
         self.slowBackwardStep = slowBackwardStep
         self.player = Self.makePlayer(asset: asset)
     }
@@ -184,7 +197,7 @@ public final class PlaybackController {
         canPlaySlowForward = item.canPlaySlowForward
     }
 
-    /// Permanently closes this controller. An already published proxy stays for next time.
+    /// Permanently closes this controller. An already published proxy stays for next time, within the folder's budget.
     public func close() {
         guard !isClosed else { return }
         isClosed = true
@@ -195,6 +208,7 @@ public final class PlaybackController {
         invalidateStill()
         proxyTask?.cancel()
         if proxyState == .building { proxyState = .none }
+        evictProxies(keeping: [])
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         timeObserver = nil
@@ -308,34 +322,43 @@ public final class PlaybackController {
         guard count != 0, target != currentFrame else { return }
         invalidateStill()
         currentFrame = target
-        if count < 0, proxyState == .ready, let stepper {
+        if count < 0 {
             let request = stillRequest
-            seeker.submit(time(of: target), precision: .exact)
-            do {
-                let frame = try await decodeProxyFrame(stepper, target)
-                if request == stillRequest, currentFrame == target {
-                    still = frame
-                    clearStillWhenLanded(request: request, target: target)
-                }
-                return
-            } catch {
-                guard request == stillRequest else { return }
-                if !(error is CancellationError) {
-                    // A proxy that cannot decode the frame is never used again.
-                    proxyState = .failed
-                    self.stepper = nil
-                }
-                await seeker.settled()
-                guard request == stillRequest else { return }
-                if seeker.lastCompleted != .init(time: time(of: target), precision: .exact) {
-                    currentFrame = clamp(frame(at: player.currentTime()))
-                }
+            let covering = await proxyStepper(covering: target)
+            guard !isClosed, request == stillRequest else { return }
+            if let stepper = covering {
+                await step(backTo: target, with: stepper, request: request)
                 return
             }
         }
         let started = ContinuousClock.now
         let landed = await landOriginal(at: target, precision: .exact)
-        if landed, count < 0, ContinuousClock.now - started > slowBackwardStep { startProxyIfNeeded() }
+        if landed, count < 0, ContinuousClock.now - started > slowBackwardStep { startProxyIfNeeded(around: target) }
+    }
+
+    /// The proxy's exact frame is shown at once while the original chases to the same frame.
+    private func step(backTo target: Int, with stepper: ProxyBackwardStepper, request: Int) async {
+        seeker.submit(time(of: target), precision: .exact)
+        do {
+            let frame = try await decodeProxyFrame(stepper, target)
+            if request == stillRequest, currentFrame == target {
+                still = frame
+                clearStillWhenLanded(request: request, target: target)
+            }
+        } catch {
+            guard request == stillRequest else { return }
+            if !(error is CancellationError) {
+                // A proxy that cannot decode the frame is never used again, here or by a later open.
+                proxyState = .failed
+                if self.stepper === stepper { self.stepper = nil }
+                discardProxy(stepper.proxy)
+            }
+            await seeker.settled()
+            guard request == stillRequest else { return }
+            if seeker.lastCompleted != .init(time: time(of: target), precision: .exact) {
+                currentFrame = clamp(frame(at: player.currentTime()))
+            }
+        }
     }
 
     /// Skips by whole seconds (negative is back), clamped to the clip.
@@ -390,22 +413,69 @@ public final class PlaybackController {
 
     // MARK: Proxy
 
-    /// Builds the short-GOP proxy now (no-op without a proxy folder, or when it exists or is building).
+    /// Makes a proxy covering the playhead ready now: reuses one an earlier open published, or builds its window
+    /// (no-op without a proxy folder, or when one covers the playhead or is building).
     public func buildProxy() async {
-        startProxyIfNeeded()
+        let frame = currentFrame
+        if await proxyStepper(covering: frame) != nil { return }
+        startProxyIfNeeded(around: frame)
         await proxyTask?.value
     }
 
-    /// Returns when proxy work that has started has finished.
-    public func waitForProxy() async { await proxyTask?.value }
+    /// Returns when proxy work that has started (a build, then any eviction) has finished.
+    public func waitForProxy() async {
+        await proxyTask?.value
+        await evictionTask?.value
+    }
 
-    private func startProxyIfNeeded() {
-        guard !isClosed, let proxyDirectory, proxyState == .none, proxyTask == nil else { return }
+    /// The stepper whose window holds `frame`: the one in use, or one reused from the proxy folder.
+    private func proxyStepper(covering frame: Int) async -> ProxyBackwardStepper? {
+        if let stepper, stepper.proxy.covers(frame) { return stepper }
+        return await reuseProxy(covering: frame)
+    }
+
+    /// Reopens a proxy published for this original (by this or an earlier open) whose window holds `frame`.
+    /// A file that is not exactly the movie its name promises is deleted, so a new build can take its place.
+    private func reuseProxy(covering frame: Int) async -> ProxyBackwardStepper? {
+        guard !isClosed, proxyState != .failed, proxyTask == nil, let proxyDirectory, let proxyKey else { return nil }
+        let cache = ProxyCache(directory: proxyDirectory), rate = frameRate
+        if knownProxyWindows == nil {
+            let listed = await Task.detached(priority: .userInitiated) { try? cache.windows(for: proxyKey) }.value
+            guard !isClosed else { return nil }
+            if knownProxyWindows == nil { knownProxyWindows = listed ?? [] }
+        }
+        guard knownProxyWindows?.contains(where: { $0.contains(frame) }) == true else { return nil }
+        let reused = await Task.detached(priority: .userInitiated) { () -> ProxyBackwardStepper? in
+            guard let proxy = try? cache.reuse(proxyKey, covering: frame) else { return nil }
+            do {
+                return try await ProxyBackwardStepper.adopt(proxy, frameRate: rate)
+            } catch {
+                cache.remove(proxy.url.lastPathComponent)
+                return nil
+            }
+        }.value
+        guard !isClosed, proxyState != .failed, proxyTask == nil else { return nil }
+        if let stepper, stepper.proxy.covers(frame) { return stepper }
+        guard let reused else {
+            knownProxyWindows?.removeAll { $0.contains(frame) }
+            return nil
+        }
+        stepper = reused
+        proxyState = .ready
+        return reused
+    }
+
+    private func startProxyIfNeeded(around frame: Int) {
+        guard !isClosed, let proxyDirectory, proxyTask == nil, proxyState != .failed else { return }
+        if let stepper, stepper.proxy.covers(frame) { return }
+        let window = proxyWindow.frames(around: frame, frameCount: frameCount, frameRate: frameRate)
+        let name = proxyKey.map { ProxyCache.name(for: $0, frames: window) }
         proxyState = .building
-        let url = url, rate = frameRate, expected = frameCount, rotation = savedRotation
+        let url = url, rate = frameRate, rotation = savedRotation
         proxyTask = Task { @MainActor [weak self] in
             let encoder = Task.detached(priority: .utility) {
-                try await ShortGOPProxy.encode(from: url, into: proxyDirectory, frameRate: rate, savedRotation: rotation)
+                try await ShortGOPProxy.encode(from: url, into: proxyDirectory, frameRate: rate, savedRotation: rotation,
+                                               frames: window, name: name)
             }
             let result = await withTaskCancellationHandler {
                 await encoder.result
@@ -426,17 +496,42 @@ public final class PlaybackController {
                 }
                 // Order the filesystem commit with close. Verify the committed clone off the main actor.
                 guard !self.isClosed else { return }
-                let publication = try staged.commit(expectedFrameCount: expected)
+                let publication = try staged.commit(expectedFrameCount: window.count)
                 let verified = try await publication.verified(beforeVerification: self.beforeProxyVerification)
                 guard !self.isClosed else { return }
                 try withExtendedLifetime(verified) {
-                    let proxy = ShortGOPProxy(url: try verified.acknowledge(), frameCount: staged.frameCount)
+                    let proxy = ShortGOPProxy(url: try verified.acknowledge(), frameCount: staged.frameCount,
+                                              firstFrame: staged.firstFrame)
                     self.stepper = try ProxyBackwardStepper(proxy: proxy, frameRate: rate)
                     self.proxyState = .ready
+                    self.knownProxyWindows?.append(window)
+                    self.evictProxies(keeping: [proxy.url.lastPathComponent])
                 }
             } catch {
                 if !self.isClosed { self.proxyState = .failed }
             }
+        }
+    }
+
+    /// Keeps the proxy folder within its budget, least recently used first, never touching `keeping`.
+    private func evictProxies(keeping: Set<String>) {
+        guard let proxyDirectory else { return }
+        knownProxyWindows = nil
+        let budget = proxyByteBudget, previous = evictionTask
+        evictionTask = Task.detached(priority: .utility) {
+            await previous?.value
+            _ = try? ProxyCache(directory: proxyDirectory).evict(budget: budget, keeping: keeping)
+        }
+    }
+
+    /// Deletes a proxy that failed to decode so no later open reuses it.
+    private func discardProxy(_ proxy: ShortGOPProxy) {
+        guard let proxyDirectory else { return }
+        knownProxyWindows = nil
+        let name = proxy.url.lastPathComponent, previous = evictionTask
+        evictionTask = Task.detached(priority: .utility) {
+            await previous?.value
+            ProxyCache(directory: proxyDirectory).remove(name)
         }
     }
 

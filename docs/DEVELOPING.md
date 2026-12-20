@@ -75,7 +75,9 @@ All scripts live in `scripts/ios/` and keep derived data in `.derivedData/` at t
 | `scripts/ios/sync-sample-library.sh [--check]` | Refreshes `ios/Jovra/Resources/SampleLibrary.bundle`, the app's byte-identical copy of the demo library (`spec/fixtures/sample/library`, the analysis overlays and the media manifest) that "Explore a demo" installs (T18). A `.bundle` folder is one resource, so its layout survives. `--check` changes nothing and names each difference; the hosted test `BundledSampleLibraryTests` fails on any. Run it after regenerating the sample fixtures. |
 | `scripts/ios/bundle-sample-media.sh` | The Jovra target's build phase: copies the rendered sample media into the app (`SampleMedia/`), failing with the render command when it is missing. Set `JOVRA_SKIP_SAMPLE_MEDIA=YES` for a Debug build that does not need the demo video. |
 | `swift run --package-path ios/Packages/JovraMedia jovra-benchmark run ...` | Runs a registered estimator through the benchmark harness and writes a benchmark record (`scripts/media/README.md`). |
+| `python3 scripts/ci/check_privacy_manifest.py --app <Jovra.app>` | Fails unless the built app carries `PrivacyInfo.xcprivacy` (from `ios/Jovra/Resources/`) with no tracking, and every required-reason API (file timestamp, boot time, disk space, active keyboards, user defaults) found in the sources compiled into the app or in its binary has a declared category with a reason Apple allows. It also fails on a category declared without use. When code starts using one of these APIs, add the category and its reason to the manifest in the same change; the reasons are listed in the manifest's header comment. Its tests: `python3 -m unittest discover -s scripts/ci`. |
 | `scripts/ios/render-app-icon.sh [proof.png]` | Re-renders `AppIcon-1024.png` from `BrandGeometry.swift` (and optionally a brand proof sheet). Run after changing the mark. |
+| `scripts/ios/archive.sh [--output <dir>] [--build-number <n>]` | The App Store archive, export and validate pipeline (T63). Never uploads. See "Archive, export and validate" below. |
 
 Single package directly: `swift test --package-path ios/Packages/JovraCore`.
 For the macOS media suite, use `swift test --package-path ios/Packages/JovraMedia --no-parallel`.
@@ -512,6 +514,58 @@ identity across the launches. Keep these receipts in the private test directory.
 exercises a real simulator app restart and synthetic recovery. Live camera crash-loss and
 physical-device behavior require separate acceptance.
 
+## Archive, export and validate (T63)
+
+`scripts/ios/archive.sh` builds the Release archive App Store Connect needs, checks it, and (with a team) exports
+and validates it. It never uploads: the committed `scripts/ios/ExportOptions-AppStore.plist` exports to disk
+(`method` `app-store-connect`, `destination` `export`), and the script has no upload step.
+
+**Where it writes.** The founder's build Mac runs it under the build-storage wrapper, which sets `IDC_BUILD_ROOT`
+on the external drive:
+
+```sh
+idc-ssd-build -- scripts/ios/archive.sh          # writes under $IDC_BUILD_ROOT/jovra-archive/
+scripts/ios/archive.sh --output <dir>            # anywhere else; --output wins over IDC_BUILD_ROOT
+```
+
+With neither it stops and creates nothing (there is no default location). Each run writes
+`jovra-archive/<MARKETING_VERSION>-<build number>/`: `Jovra.xcarchive`, `export/Jovra.ipa` (signed runs), one log
+per step and `build-info.json` (versions, signed, exported, validated, commit, Xcode). DerivedData is shared at
+`jovra-archive/DerivedData` unless `DERIVED_DATA` is set. It prints the paths and the free space on the output
+volume (and the system data volume, when different) before and after, and refuses to start with less than
+`JOVRA_ARCHIVE_MIN_FREE_GB` (default 8) GB free. The floor must be a whole number of GB; any other value (`0.5`,
+`1e3`, `abc`) stops the run before anything is built. A cold unsigned run on the build Mac took about 5 minutes and
+used about 0.5 GB (a 100 MB archive and 400 MB of DerivedData).
+
+**Versions.** `MARKETING_VERSION` is the project's (`ios/project.yml`). `CURRENT_PROJECT_VERSION` is a build-setting
+override: `--build-number <n>` (one to three period-separated integers), or by default the UTC time as
+`YYYYMMDDHHMMSS`, which only grows, so every upload-ready build has a higher build number than the last. The
+script checks both values in the archived app's `Info.plist`, that it is an `iphoneos` arm64 build, and that
+`SampleMedia/bundle-status.json` says `bundled`.
+
+**Sample media first.** It runs `render.py --check --set sample` before archiving, because the Release build's
+sample-media phase refuses `JOVRA_SKIP_SAMPLE_MEDIA` (the demo needs its video). `--check` renders what is
+missing into `.cache/media/` and never rewrites committed ground truth.
+
+**Signing.** Copy `ios/Config/Signing.example.xcconfig` to `ios/Config/Signing.xcconfig` (git-ignored, never
+committed) and set `DEVELOPMENT_TEAM`. Only this script reads it, passing the team to `xcodebuild archive` with
+automatic signing and `-allowProvisioningUpdates`, so simulator builds and `check-build-config.sh` stay unsigned.
+The team id is never printed to the terminal (the step logs in the output folder keep it). Without the file the run is an **unsigned archive build check only**
+(`CODE_SIGNING_ALLOWED=NO`): it proves the Release device build compiles, bundles the sample media and carries the
+right versions, but nothing is exported or validated, and the script says so. A file still holding the
+placeholder, or a malformed team, is an error rather than a silent unsigned run.
+
+**Validation.** Only with a signed export and both `APP_STORE_CONNECT_API_KEY_ID` and
+`APP_STORE_CONNECT_API_ISSUER_ID` in the environment (plus `APP_STORE_CONNECT_API_KEY_PATH` when `altool` cannot
+find the `.p8` in its usual folders) does it run `xcrun altool --validate-app` on the `.ipa`. `notarytool` does not
+apply: notarization is for apps distributed outside the App Store. Without credentials it stops after the export
+and says the build is not validated.
+
+**What has been proven.** The unsigned path, end to end on the build Mac with output on an external volume
+(`evidence/ios/t63-archive-pipeline/`). The signed archive, export and validation need the founder's team and
+credentials and remain unverified until the founder runs them. `scripts/ios/tests/test_archive.py` (CI job `l10n`)
+covers the script's decisions with fake `xcodebuild` and `xcrun`.
+
 ## Disk hygiene
 
 The build Mac is short on disk. Always build with `-derivedDataPath .derivedData` (the scripts do),
@@ -521,14 +575,15 @@ it when you finish a ticket: `rm -rf .derivedData`.
 ## CI (`.github/workflows/ci.yml`)
 
 - `jovra-core` (required): `swift test` in `ios/Packages/JovraCore` inside the `swift:6.1` container on Ubuntu.
-- `l10n`: `scripts/l10n/check.sh` on Ubuntu: the localization and side-by-side tools' own tests
+- `l10n`: `scripts/l10n/check.sh` on Ubuntu: the localization, side-by-side and archive tools' own tests
   (negative tests included), the literal-string lint, the copy lint, and on pull requests the String
   Catalog ownership check against the base branch.
 - `media-fixtures`: on Ubuntu, `render.py --check` (renders with apt's ffmpeg and requires the committed
   decoded-frame hashes) and `scripts/spec/validate.py`.
 - `ios-app` (its own workflow, `.github/workflows/ios-app.yml`): runs by itself on every pull request
-  and main push that touches `ios/`, `spec/` or `scripts/media/`, and on `workflow_dispatch`. On macOS
-  it runs both package test suites, generates the project, builds the app and runs `JovraTests`. It is
+  and main push that touches `ios/`, `spec/`, `scripts/media/` or `scripts/ci/`, and on `workflow_dispatch`. On macOS
+  it runs both package test suites, generates the project, builds the app and runs `JovraTests`, then runs
+  the privacy manifest check on the Release app. It is
   path-filtered, so it must not be made a required check. Simulator UI suites run on the build Mac,
   and their evidence goes on the PR (ADR-0006).
 

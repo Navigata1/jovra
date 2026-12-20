@@ -1,0 +1,14 @@
+# The app CI checks: the Release simulator app left by ios-app.yml's Release test step, reproduced locally with
+# xcodebuild test -configuration Release -only-testing:JovraTests/LaunchConfigurationTests -only-testing:JovraTests/VisionAnalyzerTests -only-testing:JovraTests/ProcessingSchedulerTests ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO (simulator JOVRA-W1-01)
+
+$ python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Build/Products/Release-iphonesimulator/Jovra.app
+skipped (test build only or debug symbols, never shipped code): PlugIns/JovraTests.xctest
+skipped (test build only or debug symbols, never shipped code): PlugIns/JovraTests.xctest.dSYM
+counted as app code (dynamic only in a test build; archives link it statically): Frameworks/JovraCore_-53A7585A580D8F6C_PackageProduct.framework
+counted as app code (dynamic only in a test build; archives link it statically): Frameworks/JovraStudioCore_-33E39D56A1D139EE_PackageProduct.framework
+counted as app code (dynamic only in a test build; archives link it statically): Frameworks/JovraVision_-5D694DF96B258F7B_PackageProduct.framework
+declared NSPrivacyAccessedAPICategoryFileTimestamp: C617.1, 3B52.1
+declared NSPrivacyAccessedAPICategoryDiskSpace: E174.1, 85F4.1
+declared NSPrivacyAccessedAPICategoryUserDefaults: CA92.1
+privacy manifest check: PASS for Jovra.app
+exit=0

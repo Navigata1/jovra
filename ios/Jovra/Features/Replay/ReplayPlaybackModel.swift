@@ -73,6 +73,7 @@ final class ReplayPlaybackModel {
 
     func open(library: LocalCaptureLibrary, session: SessionID) async {
         close()
+        Self.removeLegacyProxiesOnce()
         self.library = library
         self.session = session
         let token = generation
@@ -129,7 +130,10 @@ final class ReplayPlaybackModel {
     private func openVideo(_ url: URL, offsetMs: Int, token: UUID, saved: SessionSegmentRotationDegrees? = nil) async {
         state = .loading
         do {
-            let proxies = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            // The session's own cache folder: a proxy is reused by the next open and purged with the session.
+            var proxies: URL?
+            if let library, let session { proxies = try? await library.proxyFolder(session) }
+            guard generation == token else { return }
             let opened = try await openController(url, proxies, saved)
             guard generation == token else { opened.close(); return }
             guard !Task.isCancelled else { opened.close(); state = .cancelled; return }
@@ -300,6 +304,25 @@ final class ReplayPlaybackModel {
         fallbackPlayer?.pause()
         fallbackPlayer = nil
         fallbackTimeMs = 0
+    }
+
+    // MARK: Earlier proxies
+
+    private static var removedLegacyProxies = false
+
+    /// Earlier builds kept a whole-segment proxy per Replay open in the app's Caches folder, never reused and never
+    /// deleted. They are removed once per launch, off the main thread; nothing else in that folder is touched.
+    private static func removeLegacyProxiesOnce() {
+        guard !removedLegacyProxies else { return }
+        removedLegacyProxies = true
+        guard let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
+                                                        appropriateFor: nil, create: false) else { return }
+        Task.detached(priority: .background) { removeLegacyProxies(in: caches) }
+    }
+
+    @discardableResult
+    nonisolated static func removeLegacyProxies(in caches: URL) -> [String] {
+        (try? ProxyCache(directory: caches).evict(budget: 0)) ?? []
     }
 
     // MARK: Sample media
