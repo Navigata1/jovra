@@ -64,6 +64,7 @@ elif [ -n "${IDC_BUILD_ROOT:-}" ]; then
 else
   die "no output location: pass --output <dir>, or run under the build-storage wrapper that sets IDC_BUILD_ROOT. Nothing was created."
 fi
+case "$BASE" in /*) ;; *) BASE="$PWD/$BASE" ;; esac
 
 if [ "$BUILD_NUMBER_GIVEN" -eq 0 ]; then
   BUILD_NUMBER="$(date -u +%Y%m%d%H%M%S)"
@@ -103,6 +104,7 @@ ARCHIVE="$RUN/Jovra.xcarchive"
 EXPORT_DIR="$RUN/export"
 IPA="$EXPORT_DIR/Jovra.ipa"
 DERIVED="${DERIVED_DATA:-$BASE/DerivedData}"
+case "$DERIVED" in /*) ;; *) DERIVED="$PWD/$DERIVED" ;; esac
 [ -e "$RUN" ] && die "$RUN already exists; pass another --build-number or move it aside"
 
 existing_ancestor() { local path="$1"; while [ ! -e "$path" ]; do path="$(dirname "$path")"; done; echo "$path"; }

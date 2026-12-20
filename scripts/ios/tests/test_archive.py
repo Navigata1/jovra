@@ -164,6 +164,15 @@ class ArchiveScriptTests(unittest.TestCase):
         self.assertTrue(call[call.index("-archivePath") + 1].startswith(str(target)))
         self.assertFalse((self.out / "root").exists())
 
+    def test_a_relative_output_is_made_absolute(self):
+        result = subprocess.run(["bash", str(SCRIPT), "--output", "rel", "--build-number", "42"], env=self.env,
+                                cwd=self.out.parent, capture_output=True, text=True, timeout=60)
+        self.assert_ok(result)
+        call = self.archive_call()
+        for flag in ("-archivePath", "-derivedDataPath"):
+            self.assertEqual(call[call.index(flag) + 1], str(self.out.parent / "rel" / "jovra-archive" /
+                                                              ("0.1.0-42/Jovra.xcarchive" if flag == "-archivePath" else "DerivedData")))
+
     def test_refuses_to_overwrite_an_existing_archive(self):
         self.assert_ok(self.run_script("--output", str(self.out), "--build-number", "42"))
         second = self.run_script("--output", str(self.out), "--build-number", "42")

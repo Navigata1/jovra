@@ -1,5 +1,6 @@
 $ python3 -m unittest discover -s scripts/ios/tests -t scripts/ios -p test_archive.py -v   (/bin/bash 3.2.57(1)-release, macOS)
 test_a_placeholder_or_malformed_team_is_refused_not_silently_unsigned (tests.test_archive.ArchiveScriptTests.test_a_placeholder_or_malformed_team_is_refused_not_silently_unsigned) ... ok
+test_a_relative_output_is_made_absolute (tests.test_archive.ArchiveScriptTests.test_a_relative_output_is_made_absolute) ... ok
 test_archive_failure_stops_the_run_and_names_the_log (tests.test_archive.ArchiveScriptTests.test_archive_failure_stops_the_run_and_names_the_log) ... ok
 test_archives_release_for_generic_ios_with_the_build_number_override (tests.test_archive.ArchiveScriptTests.test_archives_release_for_generic_ios_with_the_build_number_override) ... ok
 test_committed_export_options_export_for_app_store_connect_without_a_team (tests.test_archive.ArchiveScriptTests.test_committed_export_options_export_for_app_store_connect_without_a_team) ... ok
@@ -28,6 +29,6 @@ test_without_a_team_it_is_an_unsigned_archive_build_check_only (tests.test_archi
 test_writes_under_idc_build_root_when_set (tests.test_archive.ArchiveScriptTests.test_writes_under_idc_build_root_when_set) ... ok
 
 ----------------------------------------------------------------------
-Ran 27 tests in 21.298s
+Ran 28 tests in 15.461s
 
 OK
