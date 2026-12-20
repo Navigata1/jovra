@@ -5,8 +5,12 @@
 #
 # Usage: SIMULATOR_ID=<your simulator> DERIVED_DATA=<inside your worktree> scripts/ios/release-reachability-test.sh [--prove-failure]
 #   --prove-failure  builds Release with the JOVRA_RELEASE_GATE_PROOF condition, which lets one placeholder
-#                    entry (Profile › Racket Vault) through. The walk must then fail; the script exits 0 only
-#                    if it did, and 1 if the walk passed (the gate would not have caught a leak).
+#                    route (Racket Vault) through. The walk must then fail in exactly one test, at the generic
+#                    placeholder detector ("... shows a placeholder (placeholder.ticket)"), while the other
+#                    tests pass. The script exits 0 only then. A build failure, 0 tests, or a failure of any
+#                    other kind (a harness step or a by-name check) exits 1: none of them proves the detector.
+# The scheme's test action also builds JovraTests (`@testable import Jovra`), so this Release build sets
+# ENABLE_TESTABILITY=YES, as CI's Release step does. DEBUG stays unset, so the app keeps its Release behaviour.
 # Screenshots are exported to evidence/ios/<ticket>/ like scripts/ios/ui-test.sh.
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
@@ -43,6 +47,7 @@ xcodebuild test \
   -derivedDataPath "$DERIVED_DATA" \
   -resultBundlePath "$RESULT" \
   SYMROOT="$PRODUCTS" \
+  ENABLE_TESTABILITY=YES \
   ${CONDITIONS[@]+"${CONDITIONS[@]}"} \
   -quiet || status=$?
 
@@ -70,12 +75,16 @@ fi
 stop_leftover_test_daemon
 
 if [ $PROVE = 1 ]; then
-  # Only a test failure counts as proof; a build failure proves nothing.
-  if [ $status -ne 0 ] && echo "$summary" | grep -Eq '^Total: [0-9]+ passed, [1-9][0-9]* failed'; then
-    echo "==> Proof OK: with one placeholder forced visible, the Release walk failed as it must."
+  # Proof needs a completed run in which only the placeholder detector failed.
+  if [ $status -eq 0 ] || [ ! -d "$RESULT" ]; then
+    echo "==> Proof FAILED: $([ $status -eq 0 ] && echo 'the walk passed although a placeholder route was visible' || echo 'no result bundle (the build or the run did not complete)')." >&2
+    exit 1
+  fi
+  if "$(dirname "$0")/release-gate-proof-check.py" "$RESULT"; then
+    echo "==> Proof OK: with one placeholder route forced visible, the walk's placeholder detector failed it."
     exit 0
   fi
-  echo "==> Proof FAILED: the walk passed although a placeholder entry was visible." >&2
+  echo "==> Proof FAILED: the run did not fail at the placeholder detector alone (failures above)." >&2
   exit 1
 fi
 [ $summary_status -eq 0 ] || status=1

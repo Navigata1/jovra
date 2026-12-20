@@ -2,12 +2,17 @@ import XCTest
 
 /// W1-03: a Release build never shows a placeholder. The walk taps every identified control on each tab root,
 /// the Profile rows, the Home steps, Match overview and Replay (its ••• menu included), and fails as soon as any
-/// screen carries `placeholder.ticket` or `placeholder.comingLater`. It also checks the entries the release plan
-/// hides by name, so a hidden entry that comes back early fails here with its identifier.
+/// screen carries `placeholder.ticket` or `placeholder.comingLater`. After each sweep it also checks the entries
+/// the release plan hides by name, so a hidden entry that comes back early fails here with its identifier.
+///
+/// The sweep runs before the by-name checks, so a leaked entry is caught first by the generic detector
+/// (`assertNoPlaceholder`) on the screen it opens. That is what the proof shows: `--prove-failure` builds Release
+/// with `JOVRA_RELEASE_GATE_PROOF`, which lets the Racket Vault route through (Record's Gear row and Profile's
+/// Racket Vault row reappear), and `scripts/ios/release-gate-proof-check.py` accepts the run only if this
+/// detector alone failed it.
 ///
 /// It runs only against a Release build (`scripts/ios/release-reachability-test.sh`); a Debug build shows
-/// placeholders on purpose. `--prove-failure` builds Release with `JOVRA_RELEASE_GATE_PROOF`, which lets the
-/// Racket Vault row through, and expects this test to fail.
+/// placeholders on purpose.
 final class ReleaseReachabilityUITests: XCTestCase {
     static let placeholderIdentifiers = ["placeholder.ticket", "placeholder.comingLater"]
 
@@ -33,12 +38,12 @@ final class ReleaseReachabilityUITests: XCTestCase {
         // Home: no step that opens a placeholder.
         XCTAssertTrue(app.heading("Home").waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["home.latestSession"].waitForExistence(timeout: 15), "the sample dashboard loaded")
+        sweep(app, tab: "home")
         XCTAssertFalse(app.buttons["home.nextStep.review"].exists, "Finish reviewing waits for point review (T30)")
         XCTAssertFalse(app.buttons["home.nextStep.backUp"].exists, "Back up waits for the Storage screen (T51)")
-        sweep(app, tab: "home")
 
         // Record: singles only, no Gear or consent row, and only formats capture can score.
-        select("record", in: app)
+        sweep(app, tab: "record")
         XCTAssertTrue(app.buttons["record.mode.singlesMatch"].exists)
         for mode in ["doublesMatch", "servePractice", "strokePractice"] {
             XCTAssertFalse(app.buttons["record.mode.\(mode)"].exists, "\(mode) is not offered until capture records it")
@@ -47,7 +52,7 @@ final class ReleaseReachabilityUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["record.slot.consent"].exists)
         attachScreenshot(app, name: "release-record")
         let scoring = app.buttons["record.scoring"]
-        app.reveal(scoring)
+        bringIntoView(scoring, in: app)
         scoring.tap()
         XCTAssertTrue(app.buttons["sheet.close"].waitForExistence(timeout: 5))
         let presets = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'format.preset.'")).allElementsBoundByIndex.map(\.identifier)
@@ -55,15 +60,14 @@ final class ReleaseReachabilityUITests: XCTestCase {
         assertNoPlaceholder(app, "format sheet")
         attachScreenshot(app, name: "release-format-sheet")
         app.buttons["sheet.close"].tap()
-        sweep(app, tab: "record")
 
         // Sessions: the library, its import screen (no archive-restore card) and Trash.
         select("sessions", in: app)
         sweep(app, tab: "sessions")
         let importButton = app.buttons["library.import"]
-        app.reveal(importButton)
+        bringIntoView(importButton, in: app)
         importButton.tap()
-        XCTAssertTrue(app.heading("Import videos").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.heading("Bring your game in").waitForExistence(timeout: 10), "Import opens")
         let drive = app.buttons.matching(NSPredicate(format: "identifier CONTAINS[c] 'drive' AND identifier BEGINSWITH 'import.source'")).firstMatch
         if drive.exists { drive.tap() }
         XCTAssertFalse(app.descendants(matching: .any)["import.drive.archiveSlot"].exists, "restore waits for T54 and a Drive client")
@@ -71,13 +75,12 @@ final class ReleaseReachabilityUITests: XCTestCase {
         returnTo("sessions", in: app)
 
         // Profile: only rows whose screens are real.
-        select("profile", in: app)
+        sweep(app, tab: "profile")
         for row in ["racketVault", "stringJournal", "storage", "recordingRules", "settings", "diagnostics"] {
             XCTAssertFalse(app.buttons["profile.row.\(row)"].exists, "Profile › \(row) waits for its ticket")
         }
         XCTAssertTrue(app.buttons["profile.row.player"].exists)
         attachScreenshot(app, name: "release-profile")
-        sweep(app, tab: "profile")
     }
 
     // MARK: Match overview and Replay
@@ -88,7 +91,7 @@ final class ReleaseReachabilityUITests: XCTestCase {
         select("sessions", in: app)
         let overview = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.overview.'")).firstMatch
         XCTAssertTrue(overview.waitForExistence(timeout: 15))
-        app.reveal(overview)
+        bringIntoView(overview, in: app)
         overview.tap()
         XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["matchOverview.side.A"].waitForExistence(timeout: 10))
@@ -98,15 +101,16 @@ final class ReleaseReachabilityUITests: XCTestCase {
         for id in buttonIdentifiers(in: app) where id.hasPrefix("matchOverview.") && id != "matchOverview.back" {
             let button = app.buttons[id].firstMatch
             guard button.exists, button.isEnabled else { continue }
-            app.reveal(button)
+            guard bringIntoView(button, in: app) else { return }
             button.tap()
             settle(app)
             assertNoPlaceholder(app, "match overview › \(id)")
             dismissFocusedFlows(app)
+            XCTAssertTrue(app.heading("Match overview").waitForExistence(timeout: 10), "\(id) returns to Match overview")
         }
 
         let watch = app.buttons["matchOverview.watch"]
-        app.reveal(watch)
+        bringIntoView(watch, in: app)
         watch.tap()
         XCTAssertTrue(app.buttons["replay.close"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["playback.readout"].waitForExistence(timeout: 15))
@@ -189,8 +193,7 @@ final class ReleaseReachabilityUITests: XCTestCase {
             returnTo(tab, in: app)
             let button = app.buttons[id].firstMatch
             guard button.exists, button.isEnabled else { continue }
-            app.reveal(button)
-            guard button.isHittable else { continue }
+            guard bringIntoView(button, in: app, file: file, line: line) else { return }
             button.tap()
             settle(app)
             assertNoPlaceholder(app, "\(tab) › \(id)", file: file, line: line)
@@ -215,6 +218,45 @@ final class ReleaseReachabilityUITests: XCTestCase {
         }
     }
 
+    /// Scrolls the scroll view that holds `element` until the element sits wholly in the visible part of it:
+    /// inside the window and above the tab bar, and hittable (not under a header). Each step is a short drag in
+    /// the screen's left margin toward the element, at most half the visible height, so a drag never starts on
+    /// a control and never flings. The query names the element's own scroll view: tabs and pushed screens that
+    /// stay in the hierarchy carry scroll views of their own, and `scrollViews.firstMatch` can be one of those.
+    @MainActor
+    @discardableResult
+    private func bringIntoView(_ element: XCUIElement, in app: XCUIApplication,
+                               file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        guard element.waitForExistence(timeout: 5) else {
+            XCTFail("\(element) does not exist", file: file, line: line)
+            return false
+        }
+        let window = app.windows.firstMatch.frame
+        var visible = window
+        for _ in 0..<20 {
+            let scroller = app.scrollViews.containing(.any, identifier: element.identifier).firstMatch
+            visible = (scroller.exists ? scroller.frame : window).intersection(window)
+            let tabBar = app.otherElements["tabBar"]
+            if tabBar.exists, tabBar.frame.minY < visible.maxY {
+                visible.size.height = max(0, tabBar.frame.minY - visible.minY)
+            }
+            let target = element.frame
+            let inView = visible.contains(target)
+                || (target.height > visible.height * 0.8 && visible.contains(CGPoint(x: target.midX, y: target.midY)))
+            if inView, element.isHittable { return true }
+            guard scroller.exists, visible.height >= 88 else { break }
+            let offset = target.midY - visible.midY
+            let distance = min(max(abs(offset), 44), visible.height * 0.5)
+            let startY = visible.minY + visible.height * (offset > 0 ? 0.75 : 0.25)
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: visible.minX + 10, dy: startY))
+            let end = start.withOffset(CGVector(dx: 0, dy: offset > 0 ? -distance : distance))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTFail("\(element.identifier) at \(element.frame) cannot be brought into the visible area \(visible)",
+                file: file, line: line)
+        return false
+    }
+
     @MainActor
     private func buttonIdentifiers(in app: XCUIApplication) -> [String] {
         guard let snapshot = try? app.snapshot() else { return [] }
@@ -234,27 +276,54 @@ final class ReleaseReachabilityUITests: XCTestCase {
         returnTo(tab, in: app)
     }
 
-    /// Closes any cover or sheet, selects the tab, and pops its stack back to the root.
+    /// Closes any cover, sheet or popover, selects the tab, and pops its stack back to the root. A focused
+    /// screen pushed on a tab (Import, the player profile editor) hides the tab bar, so it goes back first.
     @MainActor
     private func returnTo(_ tab: String, in app: XCUIApplication) {
         dismissFocusedFlows(app)
         let button = app.buttons["tab.\(tab)"]
+        for _ in 0..<4 where !button.exists {
+            guard goBack(app) else { break }
+        }
         XCTAssertTrue(button.waitForExistence(timeout: 10), "the tab bar is back")
         button.tap()
         for _ in 0..<4 {
-            let back = app.buttons.matching(NSPredicate(format: "identifier ENDSWITH '.back' OR identifier == 'BackButton'")).firstMatch
-            let system = app.navigationBars.buttons.firstMatch
-            if back.exists, back.isHittable { back.tap() } else if system.exists, system.isHittable { system.tap() } else { break }
-            settle(app)
+            guard goBack(app) else { break }
         }
     }
 
+    /// Taps the screen's back control, if it has one; returns whether it did.
+    @MainActor
+    private func goBack(_ app: XCUIApplication) -> Bool {
+        let back = app.buttons.matching(NSPredicate(format: "identifier ENDSWITH '.back' OR identifier == 'BackButton'")).firstMatch
+        let system = app.navigationBars.buttons.firstMatch
+        if back.exists, back.isHittable {
+            back.tap()
+        } else if system.exists, system.isHittable {
+            system.tap()
+        } else {
+            return false
+        }
+        settle(app)
+        return true
+    }
+
+    /// Closes whatever a tap left on top: a cover or sheet (its Close or Done button) or a popover (a metric's
+    /// definition). `capture.done` is left alone: it finishes a recording rather than closing a screen.
     @MainActor
     private func dismissFocusedFlows(_ app: XCUIApplication) {
-        for _ in 0..<4 {
-            let close = app.buttons.matching(NSPredicate(format: "identifier == 'sheet.close' OR identifier ENDSWITH '.close'")).firstMatch
-            guard close.exists, close.isHittable else { return }
-            close.tap()
+        let closers = NSPredicate(format: "(identifier ENDSWITH '.close' OR identifier ENDSWITH '.done') AND identifier != 'capture.done'")
+        for _ in 0..<5 {
+            let close = app.buttons.matching(closers).firstMatch
+            if close.exists, close.isHittable {
+                close.tap()
+                settle(app)
+                continue
+            }
+            let popover = app.otherElements["PopoverDismissRegion"]
+            guard popover.exists else { return }
+            // The region spans the screen around the popover; a tap in the top margin lands outside the popover.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.12)).tap()
             settle(app)
         }
     }
