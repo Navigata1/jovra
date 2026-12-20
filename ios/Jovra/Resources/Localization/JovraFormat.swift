@@ -37,6 +37,26 @@ enum JovraFormat {
         return Duration.seconds(whole).formatted(Duration.TimeFormatStyle(pattern: pattern).locale(locale))
     }
 
+    /// A clip boundary on the session clock with tenths: "0:10.4", and "1:02:03.5" past an hour. Tenths are
+    /// truncated, so a boundary is never shown later than it is.
+    static func clipTime(ms: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        let value = clipDuration(ms)
+        let pattern: Duration.TimeFormatStyle.Pattern = value >= .seconds(3_600)
+            ? .hourMinuteSecond(padHourToLength: 1, fractionalSecondsLength: 1, roundFractionalSeconds: .towardZero)
+            : .minuteSecond(padMinuteToLength: 1, fractionalSecondsLength: 1, roundFractionalSeconds: .towardZero)
+        return value.formatted(Duration.TimeFormatStyle(pattern: pattern).locale(locale))
+    }
+
+    /// `clipTime` as VoiceOver reads it: "1.5 seconds", "1 minute, 2.5 seconds".
+    static func spokenClipTime(ms: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        clipDuration(ms).formatted(Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes, .seconds], width: .wide,
+            zeroValueUnits: .hide, fractionalPart: .show(length: 1, rounded: .towardZero)).locale(locale))
+    }
+
+    private static func clipDuration(_ ms: Int) -> Duration {
+        .milliseconds(min(max(0, ms), maximumSeconds * 1_000))
+    }
+
     /// The largest value `duration` and `clock` format: about 31.7 years, far past any recording, and
     /// small enough that `Duration.seconds` and the minute arithmetic cannot overflow.
     static let maximumSeconds = 1_000_000_000
