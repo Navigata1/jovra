@@ -1,0 +1,21 @@
+# Unsigned device archive: xcodebuild archive -scheme Jovra -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+$ lipo -archs .derivedData/Jovra.xcarchive/Products/Applications/Jovra.app/Jovra
+arm64
+exit=0
+
+$ find .derivedData/Jovra.xcarchive -name '*.xcprivacy'
+.derivedData/Jovra.xcarchive/Products/Applications/Jovra.app/PrivacyInfo.xcprivacy
+exit=0
+
+$ cmp .derivedData/Jovra.xcarchive/Products/Applications/Jovra.app/PrivacyInfo.xcprivacy ios/Jovra/Resources/PrivacyInfo.xcprivacy && echo 'archived copy is byte-identical to the committed manifest'
+archived copy is byte-identical to the committed manifest
+exit=0
+
+$ python3 scripts/ci/check_privacy_manifest.py --app .derivedData/Jovra.xcarchive/Products/Applications/Jovra.app
+declared NSPrivacyAccessedAPICategoryFileTimestamp: C617.1, 3B52.1
+declared NSPrivacyAccessedAPICategoryDiskSpace: E174.1, 85F4.1
+declared NSPrivacyAccessedAPICategoryUserDefaults: CA92.1
+privacy manifest check: PASS for Jovra.app
+exit=0
+
