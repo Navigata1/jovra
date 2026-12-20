@@ -1,0 +1,28 @@
+T63 (W2-07, ADR-0032) test runs, 2026-12-20, simulator JOVRA-W2-07 (iPhone 17 Pro, iOS Simulator 27.2).
+
+RED, before the implementation (tests first; config and gate unchanged):
+  JovraTests/AppleSignInOffTests: 1 passed, 4 failed
+    builtSettingIsOff: JovraAppleSignInEnabled was "YES"
+    noAppleEntitlement: "com.apple.developer.applesignin" found in the executable
+    launchLeavesAnEarlierAppleProfileAlone: Apple was asked for a credential state at launch
+    launchCheckFollowsTheSetting: Apple was asked for a credential state with isOffered false
+  JovraTests/PreShellMotionTests/appleSwitch: failed (the build's own setting was YES)
+  JovraUITests/WelcomeOnboardingUITests/testWelcomeOffersNoAppleSignInAndLeavesNoGap with main's config:
+    failed "light: no Continue with Apple button" (the before-s01-*-welcome-buttons screenshots come from this run)
+
+GREEN:
+  Targeted JovraTests (AppleSignInOff, ProfileEraser, WelcomeGate, PlayerProfileModel, OnboardingRestoration,
+  PreShellMotion): 23 passed, 0 failed.
+  scripts/ios/test.sh:
+    swift test JovraCore: 35 XCTest + 194 Swift Testing passed
+    swift test JovraMedia: 215 passed
+    swift test JovraVision: 36 passed
+    JovraTests: 421 passed, 1 failed (ReplayCaptionPlaybackTests/testTurnedVideoKeepsTimedTextOnAnIndependentUnturnedTrack,
+      a 5 s wait timeout under load; not touched by this change). Rerun of ReplayCaptionPlaybackTests alone: 5 passed, 0 failed.
+  scripts/ios/ui-test.sh -only-testing WelcomeOnboardingUITests -only-testing WelcomeOnboardingAuditUITests
+    -only-testing DemoEntryUITests: 11 passed, 0 failed (DemoEntry 2, WelcomeOnboardingAudit 4, WelcomeOnboarding 5).
+  After extending the no-Apple test to light, dark and AX5: WelcomeOnboardingUITests 5 passed, plus
+    WelcomeOnboardingAuditUITests/testWelcomeAndOnboardingStepsPassTheAuditInLightDarkAndAX5 1 passed.
+  scripts/ios/check-build-config.sh: 0 failures (log: check-build-config.log).
+  BRANCH=ticket/t63-sign-in-with-apple-off BASE=origin/main scripts/l10n/check.sh: exit 0, 0 catalog changes.
+  Built-app entitlements, Debug simulator, Release simulator (ad-hoc) and Release device (unsigned): entitlements.txt.

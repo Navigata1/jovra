@@ -2,7 +2,8 @@
 # Builds the app for the simulator, unsigned (no development team), and checks what the build carries:
 #   1. without ios/Config/Drive.xcconfig: an empty Drive client id and the inert placeholder redirect scheme;
 #   2. with scripts/ios/fixtures/Drive.test.xcconfig in its place: the reversed client id is a URL scheme;
-# and in both builds the Sign in with Apple and HealthKit entitlements and every v1 Info.plist key.
+# and in both builds the HealthKit entitlement, no Sign in with Apple entitlement and Sign in with Apple switched
+# off (ADR-0032), and every v1 Info.plist key.
 # Finally it installs and launches the default build on the simulator to show it runs unsigned.
 # Refuses to run if a real ios/Config/Drive.xcconfig exists (it would be overwritten).
 # Usage: SIMULATOR_ID=<udid> scripts/ios/check-build-config.sh
@@ -68,11 +69,17 @@ PY
 )"
   echo "    entitlements (__TEXT,__entitlements): $entitlements"
   echo "    code signature: $(codesign -dv "$APP" 2>&1 | grep -E '^(Signature|TeamIdentifier)' | tr '\n' ' ')"
-  python3 - "$entitlements" <<'PY' && pass "Sign in with Apple and HealthKit entitlements are in the unsigned simulator build" || fail "entitlements missing"
+  python3 - "$entitlements" <<'PY' && pass "HealthKit entitlement is in the unsigned simulator build" || fail "entitlements missing"
 import json, sys
 e = json.loads(sys.argv[1])
-sys.exit(0 if e.get("com.apple.developer.applesignin") == ["Default"] and e.get("com.apple.developer.healthkit") is True else 1)
+sys.exit(0 if e.get("com.apple.developer.healthkit") is True else 1)
 PY
+  # ADR-0032: Sign in with Apple is off for v1, so no build carries its entitlement and the switch reads NO.
+  python3 - "$entitlements" <<'PY' && pass "no Sign in with Apple entitlement (ADR-0032)" || fail "Sign in with Apple entitlement present"
+import json, sys
+sys.exit(1 if "com.apple.developer.applesignin" in json.loads(sys.argv[1]) else 0)
+PY
+  [ "$(plist JovraAppleSignInEnabled)" = "NO" ] && pass "JovraAppleSignInEnabled: NO (ADR-0032)" || fail "JovraAppleSignInEnabled is $(plist JovraAppleSignInEnabled), not NO"
   for key in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryAddUsageDescription NSHealthUpdateUsageDescription; do
     [ -n "$(plist "$key" | grep -v '<missing>')" ] && pass "$key: $(plist "$key")" || fail "$key missing"
   done

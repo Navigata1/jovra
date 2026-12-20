@@ -1,0 +1,18 @@
+T63 (ADR-0032): entitlements and the Sign in with Apple switch in built apps, 2026-12-20, commit 956bed0d.
+Simulator builds carry their entitlements in the executable's __TEXT,__entitlements section (codesign shows an empty set for them); the team prefix of application-identifier is redacted.
+
+== Debug simulator build (scripts/ios/ui-test.sh)
+   codesign -d --entitlements :- -> {}
+   __TEXT,__entitlements -> {"application-identifier": "<team>.com.islanddevcrew.jovra", "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": []}
+   "com.apple.developer.applesignin" bytes in executable -> 0
+   Info.plist JovraAppleSignInEnabled -> NO
+== Release simulator build (ad-hoc, Sign to Run Locally)
+   codesign -d --entitlements :- -> {}
+   __TEXT,__entitlements -> {"application-identifier": "<team>.com.islanddevcrew.jovra", "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": []}
+   "com.apple.developer.applesignin" bytes in executable -> 0
+   Info.plist JovraAppleSignInEnabled -> NO
+== Release device build (generic/platform=iOS, CODE_SIGNING_ALLOWED=NO)
+   codesign -d --entitlements :- -> (none: .derivedData/release-check/Build/Products/Release-iphoneos/Jovra.app: code object is not signed at all)
+   __TEXT,__entitlements -> (no section)
+   "com.apple.developer.applesignin" bytes in executable -> 0
+   Info.plist JovraAppleSignInEnabled -> NO
