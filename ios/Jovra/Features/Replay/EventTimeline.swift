@@ -25,6 +25,9 @@ struct EventTimeline: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.half) {
+            if !actionChips.isEmpty {
+                ReplayTimelineChipRow(chips: actionChips, units: units, inset: Self.inset)
+            }
             GeometryReader { proxy in
                 let width = proxy.size.width
                 ZStack(alignment: .leading) {
@@ -122,9 +125,19 @@ struct EventTimeline: View {
         }
     }
 
+    /// Chips with an action are buttons in their own row above the track, outside the scrub gesture.
+    private var actionChips: [ReplayTimelineDecorationItem] {
+        decorations.filter { if case .chip = $0.kind { $0.action != nil } else { false } }
+    }
+
     @ViewBuilder private func decorationLayer(width: CGFloat) -> some View {
-        ForEach(decorations) { item in
+        ForEach(decorations.filter { item in if case .chip = item.kind { item.action == nil } else { true } }) { item in
             switch item.kind {
+            case .skipped:
+                Rectangle()
+                    .fill(Color.jovra(item.isActive ? .accent : .textSecondary).opacity(item.isActive ? 0.55 : 0.22))
+                    .frame(width: max(1, x(item.endMs, width: width) - x(item.startMs, width: width)), height: 12)
+                    .offset(x: x(item.startMs, width: width))
             case .range:
                 Capsule()
                     .fill(Color.jovra(.accent).opacity(0.45))

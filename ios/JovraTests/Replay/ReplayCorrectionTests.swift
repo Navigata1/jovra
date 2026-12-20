@@ -84,12 +84,13 @@ final class ReplayCorrectionTests: XCTestCase {
         }
     }
 
-    func testExtensionPointsAreEmptyAndAddNothing() {
+    func testExtensionPointsAddNothingUntilTheyAreUsed() {
         let context = ReplayContext(session: demoID, time: ReplayContext.time(sessionMs: 0), point: nil, isSample: true)
-        XCTAssertTrue(ReplayTimelineDecorations.all.isEmpty)
-        XCTAssertTrue(ReplayTimelineDecorations.items(for: context, durationMs: 3_240_000).isEmpty)
+        XCTAssertEqual(ReplayTimelineDecorations.all.count, 1, "rally-only skipped time (T33) is the one registered source")
+        XCTAssertTrue(ReplayTimelineDecorations.items(for: context, durationMs: 3_240_000).isEmpty,
+                      "rally-only playback is off, so the timeline has no decorations")
         XCTAssertTrue(ReplayToolbarPresenters.additional.isEmpty)
-        XCTAssertTrue(ReplayTransportSlot(context: context).body is EmptyView)
+        XCTAssertNil(ReplayTransportSlot(context: context).body as? RallyOnlyToggle, "no player, no Rally only disc")
         XCTAssertTrue(ReplayVideoOverlay(context: context).body is EmptyView)
         struct GapChips: ReplayTimelineDecoration {
             func items(for context: ReplayContext, durationMs: Int) -> [ReplayTimelineDecorationItem] {
