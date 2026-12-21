@@ -90,6 +90,7 @@ final class ReplayCorrectionTests: XCTestCase {
         XCTAssertTrue(ReplayTimelineDecorations.items(for: context, durationMs: 3_240_000).isEmpty)
         XCTAssertTrue(ReplayToolbarPresenters.additional.isEmpty)
         XCTAssertTrue(ReplayTransportSlot(context: context).body is EmptyView)
+        XCTAssertTrue(ReplayTransportSlotDetail(context: context).body is EmptyView)
         XCTAssertTrue(ReplayVideoOverlay(context: context).body is EmptyView)
         struct GapChips: ReplayTimelineDecoration {
             func items(for context: ReplayContext, durationMs: Int) -> [ReplayTimelineDecorationItem] {

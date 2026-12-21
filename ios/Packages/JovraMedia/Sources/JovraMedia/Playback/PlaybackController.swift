@@ -14,6 +14,9 @@ import Observation
 ///   holds only a window around the playhead, is named by the original's identity so a later open reuses it,
 ///   and the proxy folder is kept within a byte budget when a proxy is published and when the controller closes.
 ///
+/// - a program (`setProgram`): a cut of the original, such as rally-only playback's `RallyComposition`, played in
+///   its place while the playhead stays on the original's frames.
+///
 /// Video stays playable when exact stepping is unavailable; that is the caller's fallback (`open` throws
 /// `.variableFrameRate`, and a plain `AVPlayer` can still play the file).
 @MainActor
@@ -41,6 +44,12 @@ public final class PlaybackController {
     public private(set) var proxyState: ProxyState = .none
     /// False when the item cannot play slower than 1× (the slow rates are then disabled, never faked).
     public private(set) var canPlaySlowForward = true
+    /// A cut played in place of the original (`setProgram`); nil plays all of the original.
+    public private(set) var program: PlaybackProgram?
+    /// True while the picture comes from the program rather than the original.
+    public private(set) var isShowingProgram = false
+    /// How many times the program has played to its end.
+    public private(set) var programEnds = 0
 
     public var readout: PlaybackReadout { PlaybackReadout(frame: currentFrame, frameRate: frameRate, rate: rate) }
     public var seeksIssued: Int { seeker.issuedCount }
@@ -67,6 +76,11 @@ public final class PlaybackController {
     @ObservationIgnored private var pendingLoopResume: Int?
     @ObservationIgnored private var loopPositioningTask: Task<Void, Never>?
     @ObservationIgnored private var isClosed = false
+    @ObservationIgnored private var programItem: AVPlayerItem?
+    @ObservationIgnored private var originalItem: AVPlayerItem?
+    @ObservationIgnored private var programEndObserver: (any NSObjectProtocol)?
+    /// The program item has landed on the playhead; until then its time means nothing.
+    @ObservationIgnored private var programIsPositioned = false
     @ObservationIgnored var seekPlayer: @MainActor (AVPlayer, CMTime, CMTime) async -> Bool = { player, time, tolerance in
         await player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance)
     }
@@ -211,14 +225,20 @@ public final class PlaybackController {
         evictProxies(keeping: [])
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        if let programEndObserver { NotificationCenter.default.removeObserver(programEndObserver) }
         timeObserver = nil
         endObserver = nil
+        programEndObserver = nil
     }
 
     // MARK: Transport
 
     public func play() {
         guard !isClosed else { return }
+        if program != nil, loop == nil {
+            playProgram()
+            return
+        }
         invalidateStill()
         let restartFrame: Int?
         if let loop, !loop.contains(currentFrame)
@@ -254,6 +274,14 @@ public final class PlaybackController {
         pendingLoopResume = nil
         isPlaying = false
         player.pause()
+        if isShowingProgram {
+            if !programIsPositioned {
+                restoreOriginal()
+            } else if let frame = programFrame(at: player.currentTime()) {
+                currentFrame = frame
+            }
+            return
+        }
         if seeker.isIdle { currentFrame = clamp(frame(at: player.currentTime())) }
     }
 
@@ -274,6 +302,7 @@ public final class PlaybackController {
     /// Requests `frame` and waits for the seek queue to drain. A failed latest seek restores the playhead readout.
     public func seek(toFrame frame: Int, precision: SeekPrecision = .exact) async {
         guard !isClosed else { return }
+        leaveProgram()
         invalidateStill()
         let target = clamp(frame)
         currentFrame = target
@@ -284,6 +313,7 @@ public final class PlaybackController {
     public func scrub(toFrame frame: Int) {
         guard !isClosed else { return }
         if isPlaying { pause() }
+        leaveProgram()
         invalidateStill()
         currentFrame = clamp(frame)
         seeker.submit(time(of: currentFrame), precision: .coarse)
@@ -307,6 +337,7 @@ public final class PlaybackController {
     private func submitFinalScrub(atFrame frame: Int) -> ChaseSeeker.Request? {
         guard !isClosed else { return nil }
         if isPlaying { pause() }
+        leaveProgram()
         invalidateStill()
         currentFrame = clamp(frame)
         let request = ChaseSeeker.Request(time: time(of: currentFrame), precision: .exact)
@@ -318,6 +349,7 @@ public final class PlaybackController {
     public func step(byCount count: Int) async {
         guard !isClosed else { return }
         if isPlaying { pause() }
+        leaveProgram()
         let target = clamp(currentFrame + count)
         guard count != 0, target != currentFrame else { return }
         invalidateStill()
@@ -385,6 +417,7 @@ public final class PlaybackController {
     /// Sets or clears the A–B loop. A playhead outside the new loop moves to A.
     public func setLoop(_ newLoop: FrameLoop?) {
         guard !isClosed else { return }
+        leaveProgram()
         if pendingLoopResume != nil { currentFrame = clamp(frame(at: player.currentTime())) }
         pendingLoopResume = nil
         loop = newLoop
@@ -409,6 +442,115 @@ public final class PlaybackController {
                 if shouldResume, self.loop == newLoop, newLoop.contains(actual) { play() }
             }
         }
+    }
+
+    // MARK: Program
+
+    /// Plays `newProgram` in place of the original, at once if the video is playing and otherwise from the next
+    /// `play()`; nil returns to all of the original at the same frame. While the program plays, the playhead follows
+    /// it on the original's frames, and time between its pieces never plays. The frame tools work on the original:
+    /// a seek, scrub, step or loop goes back to it at the same frame first, and an A–B loop always plays the original.
+    public func setProgram(_ newProgram: PlaybackProgram?) {
+        guard !isClosed else { return }
+        let resume = isPlaying
+        if isShowingProgram { leaveProgram() } else if resume { pause() }
+        if let programEndObserver { NotificationCenter.default.removeObserver(programEndObserver) }
+        programEndObserver = nil
+        program = newProgram
+        programItem = newProgram.map { AVPlayerItem(asset: $0.asset) }
+        if let programItem {
+            programEndObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification,
+                                                                        object: programItem, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.programReachedEnd() }
+            }
+        }
+        if resume { play() }
+    }
+
+    /// A rally-only program cut from this original, which starts at `sessionOffsetMs` on the session clock. It is
+    /// shown the same way up as the original, and stays silent when the original plays without sound.
+    public func program(from rally: RallyComposition, sessionOffsetMs: Int) async -> PlaybackProgram? {
+        let composition = rally.composition
+        if let savedRotation, let track = composition.tracks.first(where: { $0.mediaType == .video }),
+           let size = try? await track.load(.naturalSize) {
+            track.preferredTransform = ImportRotation.displayTransform(track.preferredTransform, size: size, saved: savedRotation)
+        }
+        if isPlayingWithoutSound {
+            for track in composition.tracks where track.mediaType == .audio { composition.removeTrack(track) }
+        }
+        return PlaybackProgram(rally: rally, sessionOffsetMs: sessionOffsetMs)
+    }
+
+    /// Starts the program from the playhead: time between pieces, or after the last, plays on from the next piece
+    /// (or the first).
+    private func playProgram() {
+        guard let program, let item = programItem else { return }
+        invalidateStill()
+        isPlaying = true
+        player.defaultRate = rate.value
+        let generation = stillRequest
+        Task { @MainActor in
+            await seeker.settled()
+            guard !isClosed, isPlaying, stillRequest == generation, programItem === item else { return }
+            var start = program.programTime(atClipTime: time(of: currentFrame)) ?? .zero
+            // At the program's last frame, play starts it again, as the original does at its end.
+            if CMTimeCompare(CMTimeAdd(start, CMTime(frame: 1, at: frameRate)), program.duration) >= 0 { start = .zero }
+            if !isShowingProgram {
+                originalItem = player.currentItem
+                player.replaceCurrentItem(with: item)
+                isShowingProgram = true
+            }
+            let ready = await programReady(item)
+            guard !isClosed, isPlaying, stillRequest == generation, player.currentItem === item else { return }
+            guard ready, await seekPlayer(player, start, .zero) else {
+                // A program that cannot play leaves the original on screen, paused at the same frame.
+                if !isClosed, player.currentItem === item {
+                    isPlaying = false
+                    restoreOriginal()
+                }
+                return
+            }
+            guard !isClosed, isPlaying, stillRequest == generation, player.currentItem === item else { return }
+            programIsPositioned = true
+            if let frame = programFrame(at: start) { currentFrame = frame }
+            player.rate = rate.value
+        }
+    }
+
+    /// Puts the original back under the playhead, paused at the frame the program showed.
+    private func leaveProgram() {
+        guard isShowingProgram else { return }
+        if isPlaying { pause() }
+        guard isShowingProgram else { return }
+        restoreOriginal()
+    }
+
+    private func restoreOriginal() {
+        player.replaceCurrentItem(with: originalItem)
+        originalItem = nil
+        isShowingProgram = false
+        programIsPositioned = false
+        seeker.submit(time(of: currentFrame), precision: .exact)
+    }
+
+    private func programReady(_ item: AVPlayerItem) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while item.status == .unknown, ContinuousClock.now < deadline, !isClosed {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return item.status == .readyToPlay
+    }
+
+    private func programReachedEnd() {
+        guard !isClosed, isShowingProgram else { return }
+        isPlaying = false
+        if let end = program?.pieces.last?.clipEnd { currentFrame = clamp(end.frameIndex(at: frameRate) - 1) }
+        programEnds += 1
+    }
+
+    /// The original's frame on screen at a program time.
+    private func programFrame(at programTime: CMTime) -> Int? {
+        program?.clipTime(atProgramTime: programTime).map { clamp($0.frameIndex(at: frameRate)) }
     }
 
     // MARK: Proxy
@@ -576,7 +718,12 @@ public final class PlaybackController {
     }
 
     private func playerTimeChanged(_ time: CMTime) {
-        guard !isClosed, isPlaying, seeker.isIdle, player.rate != 0 else { return }
+        guard !isClosed, isPlaying, player.rate != 0 else { return }
+        if isShowingProgram {
+            if programIsPositioned, let frame = programFrame(at: time) { currentFrame = frame }
+            return
+        }
+        guard seeker.isIdle else { return }
         currentFrame = clamp(frame(at: time))
     }
 
