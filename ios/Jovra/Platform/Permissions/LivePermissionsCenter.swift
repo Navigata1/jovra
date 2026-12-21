@@ -1,11 +1,9 @@
 import AVFoundation
-import HealthKit
 import Photos
 import UserNotifications
 
 /// The system's permission APIs. Requests are logged in `PermissionRequestLog` before the system
-/// prompt starts. JOVRA never reads Health data: it asks only to save workouts (Info.plist has
-/// `NSHealthUpdateUsageDescription` and no share-read string).
+/// prompt starts.
 struct LivePermissionsCenter: PermissionsCenter {
     func status(of permission: Permission) async -> PermissionState {
         switch permission {
@@ -13,7 +11,6 @@ struct LivePermissionsCenter: PermissionsCenter {
         case .microphone: Self.state(AVCaptureDevice.authorizationStatus(for: .audio))
         case .photosAdd: Self.state(PHPhotoLibrary.authorizationStatus(for: .addOnly))
         case .notifications: Self.state(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
-        case .health: Self.healthState()
         }
     }
 
@@ -30,10 +27,6 @@ struct LivePermissionsCenter: PermissionsCenter {
             _ = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         case .notifications:
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-        case .health:
-            if HKHealthStore.isHealthDataAvailable() {
-                try? await HKHealthStore().requestAuthorization(toShare: [HKObjectType.workoutType()], read: [])
-            }
         }
         return await status(of: permission)
     }
@@ -66,17 +59,6 @@ struct LivePermissionsCenter: PermissionsCenter {
         case .denied: .denied
         case .notDetermined: .notDetermined
         @unknown default: .denied
-        }
-    }
-
-    /// Without Health data on the device (some iPads) saving workouts is impossible: `restricted`.
-    private static func healthState() -> PermissionState {
-        guard HKHealthStore.isHealthDataAvailable() else { return .restricted }
-        switch HKHealthStore().authorizationStatus(for: HKObjectType.workoutType()) {
-        case .sharingAuthorized: return .authorized
-        case .sharingDenied: return .denied
-        case .notDetermined: return .notDetermined
-        @unknown default: return .denied
         }
     }
 }

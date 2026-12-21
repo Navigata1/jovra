@@ -79,7 +79,8 @@ jobs:
             -derivedDataPath .derivedData \
             CODE_SIGNING_ALLOWED=NO
           # Use the same simulator after the Debug suite has finished. Testability
-          # exposes internal symbols only in this test build. DEBUG stays unset.
+          # exposes internal symbols only in this test build. DEBUG stays unset, and so does
+          # JOVRA_UI_TEST_HOOKS: LaunchConfigurationTests checks the shipped Release parser (W1-02).
           xcodebuild test \
             -project ios/Jovra.xcodeproj \
             -scheme Jovra \
@@ -88,6 +89,7 @@ jobs:
             -only-testing:JovraTests/VisionAnalyzerTests \
             -only-testing:JovraTests/ProcessingSchedulerTests \
             -only-testing:JovraTests/RouteAvailabilityTests \
+            -only-testing:JovraTests/ReleaseTargetHygieneTests \
             -destination "id=$SIM_ID" \
             -derivedDataPath .derivedData \
             ENABLE_TESTABILITY=YES \

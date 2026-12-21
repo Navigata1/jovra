@@ -2,8 +2,8 @@
 # Builds the app for the simulator, unsigned (no development team), and checks what the build carries:
 #   1. without ios/Config/Drive.xcconfig: an empty Drive client id and the inert placeholder redirect scheme;
 #   2. with scripts/ios/fixtures/Drive.test.xcconfig in its place: the reversed client id is a URL scheme;
-# and in both builds the HealthKit entitlement, no Sign in with Apple entitlement and Sign in with Apple switched
-# off (ADR-0032), and every v1 Info.plist key.
+# and in both builds no capability entitlement (no Sign in with Apple, ADR-0032; no HealthKit, W1-02), Sign in with
+# Apple switched off, every v1 Info.plist key, and none of the HealthKit, JOVRA Room or Studio keys (W1-02).
 # Finally it installs and launches the default build on the simulator to show it runs unsigned.
 # Refuses to run if a real ios/Config/Drive.xcconfig exists (it would be overwritten).
 # Usage: SIMULATOR_ID=<udid> scripts/ios/check-build-config.sh
@@ -69,10 +69,10 @@ PY
 )"
   echo "    entitlements (__TEXT,__entitlements): $entitlements"
   echo "    code signature: $(codesign -dv "$APP" 2>&1 | grep -E '^(Signature|TeamIdentifier)' | tr '\n' ' ')"
-  python3 - "$entitlements" <<'PY' && pass "HealthKit entitlement is in the unsigned simulator build" || fail "entitlements missing"
+  # W1-02: no HealthKit in v1 (Apple Health workouts return with T59).
+  python3 - "$entitlements" <<'PY' && pass "no HealthKit entitlement (W1-02)" || fail "HealthKit entitlement present"
 import json, sys
-e = json.loads(sys.argv[1])
-sys.exit(0 if e.get("com.apple.developer.healthkit") is True else 1)
+sys.exit(1 if any(k.startswith("com.apple.developer.healthkit") for k in json.loads(sys.argv[1])) else 0)
 PY
   # ADR-0032: Sign in with Apple is off for v1, so no build carries its entitlement and the switch reads NO.
   python3 - "$entitlements" <<'PY' && pass "no Sign in with Apple entitlement (ADR-0032)" || fail "Sign in with Apple entitlement present"
@@ -80,9 +80,14 @@ import json, sys
 sys.exit(1 if "com.apple.developer.applesignin" in json.loads(sys.argv[1]) else 0)
 PY
   [ "$(plist JovraAppleSignInEnabled)" = "NO" ] && pass "JovraAppleSignInEnabled: NO (ADR-0032)" || fail "JovraAppleSignInEnabled is $(plist JovraAppleSignInEnabled), not NO"
-  for key in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryAddUsageDescription NSHealthUpdateUsageDescription; do
+  for key in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryAddUsageDescription; do
     [ -n "$(plist "$key" | grep -v '<missing>')" ] && pass "$key: $(plist "$key")" || fail "$key missing"
   done
+  for key in NSHealthUpdateUsageDescription NSLocalNetworkUsageDescription NSBonjourServices JovraStudioEnvironment; do
+    # -type, not -extract: raw cannot extract an array (NSBonjourServices) and json cannot extract a bare string.
+    plutil -type "$key" "$APP/Info.plist" >/dev/null 2>&1 && fail "$key is declared" || pass "no $key (W1-02)"
+  done
+  plutil -extract BGTaskSchedulerPermittedIdentifiers json -o - "$APP/Info.plist" | grep -q 'studio' && fail "a Studio background task is permitted" || pass "no Studio background task (W1-02)"
   plutil -extract BGTaskSchedulerPermittedIdentifiers json -o - "$APP/Info.plist" | grep -q 'processing.overnight' && pass "BGTaskSchedulerPermittedIdentifiers: $(plutil -extract BGTaskSchedulerPermittedIdentifiers json -o - "$APP/Info.plist")" || fail "background task identifiers missing"
   plutil -extract UIBackgroundModes json -o - "$APP/Info.plist" | grep -q '"processing"' && pass "UIBackgroundModes: processing" || fail "processing background mode missing"
 }

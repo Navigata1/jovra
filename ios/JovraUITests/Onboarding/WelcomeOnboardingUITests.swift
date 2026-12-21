@@ -18,7 +18,7 @@ final class WelcomeOnboardingUITests: XCTestCase {
             $0.library = .fresh
             // Every permission injected, so any request would reach the fake center and be counted.
             $0.permissions = [.camera: .notDetermined, .microphone: .notDetermined, .photosAdd: .notDetermined,
-                              .notifications: .notDetermined, .health: .notDetermined]
+                              .notifications: .notDetermined]
         }
         app.launchEnvironment["JOVRA_PERMISSION_PROBE"] = "1"
         app.launch()

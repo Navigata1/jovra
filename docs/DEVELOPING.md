@@ -66,8 +66,8 @@ All scripts live in `scripts/ios/` and keep derived data in `.derivedData/` at t
 | `scripts/ios/generate.sh` | Generates `ios/Jovra.xcodeproj` from `ios/project.yml`. |
 | `scripts/ios/test.sh` | `swift test` for JovraCore, JovraMedia and JovraVision, then `xcodebuild test` for `JovraTests` on the simulator (renders the media fixtures with `render.py --check` first); prints per-class counts and the `.xcresult` path. |
 | `scripts/ios/ui-test.sh [-only-testing JovraUITests/<Class>[/<test>]]... [ticket]` | With `-only-testing` (repeatable), runs only those classes or tests, so a ticket shows exactly its own. Without it, runs all of `JovraUITests`, then a system-appearance pass with the simulator in light and in dark (restored afterwards). Prints per-class counts and the `.xcresult` path, and exports every named screenshot to `evidence/ios/<ticket>/` (default: branch name minus `ticket/` and the `t` before the number, so `ticket/t06-x` gives `06-x`). |
-| `scripts/ios/release-reachability-test.sh [--prove-failure]` | Builds the app in the **Release** configuration and runs `JovraUITests/ReleaseReachabilityUITests`, which walks every reachable control (tabs, Home steps, Profile rows, Record sheets, Match overview, Replay and its ••• menu, deep links) and fails on any `placeholder.ticket` or `placeholder.comingLater`. The build sets `ENABLE_TESTABILITY=YES` (the scheme also builds `JovraTests`), as CI's Release step does; `DEBUG` stays unset. `--prove-failure` builds with `JOVRA_RELEASE_GATE_PROOF` (the Racket Vault route forced visible) and exits 0 only if `scripts/ios/release-gate-proof-check.py` finds exactly one failure, at the walk's placeholder detector, with the other tests passing; a build failure, 0 tests or any other failure is not proof. In a Debug build the class skips itself. |
-| `scripts/ios/check-build-config.sh` | Builds the app unsigned (no team) without and with a test Drive xcconfig; checks the entitlements in the binary, every v1 Info.plist key, that every URL type registers one valid (non-empty) scheme, the unconfigured (placeholder) and the configured Drive client, and that the unsigned build installs and runs. |
+| `scripts/ios/release-reachability-test.sh [--prove-failure]` | Builds the app in the **Release** configuration and runs `JovraUITests/ReleaseReachabilityUITests`, which walks every reachable control (tabs, Home steps, Profile rows, Record sheets, Match overview, Replay and its ••• menu, deep links) and fails on any `placeholder.ticket` or `placeholder.comingLater`. The build sets `ENABLE_TESTABILITY=YES` (the scheme also builds `JovraTests`), as CI's Release step does, and `JOVRA_UI_TEST_HOOKS`, so the app parses the UI-test launch keys a shipped Release build ignores; `DEBUG` stays unset. `--prove-failure` builds with `JOVRA_RELEASE_GATE_PROOF` (the Racket Vault route forced visible) and exits 0 only if `scripts/ios/release-gate-proof-check.py` finds exactly one failure, at the walk's placeholder detector, with the other tests passing; a build failure, 0 tests or any other failure is not proof. In a Debug build the class skips itself. |
+| `scripts/ios/check-build-config.sh` | Builds the app unsigned (no team) without and with a test Drive xcconfig; checks the entitlements in the binary (none: no Sign in with Apple, no HealthKit), every v1 Info.plist key and the absence of the HealthKit, JOVRA Room and Studio keys, that every URL type registers one valid (non-empty) scheme, the unconfigured (placeholder) and the configured Drive client, and that the unsigned build installs and runs. |
 | `scripts/ios/side_by_side.py evidence/ios/<ticket>` | Pairs `sNN-*` screenshots with reference PNG NN and writes `side-by-side.html`; exits non-zero until every pair has a reviewer line in `reviews.txt`. |
 | `scripts/ios/xcresult-summary.py <bundle.xcresult>` | Per-class passed/failed/skipped/expected-failure (XCTExpectFailure) counts, so every test case is counted; the device and the bundle path. |
 | `scripts/l10n/check.sh` | The localization tools' tests, the literal-string lint, the copy lint and (with `BRANCH` and `BASE`) the String Catalog ownership check. CI job `l10n`. |
@@ -78,7 +78,7 @@ All scripts live in `scripts/ios/` and keep derived data in `.derivedData/` at t
 | `python3 scripts/ci/check_privacy_manifest.py --app <Jovra.app>` | Fails unless the built app carries `PrivacyInfo.xcprivacy` (from `ios/Jovra/Resources/`) with no tracking, and every required-reason API (file timestamp, boot time, disk space, active keyboards, user defaults) found in the sources compiled into the app or in its binary has a declared category with a reason Apple allows. It also fails on a category declared without use. When code starts using one of these APIs, add the category and its reason to the manifest in the same change; the reasons are listed in the manifest's header comment. Its tests: `python3 -m unittest discover -s scripts/ci`. |
 | `scripts/ios/render-app-icon.sh [proof.png]` | Re-renders `AppIcon-1024.png` from `BrandGeometry.swift` (and optionally a brand proof sheet). Run after changing the mark. |
 | `scripts/ios/archive.sh [--output <dir>] [--build-number <n>]` | The App Store archive, export and validate pipeline (T63). Never uploads. See "Archive, export and validate" below. |
-| `scripts/ios/perf-smoke.sh [--long \| --recording-minutes N] [--no-ui] [--json-out FILE]` | The T62 performance smoke: a Release build (testability on, coverage off) runs the performance tests (refold, replay seek, cold launch, the 200-session scroll; `--long` adds the 30-minute fixture-camera recording) and `perf-check.py` gates every metric against `ios/JovraTests/Performance/performance-thresholds.json`. One `PERF` line per metric. See `ios/JovraTests/Performance/README.md`. Nightly (on demand only): `.github/workflows/ios-nightly.yml`. |
+| `scripts/ios/perf-smoke.sh [--long \| --recording-minutes N] [--no-ui] [--json-out FILE]` | The T62 performance smoke: a Release build (testability on, coverage off, `JOVRA_UI_TEST_HOOKS` so the UI tests' launch keys are parsed) runs the performance tests (refold, replay seek, cold launch, the 200-session scroll; `--long` adds the 30-minute fixture-camera recording) and `perf-check.py` gates every metric against `ios/JovraTests/Performance/performance-thresholds.json`. One `PERF` line per metric. See `ios/JovraTests/Performance/README.md`. Nightly (on demand only): `.github/workflows/ios-nightly.yml`. |
 | `scripts/ios/perf-check.py <bundle.xcresult>... [--require m1,m2] [--json-out FILE]` | Reads the T62 metrics from result bundles (XCTest launch and scroll hitch metrics, and the hosted tests' `perf-<metric>` attachments) and fails on a breach or a required metric with no value; prints the device model, never its identifier. |
 | `scripts/ios/perf-negative-fold.sh` | The seeded negative run: a 200 ms sleep inside `ScoringEngine.fold`, the refold test must fail, the source is restored. Exits 0 only when the gate caught it. |
 
@@ -98,18 +98,27 @@ T06 landed every v1 Info.plist key and capability in `ios/project.yml`, so featu
 the project. **After T06, only the Live Activity follow-up ticket (if the T60 spike says ship) may touch
 `ios/project.yml`.** If a feature needs something the project lacks, raise it with the lead instead.
 JOVRA Studio's one project edit (its two packages and its Info.plist keys) was ticket S04; see
-[docs/studio/DEVELOPING.md](studio/DEVELOPING.md).
+[docs/studio/DEVELOPING.md](studio/DEVELOPING.md). The release plan's W1-02 took them out of the iPhone v1 target
+again, together with HealthKit: v1 declares only what it ships.
 
 | What | Value | For |
 |---|---|---|
 | `NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSPhotoLibraryAddUsageDescription` | usage strings | capture, optional audio, saving exports (add-only) |
-| `NSHealthUpdateUsageDescription` | usage string | opt-in tennis workouts (start, end, session reference only) |
 | `BGTaskSchedulerPermittedIdentifiers` | `com.islanddevcrew.jovra.processing.overnight`, `com.islanddevcrew.jovra.continued.*` | the overnight processing task (iOS 18+) and user-started continued-processing tasks (iOS 26+; submit as `com.islanddevcrew.jovra.continued.<job>`) |
 | `UIBackgroundModes` | `processing` | the overnight processing task |
 | `CFBundleURLTypes` | `jovra` (deep links) and `$(JOVRA_DRIVE_REVERSED_CLIENT_ID)` (Drive OAuth redirect; the inert placeholder `com.islanddevcrew.jovra.drive-unconfigured` until Drive.xcconfig exists) | App Intents / Shortcuts deep links; ADR-0008 |
 | `JovraDriveClientID`, `JovraDriveRedirectScheme`, `JovraDriveXcconfigLoaded` | from the xcconfig chain | `DriveClientConfiguration` |
 | `JovraAppleSignInEnabled` | `$(JOVRA_APPLE_SIGN_IN_ENABLED)`, `NO` in v1 (ADR-0032) | the "Continue with Apple" switch: off, so Welcome has no Apple button and launch never checks an Apple credential |
-| Entitlements | `com.apple.developer.healthkit = true`, `healthkit.access = []`; no `com.apple.developer.applesignin` (ADR-0032) | HealthKit |
+| Entitlements | none: no `com.apple.developer.applesignin` (ADR-0032) and no `com.apple.developer.healthkit` (W1-02) | |
+
+Removed for v1 (W1-02): HealthKit (`com.apple.developer.healthkit`, `healthkit.access`, `NSHealthUpdateUsageDescription`
+and the `health` permission with its `sheet.permission.health` route), which return with T59 (Apple Health workouts);
+and JOVRA Room and Studio (`NSLocalNetworkUsageDescription`, `NSBonjourServices` `_jovra-room._tcp`, the
+`continued.studio-render` task, `JovraStudioEnvironment`, the `JovraStudioCore` and `JovraStudioMedia` links and
+`Resources/StudioSample`), which wait behind the iPhone gates (ADR-0031). The Studio packages keep their own CI. The
+fixture camera's clip and truth (`Resources/Fixtures`) are left out of the device Release build
+(`EXCLUDED_SOURCE_FILE_NAMES[config=Release][sdk=iphoneos*]`); the simulator, including its Release builds, keeps
+them for `FixtureCamera`. `scripts/ios/archive.sh` refuses an archive that declares or carries any of these.
 
 Not added, deliberately: `NSHealthShareUsageDescription` (JOVRA never reads Health data), the
 `workout-processing` background mode, and the continued-processing GPU entitlement
@@ -144,12 +153,20 @@ type, so the two cannot drift. A value the app cannot parse is logged as a probl
 ignored (`LaunchConfiguration.reportedProblems`, including a `-startRoute` that names no
 destination; the app then opens on Home). With no arguments, everything is live.
 
+**Test hooks are not in the shipped app (W1-02).** Only `-appearance`, `-reduceMotion` and `-pseudoLocale` are parsed in
+every build. `-demo`, `-fixtureCamera`, `-permissions`, `-archiveState`, `-startRoute`, `-library`,
+`-recordFixtureSession`, `-profile` and `-appleSignIn` are parsed where `LaunchConfiguration.parsesTestHooks` is true:
+Debug builds, and the Release-gate test build, which compiles Release with `JOVRA_UI_TEST_HOOKS`
+(`scripts/ios/release-reachability-test.sh`). A shipped Release build skips them like any argument it does not know.
+The demo stays reachable there through Welcome's "Explore a demo". The processing and import controls stay Debug-only.
+`scripts/ios/check-processing-controls.sh` compiles the parser in all three configurations and checks each.
+
 | Argument | Values | Meaning |
 |---|---|---|
 | `-appearance` | `system`, `light`, `dark` | also the `appearance` UserDefaults key behind Profile → Appearance |
 | `-demo` | `off`, `sample` | the shipped Sample library (`spec/fixtures/sample`, bundled as `sample/`) installed into a temporary library for this launch (always badged "Sample"; the library saved on the device is not touched) |
 | `-fixtureCamera` | a fixture clip id | the simulator fixture camera's source (ADR-0012) |
-| `-permissions` | `camera=denied,microphone=notDetermined,...` | injected states for `camera`, `microphone`, `photosAdd`, `notifications`, `health`: `notDetermined`, `denied`, `restricted`, `authorized` |
+| `-permissions` | `camera=denied,microphone=notDetermined,...` | injected states for `camera`, `microphone`, `photosAdd`, `notifications`: `notDetermined`, `denied`, `restricted`, `authorized` |
 | `-processingAnalyzer` | `steady`, `failsOnce`, `visionFixture` | Debug only. The first two simulate progress and retry without producing metrics. The third runs the fixture pipeline and writes test observations. |
 | `-processingDevice` | `lowPowerOnBattery`, `tooWarm` | Debug only. Simulates a processing hold. Release uses the device’s own power and thermal readings. |
 | `-archiveState` | `awaitingSetup`, `notConnected`, `connecting`, `connected`, `needsReconnect` | injected archive account state |

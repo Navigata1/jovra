@@ -145,7 +145,7 @@ Generated from `docs/spec/tickets.json` (the source of truth). T01 is GitHub iss
 - **T60 live-activity-spike**: `docs/spikes/live-activity.md`; `evidence/ios (spike folder)`
 - **T61 ipad-review-layout**: `ios/Jovra/DesignSystem/Layout`; `ios/Jovra/App/KeyboardCommands`; `regular-width adapter files inside Features/Sessions/MatchOverview, Features/Replay, Features/Compare, Features/PointReview`
 - **T62 performance-smoke**: `ios/JovraUITests/Performance`; `ios/JovraTests/Performance`; `.github/workflows (nightly performance job)`
-- **T63 final-qa**: `ios/JovraUITests/QA`; `evidence/ios (final QA folder)`; `docs/qa`
+- **T63 final-qa**: `ios/JovraUITests/QA`; `evidence/ios (final QA folder)`; `docs/qa`; `ios/Jovra/Resources/Localization/InfoPlist.xcstrings (the usage-string declarations; W1-02)`
 
 ## Notes
 

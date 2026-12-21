@@ -1,0 +1,24 @@
+## Release-iphonesimulator Jovra.app (xcodebuild build -configuration Release, simulator, no team: ad-hoc signed)
+### Entitlements in the signature
+{}
+### Removed keys
+  NSHealthUpdateUsageDescription absent (plutil -type)
+  NSHealthShareUsageDescription absent (plutil -type)
+  NSLocalNetworkUsageDescription absent (plutil -type)
+  NSBonjourServices absent (plutil -type)
+  JovraStudioEnvironment absent (plutil -type)
+### BGTaskSchedulerPermittedIdentifiers
+["com.islanddevcrew.jovra.processing.overnight","com.islanddevcrew.jovra.continued.*"]
+### NSMicrophoneUsageDescription
+Optional. With the microphone on, JOVRA records sound with your video. Recording works without it, and the video is saved without sound.
+### Fixture camera resources (kept on the simulator for FixtureCamera)
+fixture-camera-720p30.mp4
+fixture-camera-720p30.mp4.render.json
+fixture-camera.truth.json
+### Studio sample resources
+  none
+### UI-test launch key strings
+  -demo          1
+  -permissions   0
+  -profile       0
+  -startRoute    0
