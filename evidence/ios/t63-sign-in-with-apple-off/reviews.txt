@@ -1,0 +1,8 @@
+T63 (W2-07, ADR-0032): Welcome before (origin/main, Sign in with Apple on) and after (this branch, off), simulator JOVRA-W2-07, iPhone 17 Pro, iOS 27.2.
+Welcome is forest in both appearances, so light and dark look the same by design. "-buttons" captures are scrolled so the buttons are in view (needed at AX5).
+before-s01-*-welcome(-buttons): main build; "Continue with Apple" (white system button) sits between "Get started" and "Explore a demo".
+after-s01-light-welcome: Claude (T63 agent): matches reference 01 apart from the removed Apple option; "Explore a demo" follows "Get started" at the stack's 12 pt spacing, no gap, no divider, no orphan copy. Promise line "No account needed" unchanged.
+after-s01-dark-welcome: Claude (T63 agent): same as light (forest in both appearances); status bar light.
+after-s01-ax5-welcome: Claude (T63 agent): top of the screen at AX5 is unchanged from before (hero band shrunk, headline unclipped); the buttons are below the fold.
+after-s01-ax5-welcome-buttons: Claude (T63 agent): scrolled to the buttons; "Get started" and the wrapped "Explore a demo" stack directly, both 44 pt or taller, no clipped text (audit passed).
+after-s01-light-welcome-buttons / after-s01-dark-welcome-buttons: Claude (T63 agent): same as the unscrolled captures (everything fits without scrolling at the default size).

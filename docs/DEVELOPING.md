@@ -105,18 +105,18 @@ JOVRA Studio's one project edit (its two packages and its Info.plist keys) was t
 | `UIBackgroundModes` | `processing` | the overnight processing task |
 | `CFBundleURLTypes` | `jovra` (deep links) and `$(JOVRA_DRIVE_REVERSED_CLIENT_ID)` (Drive OAuth redirect; the inert placeholder `com.islanddevcrew.jovra.drive-unconfigured` until Drive.xcconfig exists) | App Intents / Shortcuts deep links; ADR-0008 |
 | `JovraDriveClientID`, `JovraDriveRedirectScheme`, `JovraDriveXcconfigLoaded` | from the xcconfig chain | `DriveClientConfiguration` |
-| `JovraAppleSignInEnabled` | `$(JOVRA_APPLE_SIGN_IN_ENABLED)`, `YES` by default | the "Continue with Apple" switch (screen spec open question 1) |
-| Entitlements | `com.apple.developer.applesignin = [Default]`, `com.apple.developer.healthkit = true`, `healthkit.access = []` | Sign in with Apple, HealthKit |
+| `JovraAppleSignInEnabled` | `$(JOVRA_APPLE_SIGN_IN_ENABLED)`, `NO` in v1 (ADR-0032) | the "Continue with Apple" switch: off, so Welcome has no Apple button and launch never checks an Apple credential |
+| Entitlements | `com.apple.developer.healthkit = true`, `healthkit.access = []`; no `com.apple.developer.applesignin` (ADR-0032) | HealthKit |
 
 Not added, deliberately: `NSHealthShareUsageDescription` (JOVRA never reads Health data), the
 `workout-processing` background mode, and the continued-processing GPU entitlement
 (`com.apple.developer.background-tasks.continued-processing.gpu`, device-specific and not needed for the
 CPU path). Each is a lead decision if a ticket needs it.
 
-**Unsigned simulator builds carry both entitlements.** The app builds with no development team and an
+**Unsigned simulator builds carry the app's entitlements.** The app builds with no development team and an
 ad-hoc signature; Xcode writes the entitlements into the executable's `__TEXT,__entitlements` section,
 which the simulator grants. `scripts/ios/check-build-config.sh` reads them back and launches the app.
-Device builds need a team with both capabilities enabled (not exercised yet: UNVERIFIED on device).
+Device builds need a team with the same capabilities enabled (not exercised yet: UNVERIFIED on device).
 An unsigned device-SDK compile does work (`xcodebuild build -destination generic/platform=iOS
 CODE_SIGNING_ALLOWED=NO`, an arm64 `iphoneos` binary with `MinimumOSVersion` 18.0, see
 `evidence/ios/06-ui-harness-l10n-plist/device-sdk-build.log`), but it proves only that the code compiles
@@ -159,7 +159,7 @@ destination; the app then opens on Home). With no arguments, everything is live.
 | `-importStall` | Debug only, `YES` or `NO` | pauses publication of a staged import for the interruption test. Use only on an isolated test simulator. |
 | `-recordFixtureSession` | whole seconds, 1–120 | the walking skeleton (T20): records a session of that length through `CaptureEngine` and the fixture camera with no recording screen, then lists it in the library |
 | `-profile` | `fresh`, `onboarded`, `persistentNew`, `persistent` | the player profile store (T18): `fresh` is empty, so the launch opens on Welcome; `onboarded` holds a plain profile, so it opens in the shell; `persistentNew` empties the UI-test folder and keeps it for the next launch, which passes `persistent`. Each uses an in-memory Apple identity, never the Keychain. `XCUIApplication.jovra` sets `onboarded` unless a test names another |
-| `-appleSignIn` | `succeeded`, `cancelled`, `failed` | what "Continue with Apple" answers instead of Apple's sheet (T18); `succeeded` gives a fixture identifier and the given name "Jon" |
+| `-appleSignIn` | `succeeded`, `cancelled`, `failed` | what "Continue with Apple" answers instead of Apple's sheet (T18); `succeeded` gives a fixture identifier and the given name "Jon". No visible effect while `JOVRA_APPLE_SIGN_IN_ENABLED` is `NO` (ADR-0032) |
 
 The iOS workflow runs the parser, analyzer registration and scheduler tests a second time with an optimized Release build. Only this simulator test build sets ENABLE_TESTABILITY=YES. Debug keeps the simulated device holds and fixture worker tests. Release checks that even a directly injected fixture cannot start analysis on a saved session.
 

@@ -2,8 +2,9 @@ import JovraCore
 import OSLog
 import SwiftUI
 
-/// Welcome (S01, reference 01): the first impression and the three ways in — start your own profile, optionally
-/// continue with Apple, or look around with sample data. Forest in both appearances, no tab bar. States the ownership
+/// Welcome (S01, reference 01): the first impression and the ways in — start your own profile, or look around with
+/// sample data. "Continue with Apple" appears only when `JOVRA_APPLE_SIGN_IN_ENABLED` is YES; it is off for v1
+/// (ADR-0032), and then nothing takes its place. Forest in both appearances, no tab bar. States the ownership
 /// promise before anything is asked (P0-18).
 struct WelcomeScreen: View {
     @Environment(AppRouter.self) private var router

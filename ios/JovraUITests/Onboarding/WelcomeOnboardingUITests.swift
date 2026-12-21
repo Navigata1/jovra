@@ -46,39 +46,40 @@ final class WelcomeOnboardingUITests: XCTestCase {
         XCTAssertFalse(element("home.demoBanner", in: app).exists)
     }
 
+    /// ADR-0032: Sign in with Apple is off for v1. The launch still names an Apple answer, so only the build setting
+    /// (`JOVRA_APPLE_SIGN_IN_ENABLED = NO`) can be what hides the button. Setting-on coverage is in JovraTests.
+    /// Each variant is captured with the buttons in view (at AX5 the panel is scrolled to them) before it is checked.
     @MainActor
-    func testACancelledAppleSignInReturnsToWelcomeWithAPlainMessage() throws {
-        for (fixture, message) in [(LaunchConfiguration.AppleSignInFixture.cancelled,
-                                    "Sign in with Apple was cancelled. You can continue without an account."),
-                                   (.failed, "Sign in with Apple didn't finish. You can continue without an account.")] {
-            let app = XCUIApplication.launchJovra {
-                $0.appearance = .light
-                $0.profile = .fresh
-                $0.appleSignIn = fixture
+    func testWelcomeOffersNoAppleSignInAndLeavesNoGap() throws {
+        let variants: [(LaunchConfiguration.Appearance, ContentSize?, String)] = [
+            (.light, nil, "light"), (.dark, nil, "dark"), (.light, .accessibility5, "ax5"),
+        ]
+        for (appearance, size, variant) in variants {
+            let app = XCUIApplication.launchJovra(contentSize: size) {
+                $0.appearance = appearance; $0.profile = .fresh; $0.appleSignIn = .succeeded
             }
-            let apple = app.buttons["welcome.continueWithApple"]
-            XCTAssertTrue(apple.waitForExistence(timeout: 10))
-            apple.tap()
-            let notice = element("welcome.notice", in: app)
-            XCTAssertTrue(notice.waitForExistence(timeout: 5), "\(fixture): a plain message")
-            XCTAssertTrue(app.staticTexts[message].exists, "\(fixture): “\(message)”")
-            XCTAssertTrue(app.heading("See your game.").exists, "\(fixture): still on Welcome")
-            XCTAssertTrue(app.buttons["welcome.getStarted"].isEnabled, "\(fixture): Get started still works")
-            attachScreenshot(app, name: "s01-light-welcome-apple-\(fixture.rawValue)")
+            XCTAssertTrue(app.heading("See your game.").waitForExistence(timeout: 10))
+            let getStarted = app.buttons["welcome.getStarted"]
+            let explore = app.buttons["welcome.exploreDemo"]
+            for _ in 0..<6 where !(explore.isHittable && getStarted.isHittable) { app.swipeUp(velocity: .slow) }
+            waitForScrollingToSettle(getStarted)
+            attachScreenshot(app, name: "s01-\(variant)-welcome-buttons")
+
+            XCTAssertTrue(getStarted.isHittable, "\(variant): Get started")
+            XCTAssertTrue(explore.isHittable, "\(variant): Explore a demo")
+            XCTAssertFalse(app.buttons["welcome.continueWithApple"].exists, "\(variant): no Continue with Apple button")
+            let apple = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Apple'")).firstMatch
+            XCTAssertFalse(apple.exists, "\(variant): no Apple copy left on Welcome: “\(apple.exists ? apple.label : "")”")
+            XCTAssertFalse(element("welcome.notice", in: app).exists, "\(variant): no orphan notice")
+            XCTAssertTrue(element("welcome.promise", in: app).label.contains("No account needed"))
+            // The buttons stack with their usual spacing: nothing (a 52 pt button, a divider) is left between them.
+            let gap = explore.frame.minY - getStarted.frame.maxY
+            XCTAssertGreaterThanOrEqual(gap, 0, "\(variant): Explore a demo sits below Get started")
+            XCTAssertLessThan(gap, 20, "\(variant): no gap where the Apple button was (\(gap) pt)")
+            assertHitTargets(in: app)
             try auditScreen(app)
-            app.buttons["welcome.getStarted"].tap()
-            XCTAssertTrue(app.heading("Make it your game").waitForExistence(timeout: 5))
             app.terminate()
         }
-    }
-
-    @MainActor
-    func testANewAppleSignInOpensOnboardingWithTheNameFilledIn() {
-        let app = XCUIApplication.launchJovra { $0.appearance = .light; $0.profile = .fresh; $0.appleSignIn = .succeeded }
-        XCTAssertTrue(app.buttons["welcome.continueWithApple"].waitForExistence(timeout: 10))
-        app.buttons["welcome.continueWithApple"].tap()
-        XCTAssertTrue(app.heading("Make it your game").waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["onboarding.name"].value as? String, "Jon", "Apple's given name is filled in")
     }
 
     @MainActor
@@ -148,7 +149,10 @@ final class WelcomeOnboardingUITests: XCTestCase {
     func testCopyOfScreens01And02MatchesTheBrief() throws {
         let app = XCUIApplication.launchJovra { $0.appearance = .light; $0.profile = .fresh }
         XCTAssertTrue(app.heading("See your game.").waitForExistence(timeout: 10))
-        try assertBriefCopy(screen: 1, in: app)
+        try assertBriefCopy(screen: 1, in: app, corrections: [
+            "Continue with Apple": .drop(reason: "ADR-0032: Sign in with Apple is off for v1"),
+        ])
+        XCTAssertFalse(app.buttons["welcome.continueWithApple"].exists, "the brief's Apple option is the one removed string")
 
         app.buttons["welcome.getStarted"].tap()
         let name = app.textFields["onboarding.name"]

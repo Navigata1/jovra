@@ -66,9 +66,9 @@ numbering is continuous.
 
 1. As a player, I want a welcome screen with the JOVRA mark, the headline "See your game." and "Every point. Every detail. Your vision.", so that I know what the app is for before I commit to anything.
 2. As a player, I want a primary "Get started" button that takes me to a short profile setup, so that I can start without an account.
-3. As a player, I want an optional "Continue with Apple" button, so that I can personalise my profile with my Apple ID name without creating a JOVRA account.
-4. As a player, I want a cancelled or failed Apple sign-in to return me to the welcome screen with a plain message and the "Get started" path still available, so that sign-in problems never block me.
-5. As a returning player who signs in with Apple again, I want JOVRA to recognise my stored Apple user identifier and keep my existing local profile, so that I do not set up twice.
+3. *(Not in v1: Sign in with Apple is off, ADR-0032.)* As a player, I want an optional "Continue with Apple" button, so that I can personalise my profile with my Apple ID name without creating a JOVRA account.
+4. *(Not in v1, ADR-0032.)* As a player, I want a cancelled or failed Apple sign-in to return me to the welcome screen with a plain message and the "Get started" path still available, so that sign-in problems never block me.
+5. *(Not in v1, ADR-0032.)* As a returning player who signs in with Apple again, I want JOVRA to recognise my stored Apple user identifier and keep my existing local profile, so that I do not set up twice.
 6. As a returning player on a fresh install, I want to be offered "Restore from your Google Drive archive" after sign-in when no local sessions exist, so that I can get my history back from storage I own.
 7. As a player, I want an understated "Explore a demo" option on the welcome screen, so that I can see a full match, replay and stats before recording anything.
 8. As a player, I want onboarding to be three steps with a visible progress rail ("Step 2 of 3"), so that I know how long setup takes.
@@ -459,7 +459,7 @@ numbering is continuous.
 
 ### Settings, permissions and privacy (screen 20)
 
-330. As a player, I want an account row showing my name and how I signed in ("Apple sign-in" or "No account"), so that I know my account state.
+330. As a player, I want an account row showing my name and how I signed in ("Apple sign-in" or "No account"), so that I know my account state. In v1 it reads "No account needed" (ADR-0032).
 331. As a player, I want camera, microphone and Photos rows that show the real permission state and its consequence ("Microphone · Optional · Off: rally detection unavailable; video still records"), so that I understand what each permission does.
 332. As a player, I want the Photos row to say "Not needed for import" and "Add-only" when saving to Photos is enabled, so that it describes what JOVRA actually uses.
 333. As a player, I want an "Open iOS Settings" link for permissions, so that I can change them where iOS controls them.
@@ -843,7 +843,7 @@ numbering is continuous.
   imitation system dialogs. A fake implementation is injected by launch argument in UI tests.
 
 **Platform adapters**
-- `AppleSignIn` (optional; stores the Apple user identifier and name locally; credential-state check on launch; no
+- `AppleSignIn` (off in v1 by ADR-0032: no entitlement, no credential-state check; kept compiled to re-enable later. When on: stores the Apple user identifier and name locally; credential-state check on launch; no
   server, so "Delete account and data" deletes local data and tells the player how to stop using Apple ID with JOVRA in
   iOS Settings), `KeychainTokenStore`, `DriveAuthSession` (`ASWebAuthenticationSession`), `HealthWorkoutRecorder`
   (opt-in, start/end/session id only), `RecordingLiveActivity` (spike-gated, P1-13), App Intents ("Start singles
@@ -922,7 +922,7 @@ numbering is continuous.
   `disabled`. PoseEstimator is not benchmarked on synthetic figures and says so. Synthetic results never promote
   anything to `validated`.
 - **XCUITest flows (simulator, run on the build Mac; evidence attached to the PR per ADR-0006).** One flow per screen
-  and per auxiliary state family: onboarding (including cancelled Apple sign-in), demo entry and removal, setup →
+  and per auxiliary state family: onboarding (cancelled Apple sign-in only if it is re-enabled, ADR-0032), demo entry and removal, setup →
   framing → fixture-camera recording → interruption → resume → stop → processing → library, live scoring with undo and
   checkpoints, replay correction propagating to the overview, Fast Point Review including VoiceOver custom actions,
   rally-only gaps, export, shot placement, Serve Lab speed estimate (and its unavailable state), Stroke Lab pose on

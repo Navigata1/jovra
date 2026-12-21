@@ -107,13 +107,13 @@ struct PlayerProfileModelTests {
         #expect(model.profile == kept)
     }
 
-    @Test("a revoked Apple credential at launch keeps the profile with no account")
+    @Test("with the setting injected on, a revoked Apple credential at launch keeps the profile with no account")
     func revokedAtLaunch() async throws {
         let store = try readyStore()
         _ = try store.recordAppleSignIn(userID: "apple.0001", givenName: "Sam")
         try store.save(PlayerProfile(name: "Sam", account: .apple))
         let model = PlayerProfileModel(availability: .ready(store))
-        await model.checkAppleCredential(using: ScriptedSignIn(result: .cancelled, credential: .revoked))
+        await model.checkAppleCredential(using: ScriptedSignIn(result: .cancelled, credential: .revoked), isOffered: true)
         #expect(model.profile?.account == ProfileAccount.none)
         #expect(model.profile?.name == "Sam")
         #expect(try store.appleUserID() == nil)
@@ -297,7 +297,7 @@ struct PreShellMotionTests {
         #expect(AppleSignInAvailability.isOffered(infoDictionary: ["JovraAppleSignInEnabled": "YES"]))
         #expect(!AppleSignInAvailability.isOffered(infoDictionary: ["JovraAppleSignInEnabled": "NO"]))
         #expect(!AppleSignInAvailability.isOffered(infoDictionary: [:]))
-        // This build's own setting (ios/Config/Jovra.xcconfig).
-        #expect(AppleSignInAvailability.isOffered(infoDictionary: Bundle.main.infoDictionary))
+        // This build's own setting (ios/Config/Jovra.xcconfig): off for v1 (ADR-0032).
+        #expect(!AppleSignInAvailability.isOffered(infoDictionary: Bundle.main.infoDictionary))
     }
 }

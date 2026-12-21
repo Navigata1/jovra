@@ -115,8 +115,8 @@ struct AppRoot: View {
     ///
     /// With no profile saved (a first run, or after "Delete all JOVRA data") a shell state never wins over the welcome
     /// gate. An onboarding step comes back only with the answers saved beside it (`OnboardingDraft`): without them a
-    /// new player starts again on Welcome (where "Continue with Apple" is offered again), and a demo player's "Make it
-    /// yours" starts again at its first step, so nobody resumes past fields that are now blank.
+    /// new player starts again on Welcome (where "Continue with Apple" is offered again if it is on), and a demo
+    /// player's "Make it yours" starts again at its first step, so nobody resumes past fields that are now blank.
     static func restoration(of restored: RouterState, savedDraft: Data?, model: PlayerProfileModel) -> RouterState? {
         guard restored.preShell != nil || WelcomeGate.initialRoute(for: model.state) == nil else { return nil }
         guard case .onboarding = restored.preShell else { return restored }
