@@ -12,6 +12,17 @@
         }
       }
     },
+    "Adding the original to Photos. Keep JOVRA open until it's saved.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding the original to Photos. Keep JOVRA open until it's saved."
+          }
+        }
+      }
+    },
     "Audio included": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -45,6 +56,28 @@
         }
       }
     },
+    "Clip": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip"
+          }
+        }
+      }
+    },
+    "Clip added to Photos.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip added to Photos."
+          }
+        }
+      }
+    },
     "Clip export": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -52,6 +85,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip export"
+          }
+        }
+      }
+    },
+    "Clip saved to Files.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip saved to Files."
           }
         }
       }
@@ -89,6 +133,17 @@
         }
       }
     },
+    "Condensed match": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condensed match"
+          }
+        }
+      }
+    },
     "Couldn't confirm the export was saved. Reopen this session before trying again.": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -107,6 +162,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't open this session for export. Reopen the session to try again."
+          }
+        }
+      }
+    },
+    "Couldn't write the session data. Reopen this session before trying again.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't write the session data. Reopen this session before trying again."
           }
         }
       }
@@ -133,6 +199,17 @@
         }
       }
     },
+    "Didn't finish": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Didn't finish"
+          }
+        }
+      }
+    },
     "End": {
       "comment": "Clip end time control",
       "localizations": {
@@ -140,6 +217,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "End"
+          }
+        }
+      }
+    },
+    "Export data": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export data"
           }
         }
       }
@@ -166,6 +254,50 @@
         }
       }
     },
+    "Exports": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exports"
+          }
+        }
+      }
+    },
+    "Files": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files"
+          }
+        }
+      }
+    },
+    "Highlight reel": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlight reel"
+          }
+        }
+      }
+    },
+    "In JOVRA": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In JOVRA"
+          }
+        }
+      }
+    },
     "Include audio": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -173,6 +305,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Include audio"
+          }
+        }
+      }
+    },
+    "JOVRA only adds to Photos. It can't see or change your library.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JOVRA only adds to Photos. It can't see or change your library."
+          }
+        }
+      }
+    },
+    "Keeps the clip and its data in JOVRA, ready to share.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keeps the clip and its data in JOVRA, ready to share."
           }
         }
       }
@@ -232,6 +386,17 @@
         }
       }
     },
+    "Match-data version %@": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match-data version %@"
+          }
+        }
+      }
+    },
     "Match-data version %@ · %@ decoded frames": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -254,6 +419,17 @@
         }
       }
     },
+    "No original video is saved for this session.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No original video is saved for this session."
+          }
+        }
+      }
+    },
     "No playable original is available for this export.": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -261,6 +437,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "No playable original is available for this export."
+          }
+        }
+      }
+    },
+    "No video to clip": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No video to clip"
+          }
+        }
+      }
+    },
+    "Nothing exported from this session yet.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing exported from this session yet."
+          }
+        }
+      }
+    },
+    "Nothing was saved.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was saved."
+          }
+        }
+      }
+    },
+    "Off, so what was said on court stays private.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off, so what was said on court stays private."
           }
         }
       }
@@ -299,6 +519,72 @@
         }
       }
     },
+    "Original added to Photos.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original added to Photos."
+          }
+        }
+      }
+    },
+    "Original saved to Files.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original saved to Files."
+          }
+        }
+      }
+    },
+    "Original video": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original video"
+          }
+        }
+      }
+    },
+    "Photos": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos"
+          }
+        }
+      }
+    },
+    "Photos access is off. Allow JOVRA to add photos in Settings, or save to Files instead.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos access is off. Allow JOVRA to add photos in Settings, or save to Files instead."
+          }
+        }
+      }
+    },
+    "Photos didn't save the video. Check the space on this iPhone and try again.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos didn't save the video. Check the space on this iPhone and try again."
+          }
+        }
+      }
+    },
     "Played %@ to %@": {
       "comment": "The point's own times on the session clock, m:ss with tenths",
       "localizations": {
@@ -306,6 +592,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Played %@ to %@"
+          }
+        }
+      }
+    },
+    "Point": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point"
           }
         }
       }
@@ -328,6 +625,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preparing files. Keep JOVRA open until they're saved."
+          }
+        }
+      }
+    },
+    "Preparing the clip for Files. Keep JOVRA open until it's saved.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the clip for Files. Keep JOVRA open until it's saved."
+          }
+        }
+      }
+    },
+    "Preparing the original for Files. Keep JOVRA open until it's saved.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the original for Files. Keep JOVRA open until it's saved."
+          }
+        }
+      }
+    },
+    "Preparing the session data. Keep JOVRA open until it's saved.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the session data. Keep JOVRA open until it's saved."
+          }
+        }
+      }
+    },
+    "Range": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Range"
+          }
+        }
+      }
+    },
+    "Save a clip, the original video or this session's data.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save a clip, the original video or this session's data."
+          }
+        }
+      }
+    },
+    "Save clip to Files": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save clip to Files"
+          }
+        }
+      }
+    },
+    "Save clip to Photos": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save clip to Photos"
+          }
+        }
+      }
+    },
+    "Save original keeps every recorded file exactly as it was captured.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save original keeps every recorded file exactly as it was captured."
+          }
+        }
+      }
+    },
+    "Save original to Files": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save original to Files"
+          }
+        }
+      }
+    },
+    "Save original to Photos": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save original to Photos"
           }
         }
       }
@@ -355,6 +762,17 @@
         }
       }
     },
+    "Saving the clip to Photos. Keep JOVRA open until it's saved.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving the clip to Photos. Keep JOVRA open until it's saved."
+          }
+        }
+      }
+    },
     "Segment %@": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -362,6 +780,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Segment %@"
+          }
+        }
+      }
+    },
+    "Session JSON, points CSV and stats CSV, saved to Files. No video.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session JSON, points CSV and stats CSV, saved to Files. No video."
+          }
+        }
+      }
+    },
+    "Session data": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session data"
+          }
+        }
+      }
+    },
+    "Session data saved to Files.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session data saved to Files."
+          }
+        }
+      }
+    },
+    "Share Pack": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Pack"
           }
         }
       }
@@ -377,6 +839,17 @@
         }
       }
     },
+    "Shared": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared"
+          }
+        }
+      }
+    },
     "Start": {
       "comment": "Clip start time control",
       "localizations": {
@@ -388,6 +861,17 @@
         }
       }
     },
+    "Stop": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
     "Swipe up or down to move it by half a second.": {
       "comment": "VoiceOver hint on a clip time",
       "localizations": {
@@ -395,6 +879,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Swipe up or down to move it by half a second."
+          }
+        }
+      }
+    },
+    "The Files sheet couldn't open. Try again.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Files sheet couldn't open. Try again."
           }
         }
       }
@@ -417,6 +912,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The clip no longer covers the whole point."
+          }
+        }
+      }
+    },
+    "The export stopped because JOVRA left the screen. Nothing was saved. Start it again.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The export stopped because JOVRA left the screen. Nothing was saved. Start it again."
           }
         }
       }
@@ -465,6 +971,28 @@
         }
       }
     },
+    "This session": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This session"
+          }
+        }
+      }
+    },
+    "This session has no saved original video. You can still export its data.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This session has no saved original video. You can still export its data."
+          }
+        }
+      }
+    },
     "Times count from the start of the recording. A clip can't cross a gap.": {
       "comment": "Footnote under the clip range",
       "localizations": {
@@ -476,24 +1004,24 @@
         }
       }
     },
-    "Use point range": {
-      "comment": "Returns the range to the point's clip",
+    "Voices and court sounds will be in the clip.": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use point range"
+            "value": "Voices and court sounds will be in the clip."
           }
         }
       }
     },
-    "Use whole segment": {
-      "comment": "Bounded native local export",
+    "Whole video": {
+      "comment": "Export destinations, Save original, Export data and the export list (T36)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use whole segment"
+            "value": "Whole video"
           }
         }
       }

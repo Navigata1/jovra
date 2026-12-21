@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side by side: t36-export-completion</title>
+<style>
+  body { font: 15px/1.45 -apple-system, system-ui, sans-serif; margin: 24px; color: #182F29; background: #F4F1E8; }
+  .pair { display: flex; gap: 24px; flex-wrap: wrap; }
+  figure { margin: 0; } img { max-height: 720px; max-width: 100%; border: 1px solid #DCD7CA; border-radius: 12px; }
+  section { margin-bottom: 40px; } .review { background: #FBFAF6; padding: 8px 12px; border-radius: 8px; }
+</style></head><body>
+<h1>Side by side: t36-export-completion</h1>
+<p>References are AI-generated rasters: they guide layout, rhythm, palette and hierarchy; the written spec wins.</p>
+
+  <section>
+    <h2>Screen 10 · s10-ax5-export-point</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/10-smart-replay.png" alt="Reference 10"><figcaption>Reference: 10-smart-replay.png</figcaption></figure>
+      <figure><img src="s10-ax5-export-point.jpg" alt="Simulator s10-ax5-export-point"><figcaption>Simulator: s10-ax5-export-point.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (W4-01 agent) — documented deviation: at AX5 the picker stacks vertically and the times wrap; the audit (textClipped included) passes, the reference has no AX5 state.</p>
+  </section>
+  <section>
+    <h2>Screen 10 · s10-dark-export-point</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/10-smart-replay.png" alt="Reference 10"><figcaption>Reference: 10-smart-replay.png</figcaption></figure>
+      <figure><img src="s10-dark-export-point.jpg" alt="Simulator s10-dark-export-point"><figcaption>Simulator: s10-dark-export-point.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (W4-01 agent) — matches the reference&#x27;s pill style: the Point / Range / Whole video picker reuses the &quot;All points&quot; pills (FilterPills) in the dark palette; the point summary echoes the card&#x27;s &quot;Point 42&quot; heading.</p>
+  </section>
+  <section>
+    <h2>Screen 10 · s10-light-export-clip</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/10-smart-replay.png" alt="Reference 10"><figcaption>Reference: 10-smart-replay.png</figcaption></figure>
+      <figure><img src="s10-light-export-clip.jpg" alt="Simulator s10-light-export-clip"><figcaption>Simulator: s10-light-export-clip.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (W4-01 agent) — documented deviation: the reference stops at the Save clip button; the sheet it opens keeps the card&#x27;s ivory surfaces, forest primary button and outlined secondary buttons, and adds Save clip to Photos and Files under the add-only note.</p>
+  </section>
+  <section>
+    <h2>Screen 10 · s10-light-export-progress</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/10-smart-replay.png" alt="Reference 10"><figcaption>Reference: 10-smart-replay.png</figcaption></figure>
+      <figure><img src="s10-light-export-progress.jpg" alt="Simulator s10-light-export-progress"><figcaption>Simulator: s10-light-export-progress.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (W4-01 agent) — documented deviation: progress has no reference; it shows one card with the honest &quot;Keep JOVRA open&quot; line and Stop, and hides the other actions while a save runs.</p>
+  </section>
+</body></html>

@@ -1,0 +1,6 @@
+# T36 export sheet against 10-smart-replay.png. The reference has no export screen; it shows the Replay point card
+# whose "Save clip" opens this sheet, so each pair is judged for continuity with that card (type, pills, colours).
+s10-light-export-clip: Claude (W4-01 agent) — documented deviation: the reference stops at the Save clip button; the sheet it opens keeps the card's ivory surfaces, forest primary button and outlined secondary buttons, and adds Save clip to Photos and Files under the add-only note.
+s10-dark-export-point: Claude (W4-01 agent) — matches the reference's pill style: the Point / Range / Whole video picker reuses the "All points" pills (FilterPills) in the dark palette; the point summary echoes the card's "Point 42" heading.
+s10-ax5-export-point: Claude (W4-01 agent) — documented deviation: at AX5 the picker stacks vertically and the times wrap; the audit (textClipped included) passes, the reference has no AX5 state.
+s10-light-export-progress: Claude (W4-01 agent) — documented deviation: progress has no reference; it shows one card with the honest "Keep JOVRA open" line and Stop, and hides the other actions while a save runs.

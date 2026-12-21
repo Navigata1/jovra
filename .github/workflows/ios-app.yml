@@ -53,10 +53,19 @@ jobs:
           brew install ffmpeg
           python3 scripts/media/render.py --check
       - name: swift test (JovraCore, JovraMedia, JovraVision)
+        env:
+          JOVRA_EXPORT_RECORD_OUTPUT_DIR: ${{ runner.temp }}/jovra-export-records
         run: |
           swift test --package-path ios/Packages/JovraCore
           swift test --package-path ios/Packages/JovraMedia --no-parallel
           swift test --package-path ios/Packages/JovraVision
+      # T36: the session JovraMedia wrote after real exports (its export records) and the Export data session JSON
+      # meet every check a committed fixture meets.
+      - name: Swift-written export records pass the reference validator
+        run: |
+          python3 scripts/spec/validate.py \
+            --document "$RUNNER_TEMP/jovra-export-records/session-with-exports.json" \
+            --document "$RUNNER_TEMP/jovra-export-records/export-data/jon-vs-alex.session.json"
       - name: Generate project
         run: xcodegen generate --spec ios/project.yml --project ios
       - name: Build app and run JovraTests

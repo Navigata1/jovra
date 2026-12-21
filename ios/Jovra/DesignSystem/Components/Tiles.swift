@@ -132,6 +132,8 @@ struct FilterPills<Option: Hashable & Identifiable>: View {
     var options: [Option]
     @Binding var selection: Option
     var title: (Option) -> String
+    /// An accessibility identifier per option, for UI tests (none by default).
+    var identifier: (Option) -> String? = { _ in nil }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -157,6 +159,7 @@ struct FilterPills<Option: Hashable & Identifiable>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier(identifier(option) ?? "")
             }
         }
         .padding(Space.half)

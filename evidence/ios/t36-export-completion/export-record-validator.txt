@@ -1,0 +1,7 @@
+$ JOVRA_EXPORT_RECORD_OUTPUT_DIR=.tmp/export-records swift test --package-path ios/Packages/JovraMedia --filter SessionExportDestinationsTests
+$ python3 scripts/spec/validate.py --document .tmp/export-records/session-with-exports.json --document .tmp/export-records/export-data/jon-vs-alex.session.json
+external documents                 2
+RESULT: PASS
+
+# negative control: the same document with exports[2].eventLogVersion set to 9
+FAIL .tmp/bad-export.json: $.exports[2].eventLogVersion 9 is later than the log (highest seq 2)

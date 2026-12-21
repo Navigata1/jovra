@@ -11,11 +11,11 @@ struct LocalExportServiceTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SessionStore(root: root)
-        var document = try sample()
+        var document = try exportFixtureSession()
         document.match?.log = []
         document.exports = nil
         try await store.create(document)
-        let recording = try await capture(store: store, id: document.id)
+        let recording = try await captureFixture(store: store, id: document.id)
         let first = try await store.appendReviewedPoint(winner: .a, startMs: 0, endMs: 1000, for: document.id)
         let folder = try await store.sessionDirectory(document.id)
         let original = folder.appendingPathComponent(try #require(recording.segments.first).file.path)
@@ -58,10 +58,10 @@ struct LocalExportServiceTests {
         let store = try SessionStore(root: root) { checkpoint in
             if case .temporaryFileFlushed = checkpoint, fault.enabled { throw ExportFailure.injected }
         }
-        var document = try sample()
+        var document = try exportFixtureSession()
         document.match?.log = []; document.exports = nil
         try await store.create(document)
-        _ = try await capture(store: store, id: document.id)
+        _ = try await captureFixture(store: store, id: document.id)
         let id = document.id
         await #expect(throws: ExportFailure.injected) {
             _ = try await LocalExportService(store: store).export(sessionID: id,
@@ -86,11 +86,11 @@ struct LocalExportServiceTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SessionStore(root: root)
-        var document = try sample()
+        var document = try exportFixtureSession()
         document.match?.log = []; document.exports = nil
         try await store.create(document)
         // The recording clock stores a 20-frame 30 fps segment as 667 ms (exactly 2/3 s).
-        let recording = try await capture(store: store, id: document.id, duration: CMTime(value: 2, timescale: 3))
+        let recording = try await captureFixture(store: store, id: document.id, duration: CMTime(value: 2, timescale: 3))
         let part = try #require(recording.segments.first)
         #expect(part.durationMs == 667)
         let folder = try await store.sessionDirectory(document.id)
@@ -118,11 +118,11 @@ struct LocalExportServiceTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SessionStore(root: root)
-        var document = try sample()
+        var document = try exportFixtureSession()
         document.match?.log = []; document.exports = nil
         try await store.create(document)
         let duration = CMTime(value: Int64(frames), timescale: 30)
-        let recording = try await capture(store: store, id: document.id, duration: duration, resumeAtFiveSeconds: true)
+        let recording = try await captureFixture(store: store, id: document.id, duration: duration, resumeAtFiveSeconds: true)
         let second = try #require(recording.segments.last)
         #expect(second.startMs == 5000)
         let end = frames == 10 ? 5333 : 5667
@@ -150,10 +150,10 @@ struct LocalExportServiceTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SessionStore(root: root)
-        var document = try sample()
+        var document = try exportFixtureSession()
         document.match?.log = []; document.exports = nil
         try await store.create(document)
-        _ = try await capture(store: store, id: document.id)
+        _ = try await captureFixture(store: store, id: document.id)
         let service = LocalExportService(store: store)
         for range in [MediaRange(fromMs: -1, toMs: 500), .init(fromMs: 0, toMs: 3000), .init(fromMs: 1000, toMs: 1000)] {
             await #expect(throws: (any Error).self) { _ = try await service.export(sessionID: document.id, range: range) }
@@ -167,10 +167,10 @@ struct LocalExportServiceTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SessionStore(root: root)
-        var document = try sample()
+        var document = try exportFixtureSession()
         document.match?.log = []; document.exports = nil
         try await store.create(document)
-        _ = try await capture(store: store, id: document.id)
+        _ = try await captureFixture(store: store, id: document.id)
         let exports = try await store.sessionDirectory(document.id).appendingPathComponent("exports")
         let outside = root.appendingPathComponent("outside")
         try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: false)
@@ -188,10 +188,10 @@ struct LocalExportServiceTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SessionStore(root: root)
-        var document = try sample()
+        var document = try exportFixtureSession()
         document.match?.log = []; document.exports = nil
         try await store.create(document)
-        _ = try await capture(store: store, id: document.id)
+        _ = try await captureFixture(store: store, id: document.id)
         let id = document.id
         let folder = try await store.sessionDirectory(id)
         await #expect(throws: (any Error).self) {
@@ -210,41 +210,8 @@ struct LocalExportServiceTests {
         }
         #expect(try await store.load(id).exports == nil)
     }
-
-    private func sample() throws -> SessionDocument {
-        let path = MediaFixtureCatalog.repository().root.appendingPathComponent("spec/fixtures/sample/jon-vs-alex.session.json")
-        var document = try ContractCodec.decode(SessionDocument.self, from: Data(contentsOf: path))
-        document.marks = nil; document.voiceNotes = nil; document.comparisons = nil; document.derivedValues = nil
-        return document
-    }
-    private func capture(store: SessionStore, id: String,
-                         duration: CMTime = CMTime(value: 2, timescale: 1),
-                         resumeAtFiveSeconds: Bool = false) async throws -> SessionRecording {
-        let catalog = MediaFixtureCatalog.repository()
-        let truth = try catalog.truth(id: "fixtureCamera/fixture-camera")
-        let clock = VirtualCaptureClock()
-        let camera = FixtureCamera(url: try catalog.mediaURL(for: truth), duration: duration, clock: clock)
-        let engine = CaptureEngine(source: camera, clock: clock, sink: ExportCaptureSink(store: store))
-        _ = try await engine.prepare(CapturePreset(width: 1280, height: 720), microphone: .granted)
-        try await engine.start(sessionID: id, folder: MediaLibrary(store: store).recordingFolder(sessionID: id))
-        try await camera.waitUntilFinished()
-        if resumeAtFiveSeconds {
-            try await engine.pause()
-            clock.advance(by: CMTimeSubtract(CMTime(value: 5, timescale: 1), clock.now()))
-            try await engine.resume()
-            try await camera.waitUntilFinished()
-        }
-        return try await engine.stop()
-    }
 }
 
-private actor ExportCaptureSink: RecordingSink {
-    let store: SessionStore
-    init(store: SessionStore) { self.store = store }
-    func saveRecording(sessionID: String, recording: SessionRecording, marks: [SessionMark]) async throws {
-        try await store.saveCapture(recording, marks: marks, for: sessionID)
-    }
-}
 private enum ExportFailure: Error { case injected }
 private final class ExportWriteFault: @unchecked Sendable {
     private let lock = NSLock()

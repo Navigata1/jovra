@@ -436,8 +436,25 @@ actor LocalCaptureLibrary: RecordingSink {
         try await store.correctReviewedWinner(pointID: pointID, winner: winner, for: id.rawValue)
     }
 
-    func exportClip(_ id: SessionID, range: MediaRange, includeAudio: Bool) async throws -> LocalExportPackage {
-        try await LocalExportService(store: store).export(sessionID: id.rawValue, range: range, includeAudio: includeAudio)
+    func exportClip(_ id: SessionID, range: MediaRange, includeAudio: Bool,
+                    destination: SessionExportRecordDestination = .app) async throws -> LocalExportPackage {
+        try await LocalExportService(store: store).export(sessionID: id.rawValue, range: range, includeAudio: includeAudio,
+                                                          destination: destination)
+    }
+
+    /// T36 Save original, Export data and the records of copies saved outside JOVRA.
+    func original(_ id: SessionID) async throws -> SessionOriginal {
+        try await LocalExportService(store: store).original(sessionID: id.rawValue)
+    }
+
+    func writeSessionData(_ id: SessionID, into folder: URL) async throws -> SessionDataFiles {
+        try await LocalExportService(store: store).writeSessionData(sessionID: id.rawValue, into: folder)
+    }
+
+    func recordSaved(_ kind: SessionExportRecordKind, for id: SessionID, destination: SessionExportRecordDestination,
+                     eventLogVersion: Int, includesAudio: Bool, range: MediaRange? = nil) async throws {
+        _ = try await LocalExportService(store: store).recordSaved(kind, sessionID: id.rawValue, destination: destination,
+            eventLogVersion: eventLogVersion, includesAudio: includesAudio, range: range)
     }
 
     func saveRecording(sessionID: String, recording: SessionRecording, marks: [SessionMark]) async throws {
