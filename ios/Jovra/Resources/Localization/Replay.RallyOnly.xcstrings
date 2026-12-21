@@ -23,6 +23,17 @@
         }
       }
     },
+    "%@ · %@ · Own timing": {
+      "comment": "A clip with its own pre-roll or post-roll: its time, its length and a note, e.g. 18:23 · 26.3s · Own timing",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · Own timing"
+          }
+        }
+      }
+    },
     "%@, longer": {
       "comment": "VoiceOver: lengthens a roll by half a second, e.g. After each point, longer",
       "localizations": {
@@ -67,6 +78,28 @@
         }
       }
     },
+    "After point %@": {
+      "comment": "One clip's post-roll: video kept after that point, e.g. After point 42",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After point %@"
+          }
+        }
+      }
+    },
+    "After this mark": {
+      "comment": "One clip's post-roll, around a mark",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After this mark"
+          }
+        }
+      }
+    },
     "Before each point": {
       "comment": "Pre-roll: video kept before each point",
       "localizations": {
@@ -74,6 +107,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Before each point"
+          }
+        }
+      }
+    },
+    "Before point %@": {
+      "comment": "One clip's pre-roll: video kept before that point, e.g. Before point 42",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before point %@"
+          }
+        }
+      }
+    },
+    "Before this mark": {
+      "comment": "One clip's pre-roll, around a mark",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before this mark"
           }
         }
       }
@@ -199,6 +254,17 @@
         }
       }
     },
+    "Open a clip's timing to give that point its own before and after, up to 10 seconds.": {
+      "comment": "Footer under the rally-only clip list: each clip can have its own pre-roll and post-roll",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a clip's timing to give that point its own before and after, up to 10 seconds."
+          }
+        }
+      }
+    },
     "Point %@": {
       "comment": "A clip cut around a point",
       "localizations": {
@@ -316,6 +382,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Timing"
+          }
+        }
+      }
+    },
+    "Timing for point %@": {
+      "comment": "Button: show one clip's own pre-roll and post-roll, e.g. Timing for point 42",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timing for point %@"
+          }
+        }
+      }
+    },
+    "Timing for this mark": {
+      "comment": "Button: show the pre-roll and post-roll of a clip cut around a mark",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timing for this mark"
           }
         }
       }

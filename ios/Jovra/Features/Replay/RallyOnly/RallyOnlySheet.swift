@@ -2,10 +2,13 @@ import JovraCore
 import SwiftUI
 
 /// Rally-only clips and timing (N7, user stories 194–195): the pre-roll and post-roll for this session in 0.5 s
-/// steps, and the clips with a tick each to keep or leave out. Every change is saved in the session at once.
+/// steps, and the clips with a tick each to keep or leave out. A clip's own timing opens under it, so one point can
+/// start earlier or run on longer without changing the rest. Every change is saved in the session at once.
 /// Named apart from Replay's "Rallies" card (rally finding by sound, T34), which lists heard rallies, not clips.
 struct RallyOnlySheet: View {
     var model: RallyOnlyModel
+    /// The clip whose own timing is open; one at a time keeps the list short.
+    @State private var timingClipID: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -112,10 +115,72 @@ struct RallyOnlySheet: View {
             }
             .jovraCard(padding: Space.x1)
             note(String(localized: "A clip left out stays in the session and in all footage.", table: "Replay.RallyOnly"))
+            note(String(localized: "Open a clip's timing to give that point its own before and after, up to 10 seconds.",
+                        table: "Replay.RallyOnly"))
         }
     }
 
     private func clipRow(_ clip: RallyOnlyClip) -> some View {
+        let isOpen = timingClipID == clip.id
+        return VStack(alignment: .leading, spacing: 0) {
+            // Side by side at ordinary sizes; at accessibility sizes the timing button sits under the clip, so the
+            // clip's name keeps the row's whole width to wrap in.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Space.x1))
+            layout {
+                inclusionButton(clip)
+                timingButton(clip, isOpen: isOpen)
+            }
+            if isOpen { clipTiming(clip) }
+        }
+    }
+
+    private func timingButton(_ clip: RallyOnlyClip, isOpen: Bool) -> some View {
+        Button {
+            timingClipID = isOpen ? nil : clip.id
+        } label: {
+            Image(systemName: isOpen ? "chevron.up" : "slider.horizontal.3")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.jovra(.textPrimary))
+                .frame(minWidth: HitTarget.minimum, minHeight: HitTarget.minimum)
+                .background(Circle().fill(Color.jovra(isOpen ? .surfaceSunken : .surface)))
+                .overlay { Circle().strokeBorder(Color.jovra(.separator), lineWidth: 1) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? Space.x1 : 0)
+        .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? Space.x1 : 0)
+        .accessibilityLabel(Text(verbatim: RallyOnlyText.clipTiming(clip)))
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(RallyOnlyText.clipTiming(clip), systemImage: "slider.horizontal.3") }
+        .accessibilityIdentifier("rallyOnly.clip.\(clip.id).timing")
+    }
+
+    /// One clip's own pre-roll and post-roll, 0–10 s (session.schema.json `rollMs`) in 0.5 s steps.
+    private func clipTiming(_ clip: RallyOnlyClip) -> some View {
+        VStack(alignment: .leading, spacing: Space.x2) {
+            RallyOnlyRollRow(title: RallyOnlyText.clipRollTitle(clip, after: false), valueMs: clip.preRollMs,
+                             maxMs: RallyRolls.maxClipRollMs, identifier: "rallyOnly.clip.\(clip.id).preRoll") { value in
+                Task { await model.setClipRolls(clip.id, preRollMs: value, postRollMs: nil) }
+            }
+            RallyOnlyRollRow(title: RallyOnlyText.clipRollTitle(clip, after: true), valueMs: clip.postRollMs,
+                             maxMs: RallyRolls.maxClipRollMs, identifier: "rallyOnly.clip.\(clip.id).postRoll") { value in
+                Task { await model.setClipRolls(clip.id, preRollMs: nil, postRollMs: value) }
+            }
+        }
+        .padding(Space.x2)
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                .strokeBorder(Color.jovra(.separator), lineWidth: 1)
+        }
+        .padding(.horizontal, Space.x1)
+        .padding(.bottom, Space.x1)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("rallyOnly.clip.\(clip.id).rolls")
+    }
+
+    private func inclusionButton(_ clip: RallyOnlyClip) -> some View {
         Button {
             Task { await model.setIncluded([clip.id], !clip.isIncluded) }
         } label: {
@@ -166,17 +231,18 @@ struct RallyOnlySheet: View {
     }
 }
 
-/// A pre-roll or post-roll: its value and buttons that change it by half a second, from 0 to 5 s. VoiceOver reads
+/// A pre-roll or post-roll: its value and buttons that change it by half a second, from 0 to `maxMs`. VoiceOver reads
 /// each button with the roll it changes and its value ("After each point, longer, 2.5s").
 struct RallyOnlyRollRow: View {
     var title: String
     var valueMs: Int
+    /// 5 s for the session (Playback settings), 10 s for one clip.
+    var maxMs: Int = RallyRolls.maxSessionRollMs
     var identifier: String
     var onChange: (Int) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    static let stepMs = 500
-    static let maxMs = 5_000
+    static let stepMs = RallyRolls.sessionRollStepMs
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
@@ -216,7 +282,7 @@ struct RallyOnlyRollRow: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.jovra(.textPrimary))
-        .disabled(next < 0 || next > Self.maxMs)
+        .disabled(next < 0 || next > maxMs)
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityValue(Text(verbatim: RallyOnlyText.roll(valueMs)))
         .accessibilityIdentifier(delta > 0 ? "\(identifier).longer" : "\(identifier).shorter")

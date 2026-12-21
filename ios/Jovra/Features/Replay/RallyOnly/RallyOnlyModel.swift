@@ -71,7 +71,8 @@ enum RallyOnlyPlayhead {
 
 /// Rally-only playback for one session (N7, user stories 192–195). It plays the original video and moves the
 /// playhead over the time between clips, so the frame tools, the scoreboard and the timeline keep session time; an
-/// export cuts the same plan into a `RallyComposition`. Settings are saved in the session document.
+/// export cuts the same plan into a `RallyComposition` (ADR-0033, proposed). Settings are saved in the session
+/// document.
 @MainActor
 @Observable
 final class RallyOnlyModel {
@@ -162,6 +163,11 @@ final class RallyOnlyModel {
 
     func setRolls(preRollMs: Int, postRollMs: Int) async {
         await save { try await $0.setRallyRolls(preRollMs: preRollMs, postRollMs: postRollMs, for: $1) }
+    }
+
+    /// One clip's own pre-roll or post-roll (story 195); nil leaves that side as it is.
+    func setClipRolls(_ targetId: String, preRollMs: Int?, postRollMs: Int?) async {
+        await save { try await $0.setRallyClipRolls(targetId: targetId, preRollMs: preRollMs, postRollMs: postRollMs, for: $1) }
     }
 
     func setIncluded(_ targetIds: [String], _ included: Bool) async {

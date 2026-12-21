@@ -8,6 +8,8 @@ import XCTest
 final class RallyOnlyUITests: XCTestCase {
     static let demoSession = "b75c57d3-04df-5b4d-b969-32ed5cbfd97a"
     static let firstSkipped = "rallyOnly.chip.5514-14890"
+    /// Point 1's first event id: its clip's target.
+    static let firstPoint = "3a24700f-0a33-528d-8bf6-851e1b3e23b7"
 
     override func setUp() { continueAfterFailure = false }
     override func tearDown() async throws {
@@ -102,6 +104,46 @@ final class RallyOnlyUITests: XCTestCase {
         XCTAssertTrue(wait(for: reopened, value: "On, 25 minutes of 54"))
     }
 
+    /// Story 195's per-clip half: one point's own post-roll, saved for that clip only.
+    @MainActor
+    func testOnePointCanHaveItsOwnPostRoll() throws {
+        let app = openDemoReplay(appearance: .light, library: .relaunchable)
+        let toggle = rallyOnlyToggle(in: app)
+        toggle.tap()
+        XCTAssertTrue(wait(for: toggle, value: "On, 22 minutes of 54"))
+        openClips(in: app)
+
+        let clip = "rallyOnly.clip.\(Self.firstPoint)"
+        let timing = app.buttons["\(clip).timing"]
+        revealInSheet(timing, in: app)
+        XCTAssertEqual(timing.label, "Timing for point 1")
+        timing.tap()
+        let longer = app.buttons["\(clip).postRoll.longer"]
+        revealInSheet(longer, in: app)
+        XCTAssertEqual(longer.label, "After point 1, longer")
+        let value = app.staticTexts["\(clip).postRoll.value"]
+        XCTAssertEqual(value.label, "2.5s", "a clip starts from the session's rolls")
+        for expected in ["3.0s", "3.5s"] {
+            longer.tap()
+            XCTAssertTrue(wait(for: value, label: expected), "got \(value.label)")
+        }
+        XCTAssertEqual(app.staticTexts["\(clip).preRoll.value"].label, "1.5s")
+        XCTAssertEqual(app.staticTexts["rallyOnly.postRoll.value"].label, "2.5s", "the session's post-roll is unchanged")
+        attachScreenshot(app, name: "s10-light-rally-only-clip-timing")
+
+        // Saved in the session document for that clip only.
+        let library = try AppFiles.library(folder: "JOVRA-relaunchable")
+        let file = library.appendingPathComponent("sessions/\(Self.demoSession)/session.json")
+        let document = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let playback = try XCTUnwrap(document["rallyPlayback"] as? [String: Any])
+        XCTAssertEqual(playback["postRollMs"] as? Int, 2_500)
+        let clips = try XCTUnwrap(playback["clips"] as? [[String: Any]])
+        XCTAssertEqual(clips.count, 1)
+        XCTAssertEqual(clips.first?["targetId"] as? String, Self.firstPoint)
+        XCTAssertEqual(clips.first?["postRollMs"] as? Int, 3_500)
+        XCTAssertNil(clips.first?["preRollMs"], "the side left alone keeps following the session")
+    }
+
     @MainActor
     func testASessionWithNothingToCutAroundExplainsTheDisabledToggle() throws {
         let app = try openImportedReplay()
@@ -133,6 +175,7 @@ final class RallyOnlyUITests: XCTestCase {
         attachScreenshot(app, name: "s10-dark-rally-only-on")
         try auditScreen(app, scrollIdentifier: "replay.scroll")
         openClips(in: app)
+        openFirstClipTiming(in: app)
         attachScreenshot(app, name: "s10-dark-rally-only-clips")
         try auditSheet(app)
     }
@@ -153,6 +196,10 @@ final class RallyOnlyUITests: XCTestCase {
         attachScreenshot(app, name: "s10-ax5-rally-only-on")
         try auditScreen(app, scrollIdentifier: "replay.scroll")
         openClips(in: app)
+        openFirstClipTiming(in: app)
+        let timing = app.buttons["rallyOnly.clip.\(Self.firstPoint).timing"]
+        XCTAssertGreaterThanOrEqual(timing.frame.width.rounded(), 44)
+        XCTAssertGreaterThanOrEqual(timing.frame.height.rounded(), 44)
         attachScreenshot(app, name: "s10-ax5-rally-only-clips")
         try auditSheet(app)
     }
@@ -173,7 +220,14 @@ final class RallyOnlyUITests: XCTestCase {
 
     @MainActor
     private func auditLandscape(appearance: LaunchConfiguration.Appearance, contentSize: ContentSize? = nil, name: String) throws {
-        let app = openWithRallyOnly(appearance: appearance, contentSize: contentSize)
+        // From Point 42, as SmartReplayUITests' landscape audits. At the demo's first point XCTest's audit of this
+        // landscape panel does not finish (-56) with rally-only playback on or off; from Point 42 it does.
+        let app = openDemoReplay(appearance: appearance, contentSize: contentSize)
+        goToPoint42(in: app)
+        let onToggle = rallyOnlyToggle(in: app)
+        revealReplayControl(onToggle, in: app)
+        onToggle.tap()
+        XCTAssertTrue(wait(for: onToggle, value: "On, 22 minutes of 54"))
         let enteredWide = app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height
         addTeardownBlock {
             await MainActor.run {
@@ -216,6 +270,18 @@ final class RallyOnlyUITests: XCTestCase {
         revealReplayControl(clips, in: app)
         clips.tap()
         XCTAssertTrue(app.buttons["rallyOnly.postRoll.longer"].waitForExistence(timeout: 10))
+    }
+
+    /// Opens point 1's own timing, so the sheet's audit covers a clip's timing rows.
+    @MainActor
+    private func openFirstClipTiming(in app: XCUIApplication) {
+        let timing = app.buttons["rallyOnly.clip.\(Self.firstPoint).timing"]
+        revealInSheet(timing, in: app)
+        timing.tap()
+        let longer = app.buttons["rallyOnly.clip.\(Self.firstPoint).postRoll.longer"]
+        XCTAssertTrue(longer.waitForExistence(timeout: 5))
+        let sheetScroll = app.scrollViews["rallyOnly.sheetScroll"]
+        for _ in 0..<4 where !app.staticTexts["rallyOnly.sheetTop"].isHittable { sheetScroll.swipeDown(velocity: .slow) }
     }
 
     @MainActor
@@ -266,6 +332,29 @@ final class RallyOnlyUITests: XCTestCase {
         view.tap()
         XCTAssertTrue(app.buttons["playback.readout"].waitForExistence(timeout: 20))
         return app
+    }
+
+    /// Taps the timeline just before Point 42 (the fixture times are SmartReplayUITests'), as its landscape audits do.
+    /// The timeline maps session time across its width inside a 10 pt inset.
+    @MainActor
+    private func goToPoint42(in app: XCUIApplication) {
+        let track = app.descendants(matching: .any).matching(identifier: "replay.timeline").firstMatch
+        revealReplayControl(track, in: app)
+        let inset: CGFloat = 10
+        let target = CGFloat(SmartReplayUITests.point42StartMs - 3_000) / CGFloat(SmartReplayUITests.durationMs)
+        track.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: inset + target * (track.frame.width - 2 * inset), dy: 0)).tap()
+        let atPoint42 = NSPredicate { _, _ in (track.value as? String)?.hasPrefix("Point 42,") == true }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: atPoint42, object: nil)], timeout: 10),
+                       .completed, "the timeline moves to Point 42")
+    }
+
+    /// Scrolls the clips sheet until `element` is on screen.
+    @MainActor
+    private func revealInSheet(_ element: XCUIElement, in app: XCUIApplication) {
+        let scroll = app.scrollViews["rallyOnly.sheetScroll"]
+        for _ in 0..<8 where !(element.exists && element.isHittable) { scroll.swipeUp(velocity: .slow) }
+        XCTAssertTrue(element.isHittable, "Cannot reach \(element.identifier) in the clips sheet")
     }
 
     @MainActor

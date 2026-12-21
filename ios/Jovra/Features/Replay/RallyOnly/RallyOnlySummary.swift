@@ -26,6 +26,25 @@ struct RallyOnlyClip: Identifiable, Equatable, Sendable {
     /// The clip's length with its pre-roll and post-roll, inside the recording.
     let lengthMs: Int
     let isIncluded: Bool
+    /// The rolls this clip plays with: its own where it has them, otherwise the session's.
+    let preRollMs: Int
+    let postRollMs: Int
+    /// The clip has a pre-roll or post-roll of its own (story 195) rather than only the session's.
+    let hasOwnRolls: Bool
+
+    init(id: String, kind: Kind, startMs: Int, endMs: Int, lengthMs: Int, isIncluded: Bool,
+         preRollMs: Int = RallyRolls.defaultPreRollMs, postRollMs: Int = RallyRolls.defaultPostRollMs,
+         hasOwnRolls: Bool = false) {
+        self.id = id
+        self.kind = kind
+        self.startMs = startMs
+        self.endMs = endMs
+        self.lengthMs = lengthMs
+        self.isIncluded = isIncluded
+        self.preRollMs = preRollMs
+        self.postRollMs = postRollMs
+        self.hasOwnRolls = hasOwnRolls
+    }
 }
 
 /// Rally-only playback for one session (N7, user stories 192–195), computed from the session document alone: no
@@ -70,10 +89,14 @@ struct RallyOnlySummary: Equatable, Sendable {
             .map { candidate in
                 let target = candidate.target
                 let override = overrides[target.targetId]
-                let from = max(0, target.startMs - (override?.preRollMs ?? pre))
-                let to = min(durationMs, target.endMs + (override?.postRollMs ?? post))
+                let clipPre = override?.preRollMs ?? pre
+                let clipPost = override?.postRollMs ?? post
+                let from = max(0, target.startMs - clipPre)
+                let to = min(durationMs, target.endMs + clipPost)
                 return RallyOnlyClip(id: target.targetId, kind: candidate.kind, startMs: target.startMs, endMs: target.endMs,
-                                     lengthMs: max(0, to - from), isIncluded: override?.excluded != true)
+                                     lengthMs: max(0, to - from), isIncluded: override?.excluded != true,
+                                     preRollMs: clipPre, postRollMs: clipPost,
+                                     hasOwnRolls: override?.preRollMs != nil || override?.postRollMs != nil)
             }
     }
 
@@ -146,11 +169,45 @@ enum RallyOnlyText {
         }
     }
 
-    /// "18:23 · 26.3s": where the clip's point or mark is, and how long the clip plays.
+    /// "18:23 · 26.3s": where the clip's point or mark is, and how long the clip plays; "· Own timing" when the clip
+    /// has a pre-roll or post-roll of its own.
     static func detail(_ clip: RallyOnlyClip) -> String {
         let at = JovraFormat.clock(seconds: Double(clip.startMs) / 1_000)
-        return String(localized: "\(at) · \(JovraFormat.seconds(ms: clip.lengthMs))", table: "Replay.RallyOnly",
-                      comment: "A clip's time in the session and its length with pre-roll and post-roll, e.g. 18:23 · 26.3s")
+        let length = JovraFormat.seconds(ms: clip.lengthMs)
+        guard clip.hasOwnRolls else {
+            return String(localized: "\(at) · \(length)", table: "Replay.RallyOnly",
+                          comment: "A clip's time in the session and its length with pre-roll and post-roll, e.g. 18:23 · 26.3s")
+        }
+        return String(localized: "\(at) · \(length) · Own timing", table: "Replay.RallyOnly",
+                      comment: "A clip with its own pre-roll or post-roll: its time, its length and a note, e.g. 18:23 · 26.3s · Own timing")
+    }
+
+    /// One clip's own pre-roll or post-roll row: "Before point 42", "After this mark".
+    static func clipRollTitle(_ clip: RallyOnlyClip, after: Bool) -> String {
+        switch (clip.kind, after) {
+        case (.point(let number), false):
+            String(localized: "Before point \(JovraFormat.count(number))", table: "Replay.RallyOnly",
+                   comment: "One clip's pre-roll: video kept before that point, e.g. Before point 42")
+        case (.point(let number), true):
+            String(localized: "After point \(JovraFormat.count(number))", table: "Replay.RallyOnly",
+                   comment: "One clip's post-roll: video kept after that point, e.g. After point 42")
+        case (.mark, false):
+            String(localized: "Before this mark", table: "Replay.RallyOnly", comment: "One clip's pre-roll, around a mark")
+        case (.mark, true):
+            String(localized: "After this mark", table: "Replay.RallyOnly", comment: "One clip's post-roll, around a mark")
+        }
+    }
+
+    /// The button that opens one clip's own timing: "Timing for point 42".
+    static func clipTiming(_ clip: RallyOnlyClip) -> String {
+        switch clip.kind {
+        case .point(let number):
+            String(localized: "Timing for point \(JovraFormat.count(number))", table: "Replay.RallyOnly",
+                   comment: "Button: show one clip's own pre-roll and post-roll, e.g. Timing for point 42")
+        case .mark:
+            String(localized: "Timing for this mark", table: "Replay.RallyOnly",
+                   comment: "Button: show the pre-roll and post-roll of a clip cut around a mark")
+        }
     }
 
     /// A pre-roll or post-roll: "1.5s".

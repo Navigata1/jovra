@@ -47,6 +47,28 @@ final class RallyOnlySummaryTests: XCTestCase {
         XCTAssertEqual(summary.plan.gaps.first?.range.fromMs, 0, "point 1's time is now skipped")
     }
 
+    func testAClipsOwnRollsComeFromTheDocumentAndTheRestFollowTheSession() throws {
+        // Point 1 runs 0–3,014 ms. Its own 6 s post-roll and 0 s pre-roll make a 9,014 ms clip.
+        let document = try Self.demo()
+            .settingClipRolls(targetId: "3a24700f-0a33-528d-8bf6-851e1b3e23b7", preRollMs: 0, postRollMs: 6_000)
+        let summary = try XCTUnwrap(RallyOnlySummary(document: document))
+        let first = try XCTUnwrap(summary.clips.first)
+        XCTAssertEqual(first.preRollMs, 0)
+        XCTAssertEqual(first.postRollMs, 6_000)
+        XCTAssertTrue(first.hasOwnRolls)
+        XCTAssertEqual(first.lengthMs, 9_014)
+        XCTAssertEqual(summary.postRollMs, 2_500, "the session's rolls are unchanged")
+        let second = summary.clips[1]
+        XCTAssertEqual(second.preRollMs, 1_500)
+        XCTAssertEqual(second.postRollMs, 2_500)
+        XCTAssertFalse(second.hasOwnRolls)
+        XCTAssertEqual(summary.plan.ranges.first?.range, MediaRange(fromMs: 0, toMs: 9_014))
+        XCTAssertEqual(RallyOnlyText.detail(first), "0:00 · 9.0s · Own timing")
+        XCTAssertEqual(RallyOnlyText.clipRollTitle(first, after: false), "Before point 1")
+        XCTAssertEqual(RallyOnlyText.clipRollTitle(first, after: true), "After point 1")
+        XCTAssertEqual(RallyOnlyText.clipTiming(first), "Timing for point 1")
+    }
+
     func testMarksOutsidePointsAreClipsAndMarksInsideAPointAreNot() throws {
         var document = try Self.demo()
         let mark = { (id: String, t: Int) in
@@ -58,6 +80,8 @@ final class RallyOnlySummaryTests: XCTestCase {
         XCTAssertEqual(summary.clips.count, 125)
         XCTAssertEqual(summary.clips[1], RallyOnlyClip(id: "between-points", kind: .mark, startMs: 10_000, endMs: 10_000,
                                                        lengthMs: 4_000, isIncluded: true))
+        XCTAssertEqual(RallyOnlyText.clipRollTitle(summary.clips[1], after: false), "Before this mark")
+        XCTAssertEqual(RallyOnlyText.clipTiming(summary.clips[1]), "Timing for this mark")
     }
 
     func testASessionWithNoPointsOrMarksHasNothingToPlay() throws {

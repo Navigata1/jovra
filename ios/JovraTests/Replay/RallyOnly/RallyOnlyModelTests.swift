@@ -137,6 +137,30 @@ final class RallyOnlyModelTests: XCTestCase {
         XCTAssertEqual(model.summary?.postRollMs, 4_000, "a failed save changes nothing on screen")
     }
 
+    func testOneClipsOwnRollsAreSavedForThatClipOnly() async throws {
+        let documents = FakeDocuments(try RallyOnlySummaryTests.demo())
+        let model = RallyOnlyModel(session: SessionID(rawValue: RallyOnlySummaryTests.demoID))
+        await model.open(documents: documents)
+        let first = try XCTUnwrap(model.summary?.clips.first)
+        let kept = try XCTUnwrap(model.summary?.plan.keptMs)
+
+        await model.setClipRolls(first.id, preRollMs: nil, postRollMs: 6_000)
+        XCTAssertFalse(model.saveFailed)
+        let saved = try XCTUnwrap(documents.document.rallyPlayback?.clips?.first { $0.targetId == first.id })
+        XCTAssertEqual(saved.postRollMs, 6_000)
+        XCTAssertNil(saved.preRollMs, "the side not changed keeps following the session")
+        XCTAssertEqual(documents.document.rallyPlayback?.postRollMs, 2_500, "the session's post-roll is unchanged")
+        XCTAssertEqual(model.summary?.clips.first?.postRollMs, 6_000)
+        XCTAssertEqual(model.summary?.clips.first?.hasOwnRolls, true)
+        XCTAssertEqual(model.summary?.clips.dropFirst().contains { $0.hasOwnRolls }, false)
+        XCTAssertEqual(model.summary?.plan.keptMs, kept + 3_500, "point 1's clip grows from 5,514 to 9,014 ms")
+
+        documents.fails = true
+        await model.setClipRolls(first.id, preRollMs: nil, postRollMs: 6_500)
+        XCTAssertTrue(model.saveFailed)
+        XCTAssertEqual(model.summary?.clips.first?.postRollMs, 6_000, "a failed save changes nothing on screen")
+    }
+
     // MARK: Helpers
 
     private func makeModel(at ms: Int) -> (RallyOnlyModel, FakePlayer) {
