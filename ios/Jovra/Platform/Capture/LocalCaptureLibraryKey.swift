@@ -10,7 +10,8 @@ enum LocalCaptureAvailability: Sendable {
 /// marked sample sessions. A harness launch that asks for a library of its own gets a new one in a temporary
 /// folder, so a UI test does not depend on the sessions earlier tests left in the app container and never
 /// writes into the library saved on the device: `-library fresh` (empty), `-library facets` (the facet
-/// fixtures) and `-demo sample` (the shipped Sample library, installed through SampleContent).
+/// fixtures), `-library library200` (200 Sample sessions, T62) and `-demo sample` (the shipped Sample library,
+/// installed through SampleContent).
 /// `-library relaunchable` starts an empty fixed temporary library; `-library relaunch` reopens it
 /// unchanged for process-interruption tests.
 /// In Debug, `-importStall` (a T26 UI-test seam) only pauses an import just before it publishes; on its own it keeps
@@ -41,7 +42,7 @@ struct LocalCaptureLibraryKey: ServiceKey {
             return open(root: root, writeFault: stall)
         case .relaunch:
             return open(root: temporary.appendingPathComponent(relaunchableFolder, isDirectory: true), writeFault: stall)
-        case nil, .fresh, .facets:
+        case nil, .fresh, .facets, .library200:
             break
         }
         return open(root: temporary

@@ -104,10 +104,11 @@ struct HomeView: View {
                 .accessibilityIdentifier("home.viewAll")
             }
             HomeLatestSessionCard(latest: overview.latest, thumbnail: model.thumbnail) {
-                let id = SessionID(rawValue: overview.latest.id)
-                router.show(.push(.sessions(overview.latest.format == nil ? .practiceOverview(id) : .matchOverview(id))))
+                router.show(HomeNextStep.latestSessionDestination(SessionID(rawValue: overview.latest.id),
+                                                                  isMatch: overview.latest.format != nil,
+                                                                  availability: router.availability))
             }
-            ForEach(nextSteps) { step in
+            ForEach(HomeNextStep.visible(nextSteps, in: router.availability)) { step in
                 HomeNextStepRow(step: step) { router.show(step.destination) }
             }
         }

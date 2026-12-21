@@ -387,6 +387,10 @@ actor LocalCaptureLibrary: RecordingSink {
             }
             // Sets the unreadable document aside now, before the recovery scan reads the folders.
             _ = try await store.rebuildIndex()
+        case .library200:
+            for document in LibraryFixtures.library200Sessions() where (try? await store.load(document.id)) == nil {
+                try await store.create(document)
+            }
         }
     }
 

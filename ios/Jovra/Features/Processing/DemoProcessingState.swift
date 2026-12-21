@@ -42,7 +42,7 @@ struct DemoProcessingState: View {
         VStack(alignment: .leading, spacing: Space.x2) {
             SectionHeader(title: String(localized: "Analysis progress", table: "Processing"))
             VStack(alignment: .leading, spacing: Space.x3) {
-                StageTimeline(rows: Self.rows)
+                StageTimeline(rows: Self.rows.filter { $0.id != "backup" || router.availability.showsDriveBackup })
                 InfoCard(symbol: "checkmark.shield.fill",
                          title: String(localized: "Recording is safe.", table: "Processing"),
                          message: String(localized: "You can leave this screen.", table: "Processing"),

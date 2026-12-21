@@ -2,16 +2,20 @@
 import Foundation
 import JovraCore
 
-/// What a harness launch puts into its library before anything reads it (`-demo sample`, `-library facets`).
+/// What a harness launch puts into its library before anything reads it (`-demo sample`, `-library facets`,
+/// `-library library200`).
 enum LibraryLaunchSeed: Sendable {
     /// The shipped Sample library (spec/fixtures/sample), installed through SampleContent.
     case sample(SampleLibrary)
     /// Every facet state, one session in Trash and one unreadable document (`LibraryFixtures`).
     case facets
+    /// 200 Sample sessions for the T62 scroll smoke (`LibraryFixtures.library200Sessions`).
+    case library200
 
     /// The seed `configuration` asks for; nil leaves the library as it is.
     static func forLaunch(_ configuration: LaunchConfiguration, bundle: Bundle = .main) -> LibraryLaunchSeed? {
         if configuration.library == .facets { return .facets }
+        if configuration.library == .library200 { return .library200 }
         guard configuration.library == nil, configuration.demo == .sample, let library = bundledSampleLibrary(bundle) else { return nil }
         return .sample(library)
     }

@@ -1,7 +1,11 @@
 import JovraCore
 import SwiftUI
 
+/// The Insights tab root, still a placeholder handed to T47 (W4-03 makes it real with T48). Release builds
+/// leave the tab out while `isPlaceholder` is true (W1-03); the ticket that replaces this screen sets it false.
 struct InsightsView: View {
+    nonisolated static let isPlaceholder = true
+
     private let legend: [(ProvenanceBadge.Kind, String)] = [
         (.sample, String(localized: "Demo data. Never your own play.", table: "Insights")),
         (.provenance(.manual), String(localized: "Entered by you.", table: "Insights")),

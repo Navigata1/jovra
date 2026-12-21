@@ -27,9 +27,7 @@ extension CaptureSetupChoices {
     init?(_ setup: SessionSetup) {
         guard setup.mode == .singlesMatch, setup.isReady else { return nil }
         let format = setup.format.format
-        guard let match = SinglesMatchFormat.allCases.first(where: { $0.rules(gameScoring: format.gameScoring) == format }) else {
-            return nil
-        }
+        guard let match = format.captureFormat else { return nil }
         self.init()
         title = SetupCopy.sessionName(setup)
         playerA = setup.me.trimmedName
@@ -40,6 +38,14 @@ extension CaptureSetupChoices {
         noAd = format.gameScoring == .noAd
         firstServer = setup.effectiveFirstServer == .me ? .a : .b
         nearPlayer = setup.myTeamStartsNear ? .a : .b
+    }
+}
+
+extension SessionMatchFormat {
+    /// The singles format today's capture screen scores, when this format is exactly one of them
+    /// (one or three tie-break sets with lets).
+    var captureFormat: SinglesMatchFormat? {
+        SinglesMatchFormat.allCases.first { $0.rules(gameScoring: gameScoring) == self }
     }
 }
 

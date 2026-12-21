@@ -22,10 +22,11 @@ struct JovraTabBar: View {
 
     @Binding var selection: AppTab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
         HStack(alignment: .top, spacing: Self.columnGap) {
-            ForEach(AppTab.allCases) { tab in
+            ForEach(router.availability.tabs) { tab in
                 Button {
                     if reduceMotion {
                         selection = tab

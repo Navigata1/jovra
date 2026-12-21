@@ -1,0 +1,27 @@
+==> build for testing (Release, testability on, coverage off) on <simulator>
+==> performance tests (recording 30 min)
+Writing result bundle at path:
+	<worktree>/.derivedData/perf-smoke-20261220-200644.xcresult
+
+Testing started
+==> tests
+Test class                                  passed  failed  skipped  expected
+JovraTests/PerformanceBudgetTests                7       0        0         0
+JovraTests/RecordingMemoryPerformanceTests       1       0        0         0
+JovraTests/RefoldPerformanceTests                1       0        0         0
+JovraTests/ReplaySeekPerformanceTests            1       0        0         0
+JovraUITests/PerformanceSmokeUITests             2       0        0         0
+Total: 12 passed, 0 failed, 0 skipped, 0 expected failure(s) in 5 classes (xcresult summary: 12 passed, 0 failed, 0 skipped; result Passed)
+Device: <simulator> <simulator> (iPhone 17 Pro, iOS Simulator 27.2)
+Result bundle: <worktree>/.derivedData/perf-smoke-20261220-200644.xcresult
+==> thresholds (ios/JovraTests/Performance/performance-thresholds.json)
+Device: iPhone 17 Pro, iOS Simulator 27.2 (24B8117)
+PERF coldLaunch 2.19 s (limit at most 1.5 s) FAIL
+PERF refold 0.74 ms (limit at most 50 ms) PASS
+PERF replaySeekP95 22.32 ms (limit at most 200 ms) PASS
+PERF libraryScrollHitchRatio no value ms/s (limit at most 5 ms/s) DEVICE-PENDING
+PERF recordingPeakMemory 262.19 MB (limit at most 300 MB) PASS
+PERF recordingMemoryGrowth 0.50 MB (limit under 20 MB) PASS
+==> result bundle: <worktree>/.derivedData/perf-smoke-20261220-200644.xcresult
+==> stopping leftover testmanagerd in <simulator> (pid 80664 )
+exit=1
