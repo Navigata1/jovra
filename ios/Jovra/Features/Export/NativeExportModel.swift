@@ -321,6 +321,9 @@ final class NativeExportModel {
             let outcome: Result<Bool, Error>
             do { outcome = .success(try await work()) } catch { outcome = .failure(error) }
             guard let self, self.generation == token, !Task.isCancelled else { return }
+            // The export list is reloaded before the save reads as finished, so a finished save always lists itself.
+            await self.refreshCurrentVersion()
+            guard self.generation == token, !Task.isCancelled else { return }
             self.running = nil
             self.activity = nil
             switch outcome {
@@ -328,7 +331,6 @@ final class NativeExportModel {
             case .success(false): self.notice = String(localized: "Nothing was saved.", table: "Export")
             case .failure(let error): self.error = Self.message(for: error, activity: next)
             }
-            await self.refreshCurrentVersion()
         }
     }
 
