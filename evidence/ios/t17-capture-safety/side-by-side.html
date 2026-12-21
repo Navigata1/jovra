@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side by side: t17-capture-safety</title>
+<style>
+  body { font: 15px/1.45 -apple-system, system-ui, sans-serif; margin: 24px; color: #182F29; background: #F4F1E8; }
+  .pair { display: flex; gap: 24px; flex-wrap: wrap; }
+  figure { margin: 0; } img { max-height: 720px; max-width: 100%; border: 1px solid #DCD7CA; border-radius: 12px; }
+  section { margin-bottom: 40px; } .review { background: #FBFAF6; padding: 8px 12px; border-radius: 8px; }
+</style></head><body>
+<h1>Side by side: t17-capture-safety</h1>
+<p>References are AI-generated rasters: they guide layout, rhythm, palette and hierarchy; the written spec wins.</p>
+
+  <section>
+    <h2>Screen 05 · s05-ax5-camera-denied-actions</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/05-court-calibration.png" alt="Reference 05"><figcaption>Reference: 05-court-calibration.png</figcaption></figure>
+      <figure><img src="s05-ax5-camera-denied-actions.jpg" alt="Simulator s05-ax5-camera-denied-actions"><figcaption>Simulator: s05-ax5-camera-denied-actions.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (T17 agent) — AX5 scrolled: both actions wrap to two lines and stay full-width 44 pt+ targets, no clipping</p>
+  </section>
+  <section>
+    <h2>Screen 05 · s05-ax5-camera-denied</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/05-court-calibration.png" alt="Reference 05"><figcaption>Reference: 05-court-calibration.png</figcaption></figure>
+      <figure><img src="s05-ax5-camera-denied.jpg" alt="Simulator s05-ax5-camera-denied"><figcaption>Simulator: s05-ax5-camera-denied.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (T17 agent) — AX5: title and body wrap without truncation inside the scrolling column; close button and lockup keep their place as in reference 05</p>
+  </section>
+  <section>
+    <h2>Screen 05 · s05-dark-camera-denied</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/05-court-calibration.png" alt="Reference 05"><figcaption>Reference: 05-court-calibration.png</figcaption></figure>
+      <figure><img src="s05-dark-camera-denied.jpg" alt="Simulator s05-dark-camera-denied"><figcaption>Simulator: s05-dark-camera-denied.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (T17 agent) — S05 &quot;Camera denied&quot; row: dark StateCard replaces the preview; body, &quot;Open iOS Settings&quot; and &quot;Import a video&quot; match the spec copy; title uses the release-plan wording &quot;Camera access is needed to record&quot; (founder question in the PR); forest surface, cream primary and outlined secondary match reference 05 tokens</p>
+  </section>
+  <section>
+    <h2>Screen 05 · s05-dark-camera-restricted</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/05-court-calibration.png" alt="Reference 05"><figcaption>Reference: 05-court-calibration.png</figcaption></figure>
+      <figure><img src="s05-dark-camera-restricted.jpg" alt="Simulator s05-dark-camera-restricted"><figcaption>Simulator: s05-dark-camera-restricted.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (T17 agent) — S05 restricted row: &quot;Camera access is restricted on this iPhone&quot;, no Settings button, &quot;Import a video&quot; is the only action; same card tokens as reference 05</p>
+  </section>
+  <section>
+    <h2>Screen 05 · s05-light-camera-denied</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/05-court-calibration.png" alt="Reference 05"><figcaption>Reference: 05-court-calibration.png</figcaption></figure>
+      <figure><img src="s05-light-camera-denied.jpg" alt="Simulator s05-light-camera-denied"><figcaption>Simulator: s05-light-camera-denied.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (T17 agent) — capture is dark-only by spec, so the light-appearance run renders the same dark card as reference 05; nothing flips to light</p>
+  </section>
+  <section>
+    <h2>Screen 06 · s06-ax5-held-link-paused</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/06-live-capture.png" alt="Reference 06"><figcaption>Reference: 06-live-capture.png</figcaption></figure>
+      <figure><img src="s06-ax5-held-link-paused.jpg" alt="Simulator s06-ax5-held-link-paused"><figcaption>Simulator: s06-ax5-held-link-paused.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (T17 agent) — AX5 while paused: title and message wrap without clipping, the sheet scrolls to the actions (checked by the UI test&#x27;s audit and hit-target pass)</p>
+  </section>
+  <section>
+    <h2>Screen 06 · s06-dark-held-link</h2>
+    <div class="pair">
+      <figure><img src="../../../design-reference/screens/06-live-capture.png" alt="Reference 06"><figcaption>Reference: 06-live-capture.png</figcaption></figure>
+      <figure><img src="s06-dark-held-link.jpg" alt="Simulator s06-dark-held-link"><figcaption>Simulator: s06-dark-held-link.jpg</figcaption></figure>
+    </div>
+    <p class="review"><strong>Reviewer:</strong> Claude (T17 agent) — S06 recording, a deep link arrived: decision sheet uses the existing capture sheet style (forest surface, cream &quot;Stop and save&quot;, outlined &quot;Keep recording&quot;) consistent with reference 06&#x27;s bottom panel; copy states what happened and both choices</p>
+  </section>
+</body></html>
