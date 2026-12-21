@@ -1,0 +1,27 @@
+==> seeded: 200 ms sleep at the top of ScoringEngine.fold
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at <worktree>/ios/Jovra.xcodeproj
+Writing result bundle at path:
+	<worktree>/.derivedData/perf-negative-fold-20261220-195804.xcresult
+Failing tests:
+	RefoldPerformanceTests.testRefoldingThe124PointSampleTakesAtMost50ms()
+** TEST FAILED **
+Testing started
+Test class                         passed  failed  skipped  expected
+JovraTests/RefoldPerformanceTests       0       1        0         0
+Total: 0 passed, 1 failed, 0 skipped, 0 expected failure(s) in 1 classes (xcresult summary: 0 passed, 1 failed, 0 skipped; result Failed)
+FAILED RefoldPerformanceTests/testRefoldingThe124PointSampleTakesAtMost50ms(): XCTAssertTrue failed - PERF refold 205.27 ms (limit at most 50 ms) FAIL
+Device: <simulator> <simulator> (iPhone 17 Pro, iOS Simulator 27.2)
+Result bundle: <worktree>/.derivedData/perf-negative-fold-20261220-195804.xcresult
+INCOMPLETE TEST RESULT: require a Passed receipt with executed, recognized test cases.
+Device: iPhone 17 Pro, iOS Simulator 27.2 (24B8117)
+PERF coldLaunch no value s (limit at most 1.5 s) NOT RUN
+PERF refold 205.27 ms (limit at most 50 ms) FAIL
+PERF replaySeekP95 no value ms (limit at most 200 ms) NOT RUN
+PERF libraryScrollHitchRatio no value ms/s (limit at most 5 ms/s) NOT RUN
+PERF recordingPeakMemory no value MB (limit at most 300 MB) NOT RUN
+PERF recordingMemoryGrowth no value MB (limit under 20 MB) NOT RUN
+==> stopping leftover testmanagerd in <simulator> (pid 67731 )
+==> negative control OK: the seeded fold failed the refold threshold (source restored)

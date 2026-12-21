@@ -1,0 +1,35 @@
+{
+  "note": "T62 fixed performance thresholds (issue #64). Change only with lead approval. Read by JovraTests (PerformanceBudget) and scripts/ios/perf-check.py.",
+  "metrics": {
+    "coldLaunch": {
+      "limit": 1.5, "unit": "s", "bound": "atMost",
+      "statistic": "average of the measured iterations of XCTApplicationLaunchMetric (Duration (AppLaunch))",
+      "test": "JovraUITests/PerformanceSmokeUITests/testColdLaunch"
+    },
+    "refold": {
+      "limit": 50, "unit": "ms", "bound": "atMost",
+      "statistic": "mean of 10 measured refolds of the 124-point sample (fold + stats + replay point index), warm-up excluded",
+      "test": "JovraTests/RefoldPerformanceTests/testRefoldingThe124PointSampleTakesAtMost50ms"
+    },
+    "replaySeekP95": {
+      "limit": 200, "unit": "ms", "bound": "atMost",
+      "statistic": "nearest-rank p95 of 100 seeded exact seeks on the sample match video, each verified at its frame",
+      "test": "JovraTests/ReplaySeekPerformanceTests/testSeekToFrameP95IsAtMost200ms"
+    },
+    "libraryScrollHitchRatio": {
+      "limit": 5, "unit": "ms/s", "bound": "atMost",
+      "statistic": "average Hitch Time Ratio of XCTOSSignpostMetric.scrollDecelerationMetric over the measured iterations; XCTest records it on a device only, so a simulator run reports it device-pending",
+      "test": "JovraUITests/PerformanceSmokeUITests/testScrollingTheLibraryOf200Sessions"
+    },
+    "recordingPeakMemory": {
+      "limit": 300, "unit": "MB", "bound": "atMost",
+      "statistic": "largest phys_footprint sample (every 5 s) during a 30-minute fixture-camera recording",
+      "test": "JovraTests/RecordingMemoryPerformanceTests/testThirtyMinuteFixtureRecordingMemory"
+    },
+    "recordingMemoryGrowth": {
+      "limit": 20, "unit": "MB", "bound": "under",
+      "statistic": "median phys_footprint in the minute ending at 30:00 minus the median in the minute starting at 5:00",
+      "test": "JovraTests/RecordingMemoryPerformanceTests/testThirtyMinuteFixtureRecordingMemory"
+    }
+  }
+}
