@@ -91,6 +91,8 @@ final class ReplayCorrectionTests: XCTestCase {
                       "rally-only playback is off, so the timeline has no decorations")
         XCTAssertTrue(ReplayToolbarPresenters.additional.isEmpty)
         XCTAssertNil(ReplayTransportSlot(context: context).body as? RallyOnlyToggle, "no player, no Rally only disc")
+        XCTAssertTrue(ReplayTransportSlotDetail(context: context).body is RallyOnlyCard,
+                      "the rally-only card shows itself only when it has something to say")
         XCTAssertTrue(ReplayVideoOverlay(context: context).body is EmptyView)
         struct GapChips: ReplayTimelineDecoration {
             func items(for context: ReplayContext, durationMs: Int) -> [ReplayTimelineDecorationItem] {

@@ -9,7 +9,8 @@ struct ReplayTimelineDecorationItem: Identifiable, Equatable, Sendable {
         case chip(String)
         /// A tinted band from `startMs` to `endMs`.
         case range
-        /// Time rally-only playback skips: a muted band from `startMs` to `endMs`.
+        /// Time a cut of the video skips (rally-only playback, N7): a muted band from `startMs` to `endMs`, in the
+        /// accent colour while `isActive`.
         case skipped
     }
 
