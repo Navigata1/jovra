@@ -84,5 +84,20 @@ enum HomeTestFixtures {
 
     static let chicago = TimeZone(identifier: "America/Chicago")!
 
+    /// `count` of the player's own copies of the Oct 6 "Jon vs Alex" match, two a day (13:00 and 16:00 in Chicago)
+    /// on the days ending Oct 6, 2026, newest first in the array's order of creation. A large library for Home.
+    static func ownMatches(count: Int) throws -> [SessionDocument] {
+        let template = try jonVsAlex()
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let lastDay = utc.date(from: DateComponents(year: 2026, month: 10, day: 6))!
+        let formatter = ISO8601DateFormatter()
+        return (0..<count).map { index in
+            let day = utc.date(byAdding: .day, value: -(index / 2), to: lastDay)!
+            let start = utc.date(byAdding: .hour, value: index.isMultiple(of: 2) ? 18 : 21, to: day)!
+            return real(template, id: "home-own-\(index)", startedAt: formatter.string(from: start))
+        }
+    }
+
     enum FixtureError: Error { case missing(String) }
 }

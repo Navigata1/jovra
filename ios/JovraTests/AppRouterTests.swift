@@ -76,19 +76,38 @@ struct AppRouterTests {
 
     @Test("every placeholder lives in its owning feature folder and names its ticket")
     func placeholderFiles() throws {
-        let appSources = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Jovra")
         for destination in AppDestination.catalog {
             let info = destination.info
-            let url = appSources.appendingPathComponent(info.file)
-            let source = try String(contentsOf: url, encoding: .utf8)
+            let source = try Self.source(of: info)
             if info.isPlaceholder {
                 #expect(info.file.hasPrefix("Features/"), "\(info.launchName) renders from a feature folder")
                 #expect(source.contains("handed to \(info.ticket)"), "\(info.file) names \(info.ticket)")
-                #expect(source.contains("RoutePlaceholder("), "\(info.file) is still the placeholder")
+                #expect(Self.placeholderMarkers.contains { source.contains($0) }, "\(info.file) is still the placeholder")
             }
         }
+    }
+
+    /// The Release gate (W1-03) reads `isPlaceholder`, so a stale flag would hide a finished screen or ship a
+    /// placeholder. A ticket that replaces its placeholder flips the catalog entry (or the view's own
+    /// `isPlaceholder`) in the same change, and every entry point comes back without edits.
+    @Test("a catalog entry is a placeholder exactly while its file still renders one")
+    func placeholderFlagsMatchTheSources() throws {
+        for destination in AppDestination.catalog where destination.info.file.hasPrefix("Features/") {
+            let info = destination.info
+            let source = try Self.source(of: info)
+            let rendersPlaceholder = Self.placeholderMarkers.contains { source.contains($0) }
+            #expect(info.isPlaceholder == rendersPlaceholder,
+                    "\(info.launchName): isPlaceholder is \(info.isPlaceholder) but \(info.file) \(rendersPlaceholder ? "still renders" : "no longer renders") a placeholder")
+        }
+    }
+
+    private static let placeholderMarkers = ["RoutePlaceholder(", "ComingLaterCard("]
+
+    private static func source(of info: RouteInfo) throws -> String {
+        let appSources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Jovra")
+        return try String(contentsOf: appSources.appendingPathComponent(info.file), encoding: .utf8)
     }
 
     // MARK: Full-screen routes, sheets, pushes and the pre-shell

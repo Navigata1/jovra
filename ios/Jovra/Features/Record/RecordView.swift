@@ -18,10 +18,12 @@ struct RecordView: View {
             SetupRowGroup {
                 playersRow(setup)
                 if setup.mode.isMatch { scoringRow(setup) }
-                GearRowSlot()
+                // The gear and consent rows lead to Racket Vault and recording rules; a Release build leaves
+                // them out until those screens are real (W1-03).
+                if router.allows(.push(.profile(.racketVault))) { GearRowSlot() }
                 cameraRow
                 microphoneRow
-                ConsentRowSlot()
+                if router.allows(.push(.profile(.recordingRules))) { ConsentRowSlot() }
                 if !setup.mode.isMatch { cameraAngleRow(setup) }
             }
             PreflightStrip(checks: store.preflight)
@@ -38,7 +40,10 @@ struct RecordView: View {
             actions(ready: setup.isReady)
         }
         .jovraHaptic(.selection, trigger: setup.mode)
-        .task { await refresh() }
+        .task {
+            store.restrict(to: router.availability)
+            await refresh()
+        }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await refresh() } } }
     }
 
@@ -56,7 +61,7 @@ struct RecordView: View {
 
     private func modes(selected: SessionSetup.Mode) -> some View {
         VStack(alignment: .leading, spacing: Space.x1 + Space.half) {
-            let all = SessionSetup.Mode.allCases
+            let all = router.availability.sessionModes
             ForEach(Array(all.enumerated()), id: \.element) { index, mode in
                 ModeRow(mode: mode, isSelected: mode == selected, position: index + 1, count: all.count) {
                     store.select(mode)

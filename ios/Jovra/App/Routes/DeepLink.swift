@@ -52,6 +52,19 @@ enum DeepLink: Equatable, Sendable {
         }
     }
 
+    /// Whether this build offers what the link opens. A Release build drops recording links for modes
+    /// capture cannot record yet and Share Pack links while Share Pack is a placeholder (W1-03).
+    func isAvailable(in availability: RouteAvailability) -> Bool {
+        switch self {
+        case .startRecording(let kind):
+            availability.allows(.fullScreen(.capture(SessionSetupDraft(kind: kind))))
+        case .showLastMatch:
+            true
+        case .sharePack(let session):
+            availability.allows(.sheet(.sharePack(session)))
+        }
+    }
+
     /// The routes this link opens, given the library now.
     func destinations(sessions: any SessionLookup) async -> [AppDestination] {
         switch self {

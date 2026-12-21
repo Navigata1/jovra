@@ -10,7 +10,8 @@ struct PointCard: View {
     var isSample: Bool
     var isWorking: Bool
     var onWinner: (Side) -> Void
-    var onEdit: () -> Void
+    /// Nil while this build has no point editor (W1-03): the card then offers Save clip alone.
+    var onEdit: (() -> Void)?
     var onSaveClip: () -> Void
 
     @State private var showsDetails = false
@@ -125,11 +126,13 @@ struct PointCard: View {
             ? AnyLayout(VStackLayout(spacing: Space.x1))
             : AnyLayout(HStackLayout(spacing: Space.x1 + Space.half))
         return layout {
-            Button(action: onEdit) {
-                Label { Text("Edit point", tableName: "Replay") } icon: { Image(systemName: "pencil") }
+            if let onEdit {
+                Button(action: onEdit) {
+                    Label { Text("Edit point", tableName: "Replay") } icon: { Image(systemName: "pencil") }
+                }
+                .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
+                .accessibilityIdentifier("replay.editPoint")
             }
-            .buttonStyle(JovraButtonStyle(kind: .secondary, fullWidth: true))
-            .accessibilityIdentifier("replay.editPoint")
             Button(action: onSaveClip) {
                 Label { Text("Save clip", tableName: "Replay") } icon: { Image(systemName: "square.and.arrow.up") }
             }
