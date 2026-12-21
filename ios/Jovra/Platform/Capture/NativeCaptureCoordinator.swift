@@ -179,10 +179,16 @@ final class NativeCaptureCoordinator {
     /// happens on the way. A save that fails leaves `stopFailure` set and the journal and every closed segment
     /// on disk for the next launch's recovery scan; this is not a substitute for the hardware endurance gate.
     func leaveScreen() async throws {
-        defer {
-            await source.stop()
-            subscription.task?.cancel()
-        }
+        let outcome: Result<Void, any Error>
+        do { outcome = .success(try await saveLiveRecording()) } catch { outcome = .failure(error) }
+        // The one exit, saved or not. Not a `defer`: the Swift in CI's Xcode 16.4 refuses `await` inside one.
+        await source.stop()
+        subscription.task?.cancel()
+        try outcome.get()
+    }
+
+    /// Stops and saves a recording that is still running or paused; anything else has nothing to save.
+    private func saveLiveRecording() async throws {
         await settle()
         guard sessionID != nil, savedRecording == nil, !isDeleted,
               status?.phase == .recording || status?.phase == .paused else { return }
