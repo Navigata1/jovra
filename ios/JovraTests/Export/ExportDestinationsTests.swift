@@ -142,6 +142,32 @@ final class ExportDestinationsTests: XCTestCase {
         model.cancelLargeClip()
     }
 
+    /// The alert clears its binding as it closes, before the confirm button's Task runs: the answer taken in the
+    /// button's action must survive that.
+    @MainActor
+    func testAYesTakenBeforeTheAlertClosesSurvivesItsCancel() async throws {
+        let (library, id, root) = try await capturedSession()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let photos = RecordingPhotos()
+        let model = NativeExportModel(largeClipBytes: 1)
+        await model.open(library: library, session: id)
+        model.saveClip(to: .photos, destinations: .init(photos: photos, files: RecordingFiles(outcome: .saved)),
+                       permissions: FakePermissionsCenter(states: [.photosAdd: .authorized]))
+        let answer = model.acceptLargeClip()
+        XCTAssertEqual(answer?.action, .save(.photos))
+        model.cancelLargeClip() // the alert's binding, as it closes
+        await model.perform(answer)
+        try await settle(model)
+        XCTAssertEqual(model.notice, "Clip added to Photos.")
+        XCTAssertEqual(photos.added.count, 1)
+
+        await model.export()
+        let keep = model.acceptLargeClip()
+        model.cancelLargeClip()
+        await model.perform(keep)
+        XCTAssertNotNil(model.package, "Create anyway writes the clip")
+    }
+
     @MainActor
     func testDeniedPhotosRecordsNothingAndPointsToSettingsOrFiles() async throws {
         let (library, id, root) = try await capturedSession()

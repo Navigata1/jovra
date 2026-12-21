@@ -77,8 +77,8 @@ struct ClipExportSheet: View {
         .onDisappear { model.cancelRunningSave(becauseJOVRAClosed: false) }
         .alert(String(localized: "Large clip", table: "Export"), isPresented: Binding(
             get: { model.awaitingLargeClipConfirmation }, set: { if !$0 { model.cancelLargeClip() } })) {
-            Button(largeClipConfirmTitle) { Task { await model.confirmLargeClip() } }
-                .accessibilityIdentifier("export.large.confirm")
+            // Taken now: the alert's binding cancels the question as it closes, before the Task runs.
+            Button(largeClipConfirmTitle) { let answer = model.acceptLargeClip(); Task { await model.perform(answer) } }
             Button(String(localized: "Cancel", table: "Export"), role: .cancel) { model.cancelLargeClip() }
         } message: {
             Text(verbatim: largeClipMessage)

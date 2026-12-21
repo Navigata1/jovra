@@ -179,19 +179,34 @@ final class NativeExportModel {
         await write()
     }
 
-    /// The player said yes to a large clip: it goes where it was headed.
-    func confirmLargeClip() async {
-        guard let action = pendingLargeClip else { return }
-        let delivery = pendingDelivery
+    /// The player's yes to a large clip, taken from the alert before it closes.
+    struct LargeClipAnswer {
+        let action: LargeClipAction
+        fileprivate let delivery: (destinations: ExportDestinations, permissions: any PermissionsCenter)?
+    }
+
+    /// Takes the yes at once. The alert clears its binding (`cancelLargeClip`) as it closes, before any `Task` the
+    /// button starts can run, so the answer must be taken synchronously in the button's action.
+    func acceptLargeClip() -> LargeClipAnswer? {
+        guard let action = pendingLargeClip else { return nil }
+        let answer = LargeClipAnswer(action: action, delivery: pendingDelivery)
         cancelLargeClip()
-        switch action {
+        return answer
+    }
+
+    /// The clip goes where it was headed.
+    func perform(_ answer: LargeClipAnswer?) async {
+        guard let answer else { return }
+        switch answer.action {
         case .keepInJOVRA:
             await write()
         case .save(let destination):
-            guard let delivery else { return }
+            guard let delivery = answer.delivery else { return }
             startClipSave(to: destination, destinations: delivery.destinations, permissions: delivery.permissions)
         }
     }
+
+    func confirmLargeClip() async { await perform(acceptLargeClip()) }
 
     func cancelLargeClip() { pendingLargeClip = nil; pendingDelivery = nil }
 
