@@ -186,8 +186,8 @@ strings not already quoted in Layout.
 
 ### S01 Welcome (`welcome`, reference 01)
 
-**Purpose.** First impression and the three ways in: start your own profile, optionally sign in with Apple, or look
-around with sample data. States the ownership promise (P0-18) before anything else is asked.
+**Purpose.** First impression and the two ways in: start your own profile, or look around with sample data (v1 has no
+Sign in with Apple, ADR-0032). States the ownership promise (P0-18) before anything else is asked.
 
 **Route.** Pre-shell root, shown when no player profile exists and the demo has not been chosen. Full screen, no tab
 bar, forest in both appearances. Never shown again once a profile exists (S02 handles edits).
@@ -202,27 +202,29 @@ bar, forest in both appearances. Never shown again once a profile exists (S02 ha
    - Promise line (`Font.jovraCaption`, `.textSecondaryOnEditorial`): "Your videos stay yours. No account needed, no
      hour limits, no ads."
    - "Get started" — `.jovraAccent`, full width.
-   - "Continue with Apple" — system `SignInWithAppleButton(.continue)`, style `.white`, height 52, corner radius 26.
+   - "Continue with Apple" — **not shown in v1** (ADR-0032: `JOVRA_APPLE_SIGN_IN_ENABLED = NO`, no gap where it was).
+     When re-enabled: system `SignInWithAppleButton(.continue)`, style `.white`, height 52, corner radius 26.
    - "Explore a demo" with trailing arrow — plain text button, `.textOnEditorial`, ≥44 pt tall.
 
-**Data bindings.** None on screen. On "Continue with Apple": `ASAuthorizationAppleIDProvider` with scope `.fullName`
+**Data bindings.** None on screen. Only when the button is re-enabled (ADR-0032), on "Continue with Apple": `ASAuthorizationAppleIDProvider` with scope `.fullName`
 only (no email: nothing uses it); the user identifier is stored in Keychain; the given name pre-fills S02.
 
 **States.**
 | State | Treatment |
 |---|---|
 | First launch | As laid out |
+| *The three Sign in with Apple rows below apply only when the button is re-enabled (ADR-0032).* | |
 | Sign in with Apple cancelled | No message; the screen stays as it was |
 | Sign in with Apple failed / offline | Inline **BannerView** (attention) above the buttons: "Sign in with Apple didn't finish. You can continue without an account." The banner never blocks "Get started" |
 | Returning user after reinstall (Apple credential found, no local data) | After sign-in, S02 opens pre-filled if a name is known; a one-time note on S03: "Your sessions live on each iPhone. Restore archived sessions from Google Drive in Profile › Storage." |
 | Demo chosen | Shell opens on Home with sample data and the **DemoBanner** (see S03) |
 
 **Interactions.** "Get started" → S02 at step 2 (step 1 "Account" shows as done, meaning "no account needed"). "Continue
-with Apple" → system sheet → S02 step 2 with the name pre-filled. "Explore a demo" → shell with the sample library and a
+with Apple" (not in v1, ADR-0032) → system sheet → S02 step 2 with the name pre-filled. "Explore a demo" → shell with the sample library and a
 sample profile "Jon" (labelled Sample); the profile is replaced when the user completes S02 later.
 
-**Accessibility.** Order: lockup ("JOVRA Tennis", image), headline (header), subhead, promise, Get started, Continue
-with Apple, Explore a demo. The hero art is hidden. Dynamic Type: the hero shrinks first (minimum 120 pt band at AX
+**Accessibility.** Order: lockup ("JOVRA Tennis", image), headline (header), subhead, promise, Get started, (Continue
+with Apple, not in v1), Explore a demo. The hero art is hidden. Dynamic Type: the hero shrinks first (minimum 120 pt band at AX
 sizes) and the panel scrolls; buttons wrap; the headline never truncates.
 
 **Landscape and iPad.** iPhone landscape: hero art left 45%, panel right 55% (scrolls). iPad: full-bleed hero art with
@@ -1623,7 +1625,8 @@ diagnostics — native grouped settings in JOVRA's palette. No fake permission d
 **Layout** (grouped cards, `SettingsRow` everywhere).
 1. `JovraLockup`; title "Settings", subtitle "Your privacy. Your game."
 2. Profile card: `AvatarInitial` (52), "Jon", subtitle "Apple sign-in" (Apple symbol) or "No account · on this iPhone";
-   chevron → Account sheet (name, Sign in with Apple status, "Sign in with Apple"/"Stop using Apple sign-in").
+   chevron → Account sheet (name, Sign in with Apple status, "Sign in with Apple"/"Stop using Apple sign-in"). In v1
+   Sign in with Apple is off (ADR-0032): the Account row says "No account needed" and no Apple status is shown.
 3. "Recording": "Camera" / "Allowed" (or "Not asked yet", "Off · Turn on to record", "Restricted"); "Microphone" /
    "Optional · Off · Rallies won't be found automatically" (or "Optional · On", "Optional · Not asked yet");
    "Photos" / "Not needed to import" (or "Saving clips · Allowed (add only)", "Saving clips · Off"). Each row → a
@@ -1647,7 +1650,7 @@ diagnostics — native grouped settings in JOVRA's palette. No fake permission d
 
 **Data bindings.** `PermissionsStatus` (AVCaptureDevice auth for video/audio, `PHPhotoLibrary.authorizationStatus(for:
 .addOnly)`), `UserPreferences`, `UnitPreferences`, Sign in with Apple credential state
-(`getCredentialState(forUserID:)`), HealthKit authorization (only after opt-in).
+(`getCredentialState(forUserID:)`; not read in v1, ADR-0032), HealthKit authorization (only after opt-in).
 
 **States** (implementation-states "Settings").
 | State | Treatment |
@@ -2237,7 +2240,7 @@ both resolving to `nil` under Reduce Motion through one helper; haptics `selecti
 
 ## 6. Open questions for the lead
 
-1. **Sign in with Apple has no function in v1.** With no server (D2, ADR-0002) it can only pre-fill a name and store a
+1. **Sign in with Apple has no function in v1.** *Decided 2026-12-20: off for v1, ADR-0032.* With no server (D2, ADR-0002) it can only pre-fill a name and store a
    local identifier, and Apple's token revocation on account deletion needs a server-side client secret (hard rule 5
    forbids one in the client). This spec keeps the button optional and local-only, with "Delete all JOVRA data" plus
    instructions to stop using Apple sign-in in iOS Settings. Recommendation: hide it behind a build flag until a
