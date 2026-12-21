@@ -18,11 +18,17 @@ struct CaptureScreen: View {
     @State private var choices: CaptureSetupChoices
     @State private var coordinator: NativeCaptureCoordinator?
     @State private var cameraExplanation = false
+    /// Set once JOVRA's camera explanation has been shown here, so closing it shows the card, not the sheet again.
+    @State private var cameraExplained = false
+    /// Why the camera cannot record (W2-06): the card that replaces "Preparing your recording".
+    @State private var cameraBlock: CaptureCameraBlock?
     @State private var microphoneExplanation = false
     /// The player's answer to the microphone explanation, once given (or the sheet closed).
     @State private var microphoneAnswer: PermissionState?
     @State private var sheet: CaptureSheet?
     @State private var closeAfterSave = false
+    /// The player chose Stop and save on the held-navigation sheet: once saved, what was held opens.
+    @State private var leaveAfterSave = false
     @State private var failed = false
     @State private var toasts = ToastCenter(announcer: PoliteAnnouncer())
     @State private var keepAwake = CaptureKeepAwake()
@@ -34,6 +40,16 @@ struct CaptureScreen: View {
 
     private var phase: CaptureRoutePhase {
         CaptureRoutePhase(enginePhase: coordinator?.status?.phase, isSaved: coordinator?.savedRecording != nil)
+    }
+
+    /// A recording is running or paused (or between the two): leaving now would abandon it, so the router
+    /// holds every other destination until the player stops and saves or keeps recording (W2-06).
+    private var isRecordingLive: Bool {
+        guard let coordinator, coordinator.sessionID != nil, coordinator.savedRecording == nil, !coordinator.isDeleted else { return false }
+        switch coordinator.status?.phase {
+        case .recording?, .pausing?, .paused?, .stopping?: return true
+        default: return false
+        }
     }
 
     /// A setup from S04 is recorded exactly or not at all: no other mode or format is substituted.
@@ -59,10 +75,10 @@ struct CaptureScreen: View {
         .overlay(alignment: .top) { if sheet == nil { toast } }
         .interactiveDismissDisabled(phase == .recording)
         .task { if choices.isValid { await prepare() } }
-        .sheet(isPresented: $cameraExplanation) {
-            PermissionExplanationSheet(permission: .camera) { decision in
-                if decision == .authorized { Task { await prepare() } }
-            }
+        // However the explanation ends (allowed, refused, Not now or swiped away), the camera is checked
+        // again: recording, or the card that says why it can't (W2-06).
+        .sheet(isPresented: $cameraExplanation, onDismiss: { Task { await prepare() } }) {
+            PermissionExplanationSheet(permission: .camera)
         }
         .sheet(isPresented: $microphoneExplanation, onDismiss: {
             if microphoneAnswer == nil { microphoneAnswer = .notDetermined }
@@ -80,6 +96,17 @@ struct CaptureScreen: View {
             guard let saved else { return }
             PoliteAnnouncer().announce(CaptureRecordingCopy.stopAnnouncement(saved))
         }
+        .onChange(of: isRecordingLive, initial: true) { _, isLive in
+            router.setRecordingLive(isLive)
+            // The recording ended without the player's Stop and save (the engine's own stop): nothing to hold.
+            if !isLive, !leaveAfterSave, !router.heldDestinations.isEmpty {
+                router.dropHeldDestinations()
+                if sheet == .heldNavigation { sheet = nil }
+            }
+        }
+        .onChange(of: router.heldDestinations.count) { _, count in
+            if count > 0, isRecordingLive, sheet == nil { sheet = .heldNavigation }
+        }
         .onChange(of: stopFailure) { _, failure in
             if let failure { toasts.dismiss(); PoliteAnnouncer().announce(CaptureRecordingCopy.stopFailureAnnouncement(failure)) }
         }
@@ -90,12 +117,16 @@ struct CaptureScreen: View {
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active { keepAwake.release() } else { keepAwake.update(for: coordinator?.status?.phase) }
+            // Back from iOS Settings: the camera may be allowed now.
+            if newPhase == .active, cameraBlock != nil { Task { await prepare() } }
             if newPhase == .background, coordinator?.status?.phase == .recording, coordinator?.isWorking == false {
                 perform { try await coordinator?.interrupt(reason: .backgrounded) }
             }
         }
         .onDisappear {
             keepAwake.release()
+            router.dropHeldDestinations()
+            router.setRecordingLive(false)
             Task { try? await coordinator?.leaveScreen() }
         }
     }
@@ -133,6 +164,9 @@ struct CaptureScreen: View {
         } else if case .unavailable = library {
             StateCard(symbol: "externaldrive.badge.exclamationmark", title: String(localized: "Local library unavailable", table: "Capture"),
                       message: String(localized: "Close JOVRA and try again. Your existing videos are not removed.", table: "Capture"))
+        } else if coordinator == nil, let cameraBlock {
+            CaptureCameraAccessCard(block: cameraBlock, allowCamera: { cameraExplanation = true },
+                                    importVideo: { router.show(.push(.sessions(.importVideos))) })
         } else if let coordinator, let saved = coordinator.savedRecording {
             CaptureSavedPhase(recording: saved, isFixture: coordinator.isFixture,
                               seeProcessing: coordinator.sessionID.map { session in { router.present(.processing(session)) } },
@@ -221,6 +255,17 @@ struct CaptureScreen: View {
                     CaptureGapList(gaps: coordinator?.status?.gaps ?? [], ink: .textSecondary)
                 }
             }
+        case .heldNavigation:
+            CaptureDecisionSheet(
+                symbol: "record.circle", title: String(localized: "Finish this recording first?", table: "Capture"),
+                message: String(localized: "JOVRA was asked to open another screen. Stop and save this recording to go there, or keep recording.", table: "Capture"),
+                primary: .init(title: String(localized: "Stop and save", table: "Capture"), identifier: "capture.held.stopAndSave") {
+                    leaveAfterSave = true; sheet = nil; stop()
+                },
+                secondary: .init(title: String(localized: "Keep recording", table: "Capture"), identifier: "capture.held.keepRecording") {
+                    router.dropHeldDestinations(); sheet = nil
+                },
+                identifier: "capture.heldSheet")
         case .editDetails:
             VStack(spacing: 0) {
                 ScrollView {
@@ -247,6 +292,8 @@ struct CaptureScreen: View {
 
     private func sheetDismissed() {
         if choices.isValid { try? coordinator?.updateSeed(choices.seed) }
+        // A destination held while another question was open is asked about once that one is answered.
+        if sheet == nil, !leaveAfterSave, isRecordingLive, !router.heldDestinations.isEmpty { sheet = .heldNavigation }
     }
 
     // MARK: Actions
@@ -266,12 +313,12 @@ struct CaptureScreen: View {
 
     private func prepare() async {
         guard choices.isValid, coordinator == nil, isSupported, case .ready(let library) = library else { return }
+        guard await cameraAllowsRecording() else { return }
         #if targetEnvironment(simulator)
         guard let fixtureURL else { failed = true; return }
         let clock = RealtimeCaptureClock()
         let source: any CaptureSource = FixtureCamera(url: fixtureURL, clock: clock)
         #else
-        guard await permissions.status(of: .camera) == .authorized else { cameraExplanation = true; return }
         let clock = RealtimeCaptureClock()
         let source: any CaptureSource = CameraSource()
         #endif
@@ -283,6 +330,29 @@ struct CaptureScreen: View {
         coordinator = candidate
         do { try await candidate.prepare(seed: choices.seed, preset: preset, microphone: microphone) }
         catch { failed = true }
+    }
+
+    /// Whether the camera lets this screen record now; otherwise shows JOVRA's explanation or the card.
+    /// The microphone plays no part: recording never waits on it (CLAUDE.md rule 3).
+    private func cameraAllowsRecording() async -> Bool {
+        #if targetEnvironment(simulator)
+        let usesFixture = true
+        #else
+        let usesFixture = false
+        #endif
+        let state = await permissions.status(of: .camera)
+        switch CaptureCameraGate(camera: state, explained: cameraExplained, usesFixture: usesFixture) {
+        case .record:
+            cameraBlock = nil
+            return true
+        case .explain:
+            cameraExplained = true
+            cameraExplanation = true
+            return false
+        case .blocked(let block):
+            cameraBlock = block
+            return false
+        }
     }
 
     /// The microphone state to record with, or nil while the explanation is shown. Once the player has
@@ -325,8 +395,13 @@ struct CaptureScreen: View {
 
     private func stop() {
         perform {
-            try await coordinator?.stop()
+            do { try await coordinator?.stop() } catch {
+                // Not saved: the stopped state says what is still on this iPhone, so nothing held opens over it.
+                if leaveAfterSave { leaveAfterSave = false; router.dropHeldDestinations() }
+                throw error
+            }
             if closeAfterSave { router.dismissFullScreen() }
+            else if leaveAfterSave { leaveAfterSave = false; router.releaseHeldDestinations() }
         }
     }
 

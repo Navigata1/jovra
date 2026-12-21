@@ -5,6 +5,8 @@ import SwiftUI
 struct StateCard: View {
     struct Action {
         var title: String
+        /// A stable identifier for UI tests; nil leaves the button without one.
+        var identifier: String? = nil
         var perform: () -> Void
     }
 
@@ -39,6 +41,7 @@ struct StateCard: View {
     private func actionButton(_ action: Action, kind: JovraButtonStyle.Kind) -> some View {
         Button(action.title, action: action.perform)
             .buttonStyle(JovraButtonStyle(kind: kind, fullWidth: true))
+            .accessibilityIdentifier(action.identifier ?? "")
     }
 }
 

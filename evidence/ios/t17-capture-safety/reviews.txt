@@ -1,0 +1,9 @@
+# T17 (W2-06) capture safety. The references show the happy path; these are the auxiliary states that
+# docs/spec/screens.md S05 and S06 describe, so each line compares against the spec row and the reference's tokens.
+s05-dark-camera-denied: Claude (T17 agent) — S05 "Camera denied" row: dark StateCard replaces the preview; body, "Open iOS Settings" and "Import a video" match the spec copy; title uses the release-plan wording "Camera access is needed to record" (founder question in the PR); forest surface, cream primary and outlined secondary match reference 05 tokens
+s05-dark-camera-restricted: Claude (T17 agent) — S05 restricted row: "Camera access is restricted on this iPhone", no Settings button, "Import a video" is the only action; same card tokens as reference 05
+s05-light-camera-denied: Claude (T17 agent) — capture is dark-only by spec, so the light-appearance run renders the same dark card as reference 05; nothing flips to light
+s05-ax5-camera-denied: Claude (T17 agent) — AX5: title and body wrap without truncation inside the scrolling column; close button and lockup keep their place as in reference 05
+s05-ax5-camera-denied-actions: Claude (T17 agent) — AX5 scrolled: both actions wrap to two lines and stay full-width 44 pt+ targets, no clipping
+s06-dark-held-link: Claude (T17 agent) — S06 recording, a deep link arrived: decision sheet uses the existing capture sheet style (forest surface, cream "Stop and save", outlined "Keep recording") consistent with reference 06's bottom panel; copy states what happened and both choices
+s06-ax5-held-link-paused: Claude (T17 agent) — AX5 while paused: title and message wrap without clipping, the sheet scrolls to the actions (checked by the UI test's audit and hit-target pass)

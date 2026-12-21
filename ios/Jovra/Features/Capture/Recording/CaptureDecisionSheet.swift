@@ -72,8 +72,9 @@ extension CaptureDecisionSheet where Detail == EmptyView {
     }
 }
 
-/// The sheets the recording phase presents, one at a time.
+/// The sheets the recording phase presents, one at a time. `heldNavigation` asks before anything opens over
+/// a live recording (W2-06).
 enum CaptureSheet: String, Identifiable {
-    case stopConfirmation, deleteConfirmation, interruption, editDetails
+    case stopConfirmation, deleteConfirmation, interruption, editDetails, heldNavigation
     var id: String { rawValue }
 }

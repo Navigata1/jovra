@@ -23,6 +23,17 @@
         }
       }
     },
+    "Allow camera": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow camera"
+          }
+        }
+      }
+    },
     "Battery %@": {
       "comment": "Capture route (T17)",
       "localizations": {
@@ -74,6 +85,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Best of three sets"
+          }
+        }
+      }
+    },
+    "Camera access is needed to record": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera access is needed to record"
+          }
+        }
+      }
+    },
+    "Camera access is restricted on this iPhone": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera access is restricted on this iPhone"
           }
         }
       }
@@ -199,6 +232,17 @@
         }
       }
     },
+    "Finish this recording first?": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish this recording first?"
+          }
+        }
+      }
+    },
     "First server": {
       "comment": "Bounded singles setup or capture control",
       "localizations": {
@@ -228,6 +272,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gap %@–%@ · %@"
+          }
+        }
+      }
+    },
+    "Import a video": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a video"
           }
         }
       }
@@ -287,6 +342,17 @@
         }
       }
     },
+    "JOVRA records with the camera and saves the video on this iPhone first. You can still import videos you already have.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JOVRA records with the camera and saves the video on this iPhone first. You can still import videos you already have."
+          }
+        }
+      }
+    },
     "JOVRA stopped while recording. Everything it could play back to the end is saved in your library.": {
       "comment": "Capture route (T17)",
       "localizations": {
@@ -294,6 +360,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "JOVRA stopped while recording. Everything it could play back to the end is saved in your library."
+          }
+        }
+      }
+    },
+    "JOVRA was asked to open another screen. Stop and save this recording to go there, or keep recording.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JOVRA was asked to open another screen. Stop and save this recording to go there, or keep recording."
           }
         }
       }
@@ -382,6 +459,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing from this recording was confirmed as saved on this iPhone."
+          }
+        }
+      }
+    },
+    "Open iOS Settings": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open iOS Settings"
           }
         }
       }
@@ -580,6 +668,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Everything up to %@ is saved."
+          }
+        }
+      }
+    },
+    "Screen Time or a profile on this iPhone keeps JOVRA from using the camera, so it can't record. You can still import videos you already have.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Time or a profile on this iPhone keeps JOVRA from using the camera, so it can't record. You can still import videos you already have."
           }
         }
       }
@@ -1030,6 +1129,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try deleting again"
+          }
+        }
+      }
+    },
+    "Turn on Camera for JOVRA in iOS Settings to record. You can still import videos you already have.": {
+      "comment": "Capture route (T17)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Camera for JOVRA in iOS Settings to record. You can still import videos you already have."
           }
         }
       }

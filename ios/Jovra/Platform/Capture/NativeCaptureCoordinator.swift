@@ -174,12 +174,27 @@ final class NativeCaptureCoordinator {
         savedRecording = nil; isDeleted = true; stopFailure = nil
     }
 
-    /// Leaving framing releases the camera. An interrupted active recording is retained by the
-    /// engine's journal; this is not a substitute for the full recovery/hardware acceptance gate.
+    /// Leaving the screen never abandons a recording and never keeps the camera (W2-06): a recording that is
+    /// running or paused is stopped and saved, exactly as Stop does, and the camera is released whatever
+    /// happens on the way. A save that fails leaves `stopFailure` set and the journal and every closed segment
+    /// on disk for the next launch's recovery scan; this is not a substitute for the hardware endurance gate.
     func leaveScreen() async throws {
-        if status?.phase == .recording { try await pause() }
-        await source.stop()
-        subscription.task?.cancel()
+        defer {
+            await source.stop()
+            subscription.task?.cancel()
+        }
+        await settle()
+        guard sessionID != nil, savedRecording == nil, !isDeleted,
+              status?.phase == .recording || status?.phase == .paused else { return }
+        try await stop()
+    }
+
+    /// Waits (briefly) for a transition already in flight, such as a pause, so the stop is not refused.
+    private func settle(timeout: Duration = .seconds(5)) async {
+        let deadline = ContinuousClock.now + timeout
+        while isWorking, ContinuousClock.now < deadline {
+            do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+        }
     }
 
     private func transition(_ action: (CaptureEngine) async throws -> Void) async throws {
