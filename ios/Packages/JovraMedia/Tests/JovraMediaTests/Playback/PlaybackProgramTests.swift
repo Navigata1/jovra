@@ -97,6 +97,12 @@ struct PlaybackProgramTests {
         #expect(!controller.isShowingProgram, "a frame step goes back to the original")
         #expect(controller.currentFrame == 118)
         #expect(try await displayed.code(controller) == 118)
+
+        controller.play()
+        try await waitUntil { controller.programEnds > 1 }
+        #expect(controller.programEnds == 2, "play goes back to the program and plays it out")
+        #expect(controller.isShowingProgram)
+        #expect(controller.currentFrame == 119)
     }
 
     @Test("pausing keeps the program's frame and a seek lands exactly on the original")
