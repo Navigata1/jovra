@@ -316,7 +316,7 @@ struct ReplayScreen: View {
                              onRate: { controller.setRate($0) },
                              onStep: { count in Task { await controller.step(byCount: count) } },
                              onPlayPause: { controller.togglePlayPause() }) {
-                    ReplayTransportSlot(context: context)
+                    ReplayTransportSlot(context: context, playback: playback)
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("transport")

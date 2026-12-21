@@ -440,6 +440,19 @@ actor LocalCaptureLibrary: RecordingSink {
         try await store.correctReviewedWinner(pointID: pointID, winner: winner, for: id.rawValue)
     }
 
+    /// Rally-only playback's settings (T33): the session's rolls, a clip's own rolls and the clips left out.
+    func setRallyRolls(preRollMs: Int, postRollMs: Int, for id: SessionID) async throws -> SessionDocument {
+        try await store.setRallyRolls(preRollMs: preRollMs, postRollMs: postRollMs, for: id.rawValue)
+    }
+
+    func setRallyClipRolls(targetId: String, preRollMs: Int?, postRollMs: Int?, for id: SessionID) async throws -> SessionDocument {
+        try await store.setRallyClipRolls(targetId: targetId, preRollMs: preRollMs, postRollMs: postRollMs, for: id.rawValue)
+    }
+
+    func setRallyClipsExcluded(_ targetIds: [String], excluded: Bool, for id: SessionID) async throws -> SessionDocument {
+        try await store.setRallyClipsExcluded(targetIds, excluded: excluded, for: id.rawValue)
+    }
+
     func exportClip(_ id: SessionID, range: MediaRange, includeAudio: Bool) async throws -> LocalExportPackage {
         try await LocalExportService(store: store).export(sessionID: id.rawValue, range: range, includeAudio: includeAudio)
     }

@@ -1,0 +1,435 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ of %@": {
+      "comment": "VoiceOver: rally-only time kept of the session's length, e.g. 22 minutes of 54",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "comment": "A clip's time in the session and its length with pre-roll and post-roll, e.g. 18:23 · 26.3s",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · Own timing": {
+      "comment": "A clip with its own pre-roll or post-roll: its time, its length and a note, e.g. 18:23 · 26.3s · Own timing",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · Own timing"
+          }
+        }
+      }
+    },
+    "%@, longer": {
+      "comment": "VoiceOver: lengthens a roll by half a second, e.g. After each point, longer",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, longer"
+          }
+        }
+      }
+    },
+    "%@, shorter": {
+      "comment": "VoiceOver: shortens a roll by half a second, e.g. After each point, shorter",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, shorter"
+          }
+        }
+      }
+    },
+    "A clip left out stays in the session and in all footage.": {
+      "comment": "Footer under the rally-only clip list",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A clip left out stays in the session and in all footage."
+          }
+        }
+      }
+    },
+    "After each point": {
+      "comment": "Post-roll: video kept after each point",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After each point"
+          }
+        }
+      }
+    },
+    "After point %@": {
+      "comment": "One clip's post-roll: video kept after that point, e.g. After point 42",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After point %@"
+          }
+        }
+      }
+    },
+    "After this mark": {
+      "comment": "One clip's post-roll, around a mark",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After this mark"
+          }
+        }
+      }
+    },
+    "Before each point": {
+      "comment": "Pre-roll: video kept before each point",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before each point"
+          }
+        }
+      }
+    },
+    "Before point %@": {
+      "comment": "One clip's pre-roll: video kept before that point, e.g. Before point 42",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before point %@"
+          }
+        }
+      }
+    },
+    "Before this mark": {
+      "comment": "One clip's pre-roll, around a mark",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before this mark"
+          }
+        }
+      }
+    },
+    "Clips": {
+      "comment": "Section header: the clips rally-only playback cuts",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clips"
+          }
+        }
+      }
+    },
+    "Clips and timing": {
+      "comment": "Button and sheet title: rally-only clips and pre-roll and post-roll",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clips and timing"
+          }
+        }
+      }
+    },
+    "Couldn't save that change. Your video and points are unchanged.": {
+      "comment": "Rally-only settings could not be saved",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save that change. Your video and points are unchanged."
+          }
+        }
+      }
+    },
+    "Done": {
+      "comment": "Closes the rally-only clips and timing sheet",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "Every clip is left out of rally-only playback. Choose the points to keep.": {
+      "comment": "Rally-only card when every clip is unticked",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every clip is left out of rally-only playback. Choose the points to keep."
+          }
+        }
+      }
+    },
+    "From rally finding · Needs review": {
+      "comment": "Source badge: rally-only cuts come from rallies found by sound, not yet reviewed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From rally finding · Needs review"
+          }
+        }
+      }
+    },
+    "From your marks": {
+      "comment": "Source badge: rally-only cuts come from the player's own points and marks",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From your marks"
+          }
+        }
+      }
+    },
+    "Mark": {
+      "comment": "A clip cut around a mark no point covers",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark"
+          }
+        }
+      }
+    },
+    "Mark points to watch rallies only": {
+      "comment": "Rally only is unavailable: the session has no points or marks to cut around",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark points to watch rallies only"
+          }
+        }
+      }
+    },
+    "Off": {
+      "comment": "VoiceOver: the Rally only toggle when off",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "On, %@": {
+      "comment": "VoiceOver: the Rally only toggle when on, e.g. On, 22 minutes of 54",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On, %@"
+          }
+        }
+      }
+    },
+    "Open a clip's timing to give that point its own before and after, up to 10 seconds.": {
+      "comment": "Footer under the rally-only clip list: each clip can have its own pre-roll and post-roll",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a clip's timing to give that point its own before and after, up to 10 seconds."
+          }
+        }
+      }
+    },
+    "Point %@": {
+      "comment": "A clip cut around a point",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point %@"
+          }
+        }
+      }
+    },
+    "Rally only": {
+      "comment": "Transport toggle: play only the points, skipping the time between them",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally only"
+          }
+        }
+      }
+    },
+    "Rally only needs a video with a steady frame rate. This one changes as it plays.": {
+      "comment": "Rally only is unavailable: the video plays on the plain player, which cannot play a cut",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally only needs a video with a steady frame rate. This one changes as it plays."
+          }
+        }
+      }
+    },
+    "Rally only · %@ of %@": {
+      "comment": "Rally-only caption: time kept of the session's length, e.g. Rally only · 22 min of 54",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally only · %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "Rally only, %@": {
+      "comment": "VoiceOver: the rally-only caption, e.g. Rally only, 22 minutes of 54",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally only, %@"
+          }
+        }
+      }
+    },
+    "Saved with this session. Changing it never edits the video.": {
+      "comment": "Footer under rally-only timing",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved with this session. Changing it never edits the video."
+          }
+        }
+      }
+    },
+    "Select all": {
+      "comment": "Button: keep every clip in rally-only playback",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select all"
+          }
+        }
+      }
+    },
+    "Select none": {
+      "comment": "Button: leave every clip out of rally-only playback",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select none"
+          }
+        }
+      }
+    },
+    "Show all footage": {
+      "comment": "Button: turn rally-only playback off and play the whole video",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all footage"
+          }
+        }
+      }
+    },
+    "Showing %@": {
+      "comment": "A skipped stretch that is playing now, e.g. Showing 0:42",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing %@"
+          }
+        }
+      }
+    },
+    "Skipped %@, show": {
+      "comment": "VoiceOver: a skipped stretch on the timeline; activating it plays that stretch once",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped %@, show"
+          }
+        }
+      }
+    },
+    "Timing": {
+      "comment": "Section header: rally-only pre-roll and post-roll",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timing"
+          }
+        }
+      }
+    },
+    "Timing for point %@": {
+      "comment": "Button: show one clip's own pre-roll and post-roll, e.g. Timing for point 42",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timing for point %@"
+          }
+        }
+      }
+    },
+    "Timing for this mark": {
+      "comment": "Button: show the pre-roll and post-roll of a clip cut around a mark",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timing for this mark"
+          }
+        }
+      }
+    },
+    "Unavailable": {
+      "comment": "VoiceOver: the Rally only toggle when the session has nothing to cut around",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
