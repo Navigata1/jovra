@@ -287,6 +287,17 @@
         }
       }
     },
+    "Rally only needs a video with a steady frame rate. This one changes as it plays.": {
+      "comment": "Rally only is unavailable: the video plays on the plain player, which cannot play a cut",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rally only needs a video with a steady frame rate. This one changes as it plays."
+          }
+        }
+      }
+    },
     "Rally only · %@ of %@": {
       "comment": "Rally-only caption: time kept of the session's length, e.g. Rally only · 22 min of 54",
       "localizations": {

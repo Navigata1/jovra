@@ -111,6 +111,12 @@ enum RallyOnlyText {
 
     static var unavailable: String { String(localized: "Mark points to watch rallies only", table: "Replay.RallyOnly") }
 
+    /// The plain player Replay uses for a video whose frame rate changes as it plays cannot play a cut.
+    static var unsteadyVideo: String {
+        String(localized: "Rally only needs a video with a steady frame rate. This one changes as it plays.",
+               table: "Replay.RallyOnly")
+    }
+
     /// "Rally only · 22 min of 54".
     static func caption(_ plan: RallyOnlyPlan) -> String {
         if plan.durationMs >= minutesFrom {

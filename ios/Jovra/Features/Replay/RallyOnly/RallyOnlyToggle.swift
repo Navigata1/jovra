@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The transport's fifth disc on Replay (screens.md S10 §5, N7): Rally only. On, the video plays each point with
-/// its pre-roll and post-roll and moves over the time between; off, it plays all footage. A session with nothing
-/// to cut around shows the disc dimmed, and tapping it says why.
+/// The transport's fifth disc on Replay (screens.md S10 §5, N7): Rally only. On, the player plays a
+/// `RallyComposition` of each point with its pre-roll and post-roll; off, it plays all footage. A session with
+/// nothing to cut around, or a video that cannot play a cut, shows the disc dimmed, and tapping it says why.
 struct RallyOnlyToggle: View {
     var session: SessionID
     var playback: ReplayPlaybackModel
@@ -22,13 +22,13 @@ struct RallyOnlyToggle: View {
         Button(action: tap) {
             Image(systemName: "timeline.selection")
                 .font(.title3.weight(.semibold))
-                .opacity(model.isAvailable || !model.hasLoaded ? 1 : 0.4)
+                .opacity(canTurnOn || !model.hasLoaded ? 1 : 0.4)
                 .transportDisc(.secondary, isSelected: model.isOn)
         }
         .buttonStyle(TransportPressStyle())
         .disabled(!model.hasLoaded)
         .popover(isPresented: $explainsUnavailable) {
-            Text(verbatim: RallyOnlyText.unavailable)
+            Text(verbatim: unavailableReason)
                 .font(.subheadline)
                 .foregroundStyle(.jovra(.textPrimary))
                 .fixedSize(horizontal: false, vertical: true)
@@ -39,7 +39,7 @@ struct RallyOnlyToggle: View {
         }
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityValue(Text(verbatim: spokenValue))
-        .accessibilityHint(model.isAvailable ? Text(verbatim: "") : Text(verbatim: RallyOnlyText.unavailable))
+        .accessibilityHint(canTurnOn ? Text(verbatim: "") : Text(verbatim: unavailableReason))
         .accessibilityAddTraits(.isToggle)
         .accessibilityShowsLargeContentViewer { Label(title, systemImage: "timeline.selection") }
         .accessibilityIdentifier("transport.rallyOnly")
@@ -56,12 +56,18 @@ struct RallyOnlyToggle: View {
             return String(localized: "On, \(length)", table: "Replay.RallyOnly",
                           comment: "VoiceOver: the Rally only toggle when on, e.g. On, 22 minutes of 54")
         }
-        if model.hasLoaded, !model.isAvailable { return String(localized: "Unavailable", table: "Replay.RallyOnly") }
+        if model.hasLoaded, !canTurnOn { return String(localized: "Unavailable", table: "Replay.RallyOnly") }
         return String(localized: "Off", table: "Replay.RallyOnly")
     }
 
+    private var canTurnOn: Bool { model.isAvailable && model.playsCuts }
+
+    private var unavailableReason: String {
+        model.playsCuts ? RallyOnlyText.unavailable : RallyOnlyText.unsteadyVideo
+    }
+
     private func tap() {
-        guard model.isAvailable || model.isOn else {
+        guard canTurnOn || model.isOn else {
             explainsUnavailable = true
             return
         }

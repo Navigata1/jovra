@@ -1,15 +1,34 @@
 import JovraCore
+import JovraMedia
 import Observation
+
+/// The original Replay has open on its frame-accurate player, and the session time it covers.
+struct RallyOnlyOriginal: Equatable {
+    var id: ObjectIdentifier
+    var sessionStartMs: Int
+    var sessionEndMs: Int
+}
 
 /// The player rally-only playback drives: Replay's own playback model, in session milliseconds.
 @MainActor
 protocol RallyOnlyPlayer: AnyObject {
     var currentSessionMs: Int { get }
     var isPlayingVideo: Bool { get }
+    /// False on the plain player Replay falls back to for a video whose frame rate changes as it plays: that player
+    /// cannot play a cut.
+    var playsCuts: Bool { get }
+    /// The original open on the frame-accurate player; nil while loading, in a recording gap or on the plain player.
+    var openedOriginal: RallyOnlyOriginal? { get }
+    /// How many times a cut has played to its end on the opened original.
+    var cutEnds: Int { get }
     /// Moves to a session time and leaves the video paused there.
     func seek(toSessionMs time: Int) async
     func playVideo()
     func pause()
+    /// Cuts the plan's ranges from the opened original into a `RallyComposition`; nil when none of them is in it.
+    func makeCut(_ plan: RallyOnlyPlan) async -> PlaybackProgram?
+    /// Plays `cut` in place of the full video (nil: the full video), carrying on playing if the video was playing.
+    func useCut(_ cut: PlaybackProgram?)
 }
 
 extension ReplayPlaybackModel: RallyOnlyPlayer {
@@ -18,9 +37,31 @@ extension ReplayPlaybackModel: RallyOnlyPlayer {
         return (fallbackPlayer?.rate ?? 0) != 0
     }
 
+    var playsCuts: Bool { fallbackPlayer == nil }
+
+    var openedOriginal: RallyOnlyOriginal? {
+        guard state == .ready, let controller else { return nil }
+        let length = Int((controller.duration.seconds * 1_000).rounded(.down))
+        return RallyOnlyOriginal(id: ObjectIdentifier(controller), sessionStartMs: sessionOffsetMs,
+                                 sessionEndMs: sessionOffsetMs + length)
+    }
+
+    var cutEnds: Int { controller?.programEnds ?? 0 }
+
     func playVideo() {
         if let controller { controller.play() } else { fallbackPlayer?.play() }
     }
+
+    func makeCut(_ plan: RallyOnlyPlan) async -> PlaybackProgram? {
+        guard let controller else { return nil }
+        let offset = sessionOffsetMs
+        let source = RallySource(url: controller.url, sessionStartMs: offset)
+        guard let rally = try? await RallyComposition.build(plan: plan, sources: [source]),
+              self.controller === controller else { return nil }
+        return await controller.program(from: rally, sessionOffsetMs: offset)
+    }
+
+    func useCut(_ cut: PlaybackProgram?) { controller?.setProgram(cut) }
 }
 
 /// Where rally-only settings are read and saved: the local library, or a fake in tests.
@@ -33,33 +74,10 @@ protocol RallyOnlyDocuments: Sendable {
 
 extension LocalCaptureLibrary: RallyOnlyDocuments {}
 
-/// The rule that keeps the playhead out of skipped time (N7). Pure, so it is tested without a player.
+/// Where rally-only playback goes next (N7). Pure, so it is tested without a player.
 enum RallyOnlyPlayhead {
-    enum Move: Equatable {
-        case stay
-        case jump(toMs: Int)
-        case pause
-    }
-
-    struct Step: Equatable {
-        var move: Move
-        /// The skipped stretch still being shown, if any.
-        var showing: MediaRange?
-    }
-
-    /// A seek can land a frame short of where it was asked to go; closer than this to the next clip counts as in it.
+    /// A seek can land a frame short of where it was asked to go; closer than this to a time counts as on it.
     static let toleranceMs = 50
-
-    static func next(playheadMs: Int, isPlaying: Bool, plan: RallyOnlyPlan, showing: MediaRange?) -> Step {
-        if let showing {
-            if playheadMs >= showing.fromMs - toleranceMs && playheadMs < showing.toMs { return Step(move: .stay, showing: showing) }
-        }
-        guard isPlaying, let gap = plan.gaps.first(where: { playheadMs >= $0.range.fromMs && playheadMs < $0.range.toMs - toleranceMs })
-        else { return Step(move: .stay, showing: nil) }
-        // Skipped time after the last clip: rally-only playback has reached its end.
-        if gap.range.toMs >= plan.durationMs { return Step(move: .pause, showing: nil) }
-        return Step(move: .jump(toMs: gap.range.toMs), showing: nil)
-    }
 
     /// Where turning rally-only playback on moves a playhead that sits in skipped time: the next clip, if any.
     static func entry(playheadMs: Int, plan: RallyOnlyPlan) -> Int? {
@@ -67,12 +85,24 @@ enum RallyOnlyPlayhead {
               gap.range.toMs < plan.durationMs else { return nil }
         return gap.range.toMs
     }
+
+    /// The first clip that starts at or after a session time: where playback carries on after an original whose
+    /// cut has ended. Nil after the last clip.
+    static func nextClip(from ms: Int, plan: RallyOnlyPlan) -> Int? {
+        plan.ranges.first { $0.range.fromMs >= ms - toleranceMs }?.range.fromMs
+    }
+
+    /// A skipped stretch shown by its chip has been played (or left): the playhead is past its end or before it.
+    static func hasLeft(_ showing: MediaRange, playheadMs: Int) -> Bool {
+        playheadMs >= showing.toMs - toleranceMs || playheadMs < showing.fromMs - toleranceMs
+    }
 }
 
-/// Rally-only playback for one session (N7, user stories 192–195). It plays the original video and moves the
-/// playhead over the time between clips, so the frame tools, the scoreboard and the timeline keep session time; an
-/// export cuts the same plan into a `RallyComposition` (ADR-0033, proposed). Settings are saved in the session
-/// document.
+/// Rally-only playback for one session (N7, user stories 192–195). Turned on, Replay's player plays a
+/// `RallyComposition` cut from the session document's points and marks in place of the full video; the playhead
+/// stays on the original's frames, so the scoreboard, the timeline and the readout keep the full video's time, and
+/// the frame tools step the original. A chip plays its skipped stretch from the full video once, then the cut takes
+/// over again. Settings are saved in the session document.
 @MainActor
 @Observable
 final class RallyOnlyModel {
@@ -85,35 +115,40 @@ final class RallyOnlyModel {
     private(set) var saveFailed = false
     /// The plan in use; follows `summary` unless a test sets it directly.
     private(set) var plan: RallyOnlyPlan?
-    /// The seek a turn-on, a jump or a chip started; tests await it.
+    /// The seek a turn-on, a chip or the move to the next original started; tests await it.
     @ObservationIgnored private(set) var lastMove: Task<Void, Never>?
     @ObservationIgnored private weak var player: (any RallyOnlyPlayer)?
     @ObservationIgnored private var documents: (any RallyOnlyDocuments)?
-    @ObservationIgnored private var followTask: Task<Void, Never>?
+    @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var isMoving = false
-    @ObservationIgnored private let follows: Bool
+    @ObservationIgnored private let watches: Bool
+    /// The cut made for the opened original and the plan, and whether the player is playing it.
+    @ObservationIgnored private var cut: (original: RallyOnlyOriginal, plan: RallyOnlyPlan, program: PlaybackProgram?)?
+    @ObservationIgnored private var isCutInUse = false
+    @ObservationIgnored private var seenCutEnds = 0
 
-    /// How often the playhead is checked while the video plays with rally-only playback on: about two frames at
-    /// 60 fps. While it is paused the model waits for playback to start instead, so an idle Replay stays idle.
-    static let followInterval: Duration = .milliseconds(33)
-    /// The longest a paused wait lasts, for a fallback player whose play state cannot be observed.
-    static let pausedRecheck: Duration = .seconds(1)
-
-    init(session: SessionID, follows: Bool = true) {
+    /// - Parameter watches: follows the player's changes (another original opened, a cut played to its end, the
+    ///   playhead leaving a shown stretch). Tests turn it off and call `reconcile()`.
+    init(session: SessionID, watches: Bool = true) {
         self.session = session
-        self.follows = follows
+        self.watches = watches
     }
 
     /// Something to play: the session has clips and at least one is ticked.
     var isAvailable: Bool { plan.map { !$0.ranges.isEmpty } ?? false }
 
+    /// The video can play a cut: false on the plain player for a video whose frame rate changes as it plays.
+    var playsCuts: Bool { player?.playsCuts ?? true }
+
     /// Ties the model to the Replay that is open. A new Replay starts on the full video.
     func attach(_ player: any RallyOnlyPlayer) {
         guard self.player !== player else { return }
-        stopFollowing()
+        stopWatching()
         self.player = player
         isOn = false
         showing = nil
+        cut = nil
+        isCutInUse = false
     }
 
     func use(plan: RallyOnlyPlan) { self.plan = plan }
@@ -127,37 +162,50 @@ final class RallyOnlyModel {
 
     func setOn(_ on: Bool) async {
         if on, let documents { await open(documents: documents) }
-        guard on, isAvailable, let plan else {
-            isOn = false
-            showing = nil
-            stopFollowing()
+        guard on, isAvailable, playsCuts, let plan else {
+            turnOff()
             return
         }
         isOn = true
         showing = nil
         if let player, let target = RallyOnlyPlayhead.entry(playheadMs: player.currentSessionMs, plan: plan) {
             move(to: target, thenPlay: player.isPlayingVideo)
+            await lastMove?.value
         }
-        startFollowing()
+        await updateCut()
+        startWatching()
     }
 
-    /// Plays a skipped stretch once from its start; the chip reads "Showing 0:42" until the playhead leaves it.
+    /// Plays a skipped stretch once from the full video; the chip reads "Showing 0:42" until the playhead leaves it.
     func show(_ gap: RallyOnlyPlan.Gap) {
-        guard isOn else { return }
+        guard isOn, let player else { return }
         showing = gap.range
+        isCutInUse = false
+        player.useCut(nil)
         move(to: gap.range.fromMs, thenPlay: true)
     }
 
-    /// One check of the playhead against the plan.
-    func follow() {
+    /// Brings rally-only playback in line with the player: a cut for a newly opened original, the next original
+    /// after a cut has played to its end, and the cut again once a shown stretch has played.
+    func reconcile() async {
         guard isOn, !isMoving, let player, let plan else { return }
-        let step = RallyOnlyPlayhead.next(playheadMs: player.currentSessionMs, isPlaying: player.isPlayingVideo,
-                                          plan: plan, showing: showing)
-        if showing != step.showing { showing = step.showing }
-        switch step.move {
-        case .stay: break
-        case .pause: player.pause()
-        case .jump(let target): move(to: target, thenPlay: true)
+        if let showing {
+            guard RallyOnlyPlayhead.hasLeft(showing, playheadMs: player.currentSessionMs) else { return }
+            self.showing = nil
+        }
+        guard let cut, cut.original == player.openedOriginal, cut.plan == plan else {
+            await updateCut()
+            return
+        }
+        if !isCutInUse {
+            isCutInUse = true
+            player.useCut(cut.program)
+        }
+        if player.cutEnds != seenCutEnds {
+            seenCutEnds = player.cutEnds
+            if let next = RallyOnlyPlayhead.nextClip(from: cut.original.sessionEndMs, plan: plan) {
+                move(to: next, thenPlay: true)
+            }
         }
     }
 
@@ -185,16 +233,40 @@ final class RallyOnlyModel {
         } catch {
             saveFailed = true
         }
+        if isOn, showing == nil { await updateCut() }
     }
 
     private func apply(_ document: SessionDocument) {
         summary = RallyOnlySummary(document: document)
         plan = summary?.plan
         hasLoaded = true
-        if isOn, !isAvailable {
-            isOn = false
-            showing = nil
-            stopFollowing()
+        if isOn, !isAvailable { turnOff() }
+    }
+
+    private func turnOff() {
+        isOn = false
+        showing = nil
+        stopWatching()
+        cut = nil
+        if isCutInUse { player?.useCut(nil) }
+        isCutInUse = false
+    }
+
+    /// Cuts the plan from the opened original and plays the cut in place of the full video. An original with no
+    /// clip in it is passed over while the video plays.
+    private func updateCut() async {
+        guard isOn, showing == nil, let player, let plan, let original = player.openedOriginal else { return }
+        let program = await player.makeCut(plan)
+        guard isOn, showing == nil, self.plan == plan, player.openedOriginal == original else { return }
+        cut = (original, plan, program)
+        seenCutEnds = player.cutEnds
+        isCutInUse = true
+        player.useCut(program)
+        guard program == nil, player.isPlayingVideo else { return }
+        if let next = RallyOnlyPlayhead.nextClip(from: max(original.sessionEndMs, player.currentSessionMs), plan: plan) {
+            move(to: next, thenPlay: true)
+        } else {
+            player.pause()
         }
     }
 
@@ -208,40 +280,35 @@ final class RallyOnlyModel {
         }
     }
 
-    private func startFollowing() {
-        guard follows, followTask == nil else { return }
-        followTask = Task { [weak self] in
+    private func startWatching() {
+        guard watches, watchTask == nil else { return }
+        watchTask = Task { [weak self] in
             while !Task.isCancelled {
-                guard let self, let player = self.player else { return }
-                self.follow()
-                if player.isPlayingVideo {
-                    try? await Task.sleep(for: Self.followInterval)
-                } else {
-                    await Self.untilPlaybackChanges(player)
-                }
+                guard let self, self.isOn, let player = self.player else { return }
+                await self.reconcile()
+                await Self.untilPlayerChanges(player, playhead: self.showing != nil || self.isMoving)
             }
         }
     }
 
-    /// Returns when the player starts or stops (observed), after `pausedRecheck` at the latest, or on cancellation.
-    private static func untilPlaybackChanges(_ player: any RallyOnlyPlayer) async {
+    /// Returns when the opened original, the cut's end count or play and pause change (and, while a stretch is
+    /// shown, the playhead), or on cancellation. Nothing is polled.
+    private static func untilPlayerChanges(_ player: any RallyOnlyPlayer, playhead: Bool) async {
         let (changes, continuation) = AsyncStream<Void>.makeStream()
         withObservationTracking {
+            _ = player.openedOriginal
+            _ = player.cutEnds
             _ = player.isPlayingVideo
+            if playhead { _ = player.currentSessionMs }
         } onChange: {
             continuation.finish()
         }
-        let recheck = Task {
-            try? await Task.sleep(for: pausedRecheck)
-            continuation.finish()
-        }
         for await _ in changes {}
-        recheck.cancel()
     }
 
-    private func stopFollowing() {
-        followTask?.cancel()
-        followTask = nil
+    private func stopWatching() {
+        watchTask?.cancel()
+        watchTask = nil
     }
 }
 

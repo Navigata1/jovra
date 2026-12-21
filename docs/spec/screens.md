@@ -1892,9 +1892,7 @@ a header caption, and options in Playback settings.
 **Behaviour and layout.**
 - Toggle on → `RallyComposition` from point ranges with pre-roll 1.5 s / post-roll 2.5 s (defaults; per-session
   setting 0–5 s in 0.5 s steps). Header caption "Rally only · 18 min of 54" + source badge: "From your marks"
-  (Manual) or "From rally finding · Needs review" (Estimated). Proposed in ADR-0033 (pending acceptance): inside
-  Replay, rally-only viewing plays the original and moves the playhead over each skipped stretch, and
-  `RallyComposition` is used for the rally-only export.
+  (Manual) or "From rally finding · Needs review" (Estimated).
 - Each skipped stretch is a **GapChip** "+0:42" on the timeline; tapping it expands that gap inline (the gap plays
   once and the chip shows "Showing 0:42"); long-press "Add a point here".
 - "Rallies" list (from "•••"): every rally with a checkbox, "Select all" / "Select none" and duration; deselecting
