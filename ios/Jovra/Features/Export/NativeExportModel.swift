@@ -3,13 +3,39 @@ import JovraCore
 import JovraMedia
 import Observation
 
-/// Done means the shared store acknowledged the four durable files and their historical version.
+/// Done means the shared store acknowledged the four durable files and their historical version. A copy saved to
+/// Photos or Files is recorded only after Photos or the Files sheet reports it saved (T36).
 @MainActor @Observable
 final class NativeExportModel {
     enum Edge: Sendable { case start, end }
+    /// What the clip covers: the point the sheet opened on, a chosen range, or the whole video (segment).
+    enum Span: String, CaseIterable, Identifiable, Sendable {
+        case point, range, whole
+        var id: String { rawValue }
+    }
+    /// The save in progress, which the progress line names.
+    enum Activity: Equatable, Sendable {
+        case clip(SessionExportRecordDestination)
+        case original(SessionExportRecordDestination)
+        case data
+    }
+    /// What a large clip is waiting to do once the player answers: stay in JOVRA (Create export) or go out.
+    enum LargeClipAction: Equatable, Sendable {
+        case keepInJOVRA
+        case save(SessionExportRecordDestination)
+    }
 
-    /// A clip estimated above this asks before it is written: it stays on the device and uses that much space.
+    /// A clip estimated above this asks before it is written, wherever it goes: it stays on the device and uses that
+    /// much space, and a copy in Photos or Files uses as much again.
     nonisolated static let defaultLargeClipBytes = 500_000_000
+    /// The sheet's threshold. Debug UI tests with the fake destinations may lower it (`JOVRA_FAKE_LARGE_CLIP_BYTES`)
+    /// so a short fixture counts as large.
+    nonisolated static var launchLargeClipBytes: Int {
+        #if DEBUG
+        if let bytes = FakeExportDestinations.largeClipBytes { return bytes }
+        #endif
+        return defaultLargeClipBytes
+    }
     /// One tap, or one VoiceOver swipe, moves a time by half a second (the Playback settings' roll step).
     nonisolated static let nudgeMs = RallyRolls.sessionRollStepMs
     /// The shortest range the controls leave: the tenth of a second the times are shown with.
@@ -27,12 +53,25 @@ final class NativeExportModel {
     private(set) var currentVersion: Int?
     private(set) var isWorking = false
     private(set) var error: String?
-    private(set) var awaitingLargeClipConfirmation = false
+    /// The save a large clip is waiting on; nil when nothing is waiting for an answer.
+    private(set) var pendingLargeClip: LargeClipAction?
+    var awaitingLargeClipConfirmation: Bool { pendingLargeClip != nil }
     var includeAudio = false
+    /// The save running now (Photos, Files or the data files); nil while idle.
+    private(set) var activity: Activity?
+    /// What the last save outside JOVRA did, for the line under the destination buttons.
+    private(set) var notice: String?
+    /// The session's export list, newest first, each flagged when a later correction made it stale.
+    private(set) var history: [ExportHistoryEntry] = []
+    /// The player picked Range: the controls stay on Range even when the times match the point or the segment.
+    private(set) var prefersRange = false
+    @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored let largeClipBytes: Int
     @ObservationIgnored private var library: LocalCaptureLibrary?
     @ObservationIgnored private var session: SessionID?
     @ObservationIgnored private var generation = UUID()
+    /// Where a large clip waiting to go to Photos or Files will be handed over once the player answers.
+    @ObservationIgnored private var pendingDelivery: (destinations: ExportDestinations, permissions: any PermissionsCenter)?
 
     init(largeClipBytes: Int = NativeExportModel.defaultLargeClipBytes) {
         self.largeClipBytes = largeClipBytes
@@ -57,12 +96,32 @@ final class NativeExportModel {
         return Int((Double(bytes) * Double(range.toMs - range.fromMs) / Double(segment.durationMs)).rounded(.up))
     }
     var isLargeClip: Bool { (estimatedBytes ?? 0) > largeClipBytes }
+    /// A clip needs a finalized original; the session's data and its export list do not.
+    var hasPlayableOriginal: Bool { document?.recording.mediaAvailable == true && !segments.isEmpty }
+    var isBusy: Bool { isWorking || activity != nil }
+    var spans: [Span] { pointClip == nil ? [.range, .whole] : Span.allCases }
+    var span: Span {
+        guard !prefersRange, let range else { return .range }
+        if let pointClip, range == pointClip.range { return .point }
+        if let segment = selectedSegment, range == MediaRange(fromMs: segment.startMs, toMs: segment.startMs + segment.durationMs) { return .whole }
+        return .range
+    }
+
+    func choose(span: Span) {
+        guard !isBusy else { return }
+        switch span {
+        case .point: prefersRange = false; usePointRange()
+        case .whole: prefersRange = false; if let selectedSegmentID { choose(selectedSegmentID) }
+        case .range: prefersRange = true
+        }
+    }
 
     func open(library: LocalCaptureLibrary, session: SessionID, point: PointID? = nil) async {
         generation = UUID(); let token = generation
         self.library = library; self.session = session
         document = nil; selectedSegmentID = nil; range = nil; pointClip = nil; pointProblem = nil
-        package = nil; currentVersion = nil; error = nil; awaitingLargeClipConfirmation = false; includeAudio = false
+        package = nil; currentVersion = nil; error = nil; cancelLargeClip(); includeAudio = false
+        running?.cancel(); running = nil; activity = nil; notice = nil; history = []; prefersRange = false
         isWorking = true
         defer { if generation == token { isWorking = false } }
         do {
@@ -70,9 +129,9 @@ final class NativeExportModel {
             guard generation == token else { return }
             document = loaded
             currentVersion = loaded.match?.log.map(\.seq).max() ?? 0
-            guard let first = segments.first, loaded.recording.mediaAvailable else {
-                error = String(localized: "No playable original is available for this export.", table: "Export"); return
-            }
+            history = ExportHistory.entries(for: loaded)
+            // With no playable original the clip and Save original say so; the data and the export list stay.
+            guard let first = segments.first, loaded.recording.mediaAvailable else { return }
             guard let point else { choose(first.id); return }
             switch PointClip.resolve(point, document: loaded, segments: segments) {
             case .success(let clip):
@@ -90,13 +149,14 @@ final class NativeExportModel {
 
     /// Selects a complete segment, whole.
     func select(_ id: String) {
-        guard !isWorking else { return }
+        guard !isBusy else { return }
+        prefersRange = false
         choose(id)
     }
 
     /// Returns to the range the sheet opened on for its point.
     func usePointRange() {
-        guard !isWorking, let pointClip else { return }
+        guard !isBusy, let pointClip else { return }
         selectedSegmentID = pointClip.segmentID
         update(pointClip.range)
     }
@@ -107,32 +167,59 @@ final class NativeExportModel {
     }
 
     func nudge(_ edge: Edge, by delta: Int) {
-        guard !isWorking, let range else { return }
+        guard !isBusy, let range else { return }
         let next = nudged(edge, by: delta, in: range)
-        if next != range { update(next) }
+        if next != range { prefersRange = true; update(next) }
     }
 
     /// Exports the range, or first asks when the clip is estimated over `largeClipBytes`.
     func export() async {
-        guard canExport else { return }
-        if isLargeClip { awaitingLargeClipConfirmation = true; return }
+        guard canExport, activity == nil else { return }
+        if isLargeClip { pendingLargeClip = .keepInJOVRA; pendingDelivery = nil; return }
         await write()
     }
 
-    func confirmLargeClip() async {
-        guard awaitingLargeClipConfirmation else { return }
-        awaitingLargeClipConfirmation = false
-        await write()
+    /// The player's yes to a large clip, taken from the alert before it closes.
+    struct LargeClipAnswer {
+        let action: LargeClipAction
+        fileprivate let delivery: (destinations: ExportDestinations, permissions: any PermissionsCenter)?
     }
 
-    func cancelLargeClip() { awaitingLargeClipConfirmation = false }
+    /// Takes the yes at once. The alert clears its binding (`cancelLargeClip`) as it closes, before any `Task` the
+    /// button starts can run, so the answer must be taken synchronously in the button's action.
+    func acceptLargeClip() -> LargeClipAnswer? {
+        guard let action = pendingLargeClip else { return nil }
+        let answer = LargeClipAnswer(action: action, delivery: pendingDelivery)
+        cancelLargeClip()
+        return answer
+    }
+
+    /// The clip goes where it was headed.
+    func perform(_ answer: LargeClipAnswer?) async {
+        guard let answer else { return }
+        switch answer.action {
+        case .keepInJOVRA:
+            await write()
+        case .save(let destination):
+            guard let delivery = answer.delivery else { return }
+            startClipSave(to: destination, destinations: delivery.destinations, permissions: delivery.permissions)
+        }
+    }
+
+    func confirmLargeClip() async { await perform(acceptLargeClip()) }
+
+    func cancelLargeClip() { pendingLargeClip = nil; pendingDelivery = nil }
 
     func refreshCurrentVersion() async {
         guard let library, let session else { return }
         let token = generation
         do {
             let latest = try await library.load(session)
-            if generation == token { currentVersion = latest.match?.log.map(\.seq).max() ?? 0 }
+            if generation == token {
+                currentVersion = latest.match?.log.map(\.seq).max() ?? 0
+                document = latest
+                history = ExportHistory.entries(for: latest)
+            }
         } catch { if generation == token { currentVersion = nil } }
     }
 
@@ -180,6 +267,150 @@ final class NativeExportModel {
             let lower = min(segmentEnd, range.fromMs + Self.minimumLengthMs)
             let to = min(max(range.toMs + delta, lower), segmentEnd)
             return MediaRange(fromMs: range.fromMs, toMs: delta >= 0 ? max(to, range.toMs) : min(to, range.toMs))
+        }
+    }
+
+    // MARK: Saving outside JOVRA (T36)
+
+    /// Renders the chosen clip and adds it to Photos (add-only) or offers it to Files. A large clip first asks, as
+    /// Create export does; nothing is rendered, requested or recorded before the answer.
+    func saveClip(to destination: SessionExportRecordDestination, destinations: ExportDestinations,
+                  permissions: any PermissionsCenter) {
+        guard canExport, activity == nil, destination != .app else { return }
+        if isLargeClip {
+            pendingLargeClip = .save(destination)
+            pendingDelivery = (destinations, permissions)
+            return
+        }
+        startClipSave(to: destination, destinations: destinations, permissions: permissions)
+    }
+
+    private func startClipSave(to destination: SessionExportRecordDestination, destinations: ExportDestinations,
+                               permissions: any PermissionsCenter) {
+        guard canExport, destination != .app, let library, let session, let range else { return }
+        let audio = includeAudio
+        start(.clip(destination)) {
+            let package = try await library.exportClip(session, range: range, includeAudio: audio, destination: destination)
+            try Task.checkCancellation()
+            let saved = try await Self.deliver([package.clip], to: destination, destinations: destinations, permissions: permissions)
+            guard saved else { return false }
+            try await library.recordSaved(.clip, for: session, destination: destination,
+                                          eventLogVersion: package.eventLogVersion, includesAudio: package.includesAudio, range: range)
+            return true
+        }
+    }
+
+    /// Hands over the untouched original files, every segment in order.
+    func saveOriginal(to destination: SessionExportRecordDestination, destinations: ExportDestinations,
+                      permissions: any PermissionsCenter) {
+        guard hasPlayableOriginal, destination != .app, let library, let session else { return }
+        start(.original(destination)) {
+            let original = try await library.original(session)
+            let saved = try await Self.deliver(original.files, to: destination, destinations: destinations, permissions: permissions)
+            guard saved else { return false }
+            try await library.recordSaved(.original, for: session, destination: destination,
+                                          eventLogVersion: original.eventLogVersion, includesAudio: original.includesAudio)
+            return true
+        }
+    }
+
+    /// Writes the session JSON and the points and stats CSVs and offers all three to Files.
+    func exportData(destinations: ExportDestinations) {
+        guard document != nil, let library, let session else { return }
+        start(.data) {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ExportData/\(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let data = try await library.writeSessionData(session, into: folder)
+            let saved = try await Self.deliver(data.files, to: .files, destinations: destinations, permissions: nil)
+            guard saved else { return false }
+            try await library.recordSaved(.sessionData, for: session, destination: .files,
+                                          eventLogVersion: data.eventLogVersion, includesAudio: false)
+            return true
+        }
+    }
+
+    /// Stops the running save, for example when JOVRA leaves the screen: nothing is recorded, and the player is told
+    /// to start again (background continuation is not built).
+    func cancelRunningSave(becauseJOVRAClosed: Bool) {
+        guard let running else { return }
+        running.cancel()
+        self.running = nil
+        activity = nil
+        notice = nil
+        if becauseJOVRAClosed {
+            error = String(localized: "The export stopped because JOVRA left the screen. Nothing was saved. Start it again.", table: "Export")
+        }
+    }
+
+    private enum DeliveryProblem: Error { case photosNotAllowed, photosFailed, filesUnavailable }
+
+    /// True when the destination reports the files saved, false when the player cancelled the Files sheet.
+    private static func deliver(_ files: [URL], to destination: SessionExportRecordDestination, destinations: ExportDestinations,
+                                permissions: (any PermissionsCenter)?) async throws -> Bool {
+        switch destination {
+        case .photos:
+            guard let permissions else { throw DeliveryProblem.photosNotAllowed }
+            switch try await PhotosExport.save(files, center: permissions, photos: destinations.photos) {
+            case .saved: return true
+            case .notAllowed: throw DeliveryProblem.photosNotAllowed
+            case .failed: throw DeliveryProblem.photosFailed
+            }
+        case .files:
+            switch await destinations.files.export(files) {
+            case .saved: return true
+            case .cancelled: return false
+            case .unavailable: throw DeliveryProblem.filesUnavailable
+            }
+        case .share, .app:
+            return false
+        }
+    }
+
+    private func start(_ next: Activity, _ work: @escaping @MainActor () async throws -> Bool) {
+        guard running == nil, !isWorking else { return }
+        let token = generation
+        activity = next; notice = nil; error = nil
+        running = Task { [weak self] in
+            let outcome: Result<Bool, Error>
+            do { outcome = .success(try await work()) } catch { outcome = .failure(error) }
+            guard let self, self.generation == token, !Task.isCancelled else { return }
+            // The export list is reloaded before the save reads as finished, so a finished save always lists itself.
+            await self.refreshCurrentVersion()
+            guard self.generation == token, !Task.isCancelled else { return }
+            self.running = nil
+            self.activity = nil
+            switch outcome {
+            case .success(true): self.notice = Self.savedNotice(next)
+            case .success(false): self.notice = String(localized: "Nothing was saved.", table: "Export")
+            case .failure(let error): self.error = Self.message(for: error, activity: next)
+            }
+        }
+    }
+
+    private static func savedNotice(_ activity: Activity) -> String {
+        switch activity {
+        case .clip(.photos): String(localized: "Clip added to Photos.", table: "Export")
+        case .clip: String(localized: "Clip saved to Files.", table: "Export")
+        case .original(.photos): String(localized: "Original added to Photos.", table: "Export")
+        case .original: String(localized: "Original saved to Files.", table: "Export")
+        case .data: String(localized: "Session data saved to Files.", table: "Export")
+        }
+    }
+
+    private static func message(for error: Error, activity: Activity) -> String {
+        switch error {
+        case DeliveryProblem.photosNotAllowed:
+            String(localized: "Photos access is off. Allow JOVRA to add photos in Settings, or save to Files instead.", table: "Export")
+        case DeliveryProblem.photosFailed:
+            String(localized: "Photos didn't save the video. Check the space on this iPhone and try again.", table: "Export")
+        case DeliveryProblem.filesUnavailable:
+            String(localized: "The Files sheet couldn't open. Try again.", table: "Export")
+        case LocalExportError.noPlayableSegment:
+            String(localized: "No original video is saved for this session.", table: "Export")
+        default:
+            activity == .data
+                ? String(localized: "Couldn't write the session data. Reopen this session before trying again.", table: "Export")
+                : String(localized: "Couldn't confirm the export was saved. Reopen this session before trying again.", table: "Export")
         }
     }
 }

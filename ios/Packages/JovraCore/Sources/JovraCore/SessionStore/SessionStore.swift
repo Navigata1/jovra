@@ -289,6 +289,26 @@ public actor SessionStore {
         try write(document, to: folder)
     }
 
+    /// Records one copy that left JOVRA (saved to Photos or Files, or shared), so the export list can say when a later
+    /// correction made it stale. Nothing of it is kept in the session folder, so the record names no file. A finished
+    /// record is `done`; a failed one carries the reason the player was shown.
+    public func recordExternalExport(_ record: SessionExportRecord, for id: String) throws {
+        var document = try load(id)
+        let folder = try folder(id)
+        var existing = document.exports ?? []
+        let version = document.match?.log.map(\.seq).max() ?? 0
+        let finished = record.status == .done || (record.status == .failed && !(record.failureReason ?? "").isEmpty)
+        guard !record.id.isEmpty, !existing.contains(where: { $0.id == record.id }),
+              let destination = record.destination, destination != .app, record.file == nil, finished,
+              record.eventLogVersion >= 0, record.eventLogVersion <= version,
+              record.range.map({ $0.fromMs >= 0 && $0.toMs > $0.fromMs }) ?? true else {
+            throw SessionStoreError.invalidExports
+        }
+        existing.append(record)
+        document.exports = existing
+        try write(document, to: folder)
+    }
+
     /// Folder-derived on every call: even a stale or malicious index cannot hide a session.
     public func list(_ query: SessionQuery = .init()) throws -> [SessionSummary] {
         let all = try rebuildIndex()

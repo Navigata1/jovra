@@ -22,14 +22,15 @@ final class SaveClipPointRangeUITests: XCTestCase {
         end.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
         XCTAssertTrue(waitForValue(end, "6.0 seconds"), String(describing: end.value))
         XCTAssertTrue(element("export.length", in: app).label.hasPrefix("Length 0:04.0"), element("export.length", in: app).label)
-        let usePoint = app.buttons["export.usePoint"]
+        XCTAssertTrue(app.buttons["export.span.range"].isSelected, "a nudged clip is a range (T36 picker)")
+        let usePoint = app.buttons["export.span.point"]
         XCTAssertTrue(usePoint.exists, "a nudged range offers the point's range back")
         attachScreenshot(app, name: "w2-08-light-nudged")
         revealReplayControl(usePoint, in: app)
         usePoint.tap()
         XCTAssertTrue(waitForValue(start, "1.5 seconds"))
         XCTAssertEqual(end.value as? String, "6.5 seconds")
-        XCTAssertFalse(app.buttons["export.usePoint"].exists)
+        XCTAssertTrue(app.buttons["export.span.point"].isSelected)
 
         let create = app.buttons["export.create"]
         revealReplayControl(create, in: app)
@@ -99,7 +100,7 @@ final class SaveClipPointRangeUITests: XCTestCase {
         XCTAssertEqual(element("export.to", in: app).label, "End")
         XCTAssertTrue(element("export.length", in: app).label.hasPrefix("Length 0:05.0"), element("export.length", in: app).label)
         XCTAssertFalse(app.textFields["export.from"].exists, "no millisecond text fields")
-        XCTAssertFalse(app.buttons["export.usePoint"].exists, "the range is the point's")
+        XCTAssertTrue(app.buttons["export.span.point"].isSelected, "the range is the point's")
     }
 
     @MainActor

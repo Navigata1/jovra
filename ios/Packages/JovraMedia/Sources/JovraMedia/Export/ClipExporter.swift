@@ -13,12 +13,26 @@ public struct ClipExportResult: Sendable {
     public let includesAudio: Bool
 }
 
-/// A local, re-encoded clip from one source segment. The half-open range is relative to the first
-/// video presentation timestamp, not the container's mux offset. Audio is excluded by default.
+/// How a clip's video is written. Passthrough copies the source's encoded samples from the group that holds the first
+/// chosen frame and trims them with an edit list, so it is fast and lossless; re-encoding renders every chosen frame
+/// into new samples, so the file holds nothing outside the range.
+public enum ClipEncoding: Sendable, Equatable {
+    case passthrough, reencode
+
+    /// Passthrough only when the clip stays in JOVRA with its audio (ticket T36): a copy that leaves the app (Photos,
+    /// Files, a share) is re-encoded, and so is a clip without its audio.
+    public static func `for`(destination: SessionExportRecordDestination, includeAudio: Bool) -> ClipEncoding {
+        destination == .app && includeAudio ? .passthrough : .reencode
+    }
+}
+
+/// A local clip from one source segment, re-encoded unless passthrough is asked for. The half-open range is relative
+/// to the first video presentation timestamp, not the container's mux offset. Audio is excluded by default.
 public enum ClipExporter {
     public static func exportClip(source: URL, range: CMTimeRange, destination: URL,
                                   includeAudio: Bool = false,
-                                  savedRotation: SessionSegmentRotationDegrees? = nil) async throws -> ClipExportResult {
+                                  savedRotation: SessionSegmentRotationDegrees? = nil,
+                                  encoding: ClipEncoding = .reencode) async throws -> ClipExportResult {
         try Task.checkCancellation()
         guard range.isValid, range.start.isNumeric, range.duration.isNumeric,
               CMTimeCompare(range.start, .zero) >= 0, CMTimeCompare(range.duration, .zero) > 0 else {
@@ -54,8 +68,14 @@ public enum ClipExporter {
                 try outputAudio.insertTimeRange(overlap, of: audio, at: CMTimeSubtract(overlap.start, chosen.start))
             }
         }
-        guard let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
+        let preset = encoding == .passthrough ? AVAssetExportPresetPassthrough : AVAssetExportPresetHighestQuality
+        guard let session = AVAssetExportSession(asset: composition, presetName: preset) else {
             throw ClipExportError.unsupportedExport
+        }
+        if encoding == .reencode {
+            // A video composition makes the session render every frame, so no source sample (and no edit-list pre-roll
+            // that another app might show) is copied: a shared clip starts and ends on the chosen frames in any player.
+            session.videoComposition = try await rendering(outputVideo, duration: chosen.duration, source: video)
         }
         session.metadata = []
         session.shouldOptimizeForNetworkUse = true
@@ -73,6 +93,25 @@ public enum ClipExporter {
         // A failed post-publication flush refuses acknowledgment but preserves the completed file.
         try synchronize(destination.deletingLastPathComponent(), directory: true)
         return .init(videoFrames: decoded.videoFrames, duration: decoded.duration, includesAudio: !audio.isEmpty)
+    }
+
+    /// Draws every frame upright at the size it is shown: the track's transform (including a saved import turn) is
+    /// applied, moved so the picture starts at the origin, at the source's own frame rate.
+    private static func rendering(_ track: AVMutableCompositionTrack, duration: CMTime,
+                                  source: AVAssetTrack) async throws -> AVVideoComposition {
+        let (size, minimumFrame, nominal) = try await source.load(.naturalSize, .minFrameDuration, .nominalFrameRate)
+        let shown = CGRect(origin: .zero, size: size).applying(track.preferredTransform)
+        let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track)
+        layer.setTransform(track.preferredTransform.concatenating(CGAffineTransform(translationX: -shown.minX, y: -shown.minY)), at: .zero)
+        let instruction = AVMutableVideoCompositionInstruction()
+        instruction.timeRange = CMTimeRange(start: .zero, duration: duration)
+        instruction.layerInstructions = [layer]
+        let composition = AVMutableVideoComposition()
+        composition.renderSize = CGSize(width: shown.width.rounded(), height: shown.height.rounded())
+        composition.frameDuration = minimumFrame.isNumeric && CMTimeCompare(minimumFrame, .zero) > 0
+            ? minimumFrame : CMTime(value: 1, timescale: CMTimeScale(max(1, nominal.rounded())))
+        composition.instructions = [instruction]
+        return composition
     }
 
     private static func synchronize(_ url: URL, directory: Bool) throws {

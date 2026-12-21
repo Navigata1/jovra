@@ -42,6 +42,82 @@ struct ClipExporterTests {
         try retain(target, name: id.replacingOccurrences(of: "/", with: "-") + ".mp4")
     }
 
+    /// Passthrough copies the source's encoded samples (no re-encode) and still presents exactly the chosen frames.
+    @Test(arguments: ["frameCounter/fc-060", "frameCounter/fc-240"])
+    func passthroughKeepsTheSourceSamplesAndTheChosenFrames(id: String) async throws {
+        let truth = try Self.catalog.truth(id: id)
+        let rate = truth.video.frameRate.frameRate
+        let source = try Self.catalog.mediaURL(for: truth)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = directory.appendingPathComponent("clip.mp4")
+        let start = CMTime(frame: 17, at: rate), end = CMTime(frame: 47, at: rate)
+        let result = try await ClipExporter.exportClip(source: source, range: CMTimeRange(start: start, end: end),
+            destination: target, includeAudio: true, encoding: .passthrough)
+        let frames = try await DecodedFrameReader.frames(of: target, truth: truth)
+        print("T36 passthrough \(id): first \(frames.first?.code ?? -1), last \(frames.last?.code ?? -1), \(frames.count) frames")
+        #expect(frames.first?.code == 17)
+        #expect(frames.last?.code == 46)
+        #expect(frames.count == 30)
+        #expect(result.videoFrames == frames.count)
+        #expect(abs(result.duration.seconds - CMTimeSubtract(end, start).seconds) <= 1 / rate.framesPerSecond)
+        let copied = try await encodedVideoSamples(target), original = try await encodedVideoSamples(source)
+        #expect(!copied.isEmpty && copied.isSubset(of: original), "every encoded sample is the source's own bytes")
+        try retain(target, name: id.replacingOccurrences(of: "/", with: "-") + "-passthrough.mp4")
+    }
+
+    /// The same mid-group cut re-encoded writes samples the source never had, so the passthrough check above can tell
+    /// the two apart. (AVFoundation may still reuse samples it does not need to change.)
+    @Test(arguments: ["frameCounter/fc-060", "frameCounter/fc-240"])
+    func reencodingAMidGroupCutWritesNewSamples(id: String) async throws {
+        let truth = try Self.catalog.truth(id: id)
+        let rate = truth.video.frameRate.frameRate
+        let source = try Self.catalog.mediaURL(for: truth)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = directory.appendingPathComponent("clip.mp4")
+        _ = try await ClipExporter.exportClip(source: source,
+            range: CMTimeRange(start: CMTime(frame: 17, at: rate), end: CMTime(frame: 47, at: rate)),
+            destination: target, includeAudio: true, encoding: .reencode)
+        let copied = try await encodedVideoSamples(target), original = try await encodedVideoSamples(source)
+        print("T36 reencode \(id): \(copied.subtracting(original).count) of \(copied.count) samples are new")
+        #expect(!copied.isEmpty && !copied.isSubset(of: original))
+    }
+
+    /// An import turned a quarter turn keeps that turn in the clip either way: as the track's transform when the
+    /// samples are copied, drawn into the frames when they are rendered.
+    @Test(arguments: [ClipEncoding.passthrough, .reencode])
+    func aSavedQuarterTurnIsKeptByBothEncodings(encoding: ClipEncoding) async throws {
+        let truth = try Self.catalog.truth(id: "frameCounter/fc-060")
+        let source = try Self.catalog.mediaURL(for: truth)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let target = directory.appendingPathComponent("clip.mp4")
+        _ = try await ClipExporter.exportClip(source: source, range: CMTimeRange(start: .zero, duration: CMTime(value: 1, timescale: 2)),
+            destination: target, savedRotation: .value90, encoding: encoding)
+        func displaySize(_ url: URL) async throws -> CGSize {
+            let track = try #require(try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first)
+            let (size, transform) = try await track.load(.naturalSize, .preferredTransform)
+            let shown = size.applying(transform)
+            return CGSize(width: abs(shown.width), height: abs(shown.height))
+        }
+        let input = try await displaySize(source), output = try await displaySize(target)
+        #expect(output.width == input.height && output.height == input.width, "\(input) turned is \(output)")
+    }
+
+    /// Passthrough only when the file stays in JOVRA with its audio; any copy that leaves the app is re-encoded.
+    @Test(arguments: [
+        (SessionExportRecordDestination.app, true, ClipEncoding.passthrough),
+        (.app, false, .reencode), (.photos, true, .reencode), (.files, true, .reencode), (.share, false, .reencode)
+    ])
+    func encodingFollowsTheDestinationAndAudio(destination: SessionExportRecordDestination, includeAudio: Bool,
+                                               expected: ClipEncoding) {
+        #expect(ClipEncoding.for(destination: destination, includeAudio: includeAudio) == expected)
+    }
+
     @Test(arguments: [false, true])
     func audioIsOmittedUnlessExplicitlyIncluded(include: Bool) async throws {
         let truth = try Self.catalog.truth(id: "fixtureCamera/fixture-camera")
