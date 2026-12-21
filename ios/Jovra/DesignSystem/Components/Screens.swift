@@ -54,10 +54,16 @@ extension JovraScreen where Accessory == EmptyView {
     }
 }
 
-/// The obvious "not built yet" state, so placeholder screens are never mistaken for features.
+/// The obvious "not built yet" state, so placeholder screens are never mistaken for features. Its ticket
+/// wording is compiled for Debug only: Release builds hide placeholders (W1-03), and should one be reached
+/// the card shows only its message.
 struct ComingLaterCard: View {
     var symbol: String
-    var title = String(localized: "Coming in a later ticket", table: "DesignSystem.Components")
+    #if DEBUG
+    var title: String? = String(localized: "Coming in a later ticket", table: "DesignSystem.Components")
+    #else
+    var title: String?
+    #endif
     var message: String
 
     var body: some View {
@@ -69,18 +75,22 @@ struct ComingLaterCard: View {
                 .frame(width: 52, height: 52)
                 .background(Color.jovra(.accent), in: Circle())
                 .accessibilityHidden(true)
-            Text(title)
-                .font(.jovraHeadline)
-                .foregroundStyle(.jovra(.textPrimary))
-                .accessibilityAddTraits(.isHeader)
+            if let title {
+                Text(title)
+                    .font(.jovraHeadline)
+                    .foregroundStyle(.jovra(.textPrimary))
+                    .accessibilityAddTraits(.isHeader)
+            }
             Text(message)
                 .font(.jovraBody)
                 .foregroundStyle(.jovra(.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
+            #if DEBUG
             Label(String(localized: "Placeholder screen", table: "DesignSystem.Components"), systemImage: "hammer")
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(.jovra(.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
+            #endif
         }
         .jovraCard(padding: Space.x3)
         .accessibilityElement(children: .contain)

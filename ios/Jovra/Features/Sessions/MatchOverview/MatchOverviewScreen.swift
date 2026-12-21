@@ -107,7 +107,8 @@ struct MatchOverviewScreen: View {
             }
             .buttonStyle(JovraButtonStyle(kind: .primary, fullWidth: true))
             .accessibilityIdentifier("matchOverview.watch")
-            if data.flaggedCount > 0 {
+            // Point review is a placeholder until T30; a Release build leaves the button out until then (W1-03).
+            if data.flaggedCount > 0, router.allows(.fullScreen(.pointReview(session, .needsReview))) {
                 Button(String(localized: "Review \(JovraFormat.count(data.flaggedCount)) flagged points", table: "Sessions.MatchOverview")) {
                     router.present(.pointReview(session, .needsReview))
                 }

@@ -62,6 +62,19 @@ struct RouterState: Codable, Equatable, Sendable {
 
     init() {}
 
+    /// This state without the destinations `availability` does not allow: a tab it hides falls back to
+    /// Home, a stack ends before its first unavailable screen, and an unavailable cover or sheet is closed.
+    func keeping(_ availability: RouteAvailability) -> RouterState {
+        var kept = self
+        if !availability.allows(.tab(selectedTab)) { kept.selectedTab = .home }
+        kept.sessionsPath = Array(sessionsPath.prefix { availability.allows(.push(.sessions($0))) })
+        kept.insightsPath = Array(insightsPath.prefix { availability.allows(.push(.insights($0))) })
+        kept.profilePath = Array(profilePath.prefix { availability.allows(.push(.profile($0))) })
+        if let fullScreen, !availability.allows(.fullScreen(fullScreen)) { kept.fullScreen = nil; kept.sheet = nil }
+        if let sheet, !availability.allows(.sheet(sheet)) { kept.sheet = nil }
+        return kept
+    }
+
     /// Decodes saved state. Data from an older build that no longer decodes throws; the caller then
     /// starts fresh rather than restoring half a state.
     init(restorationData data: Data) throws {
@@ -75,15 +88,20 @@ struct RouterState: Codable, Equatable, Sendable {
 @Observable
 final class AppRouter {
     var state: RouterState
+    /// What this build lets the player reach (W1-03). Release refuses placeholders; Debug allows them.
+    let availability: RouteAvailability
 
-    init(state: RouterState = RouterState()) {
-        self.state = state
+    /// Restored state keeps only what `availability` allows: a saved route to a screen this build hides
+    /// (or one an older build could show) is dropped rather than opened.
+    init(state: RouterState = RouterState(), availability: RouteAvailability = .build) {
+        self.availability = availability
+        self.state = state.keeping(availability)
     }
 
-    convenience init(selectedTab: AppTab) {
+    convenience init(selectedTab: AppTab, availability: RouteAvailability = .build) {
         var state = RouterState()
         state.selectedTab = selectedTab
-        self.init(state: state)
+        self.init(state: state, availability: availability)
     }
 
     // MARK: Reading
@@ -98,10 +116,14 @@ final class AppRouter {
 
     // MARK: Navigating
 
-    func select(_ tab: AppTab) { state.selectedTab = tab }
+    func select(_ tab: AppTab) {
+        guard admits(.tab(tab)) else { return }
+        state.selectedTab = tab
+    }
 
     /// Presents a full-screen route over the current tab, which is kept for when it is dismissed.
     func present(_ route: FullScreenRoute) {
+        guard admits(.fullScreen(route)) else { return }
         state.sheet = nil
         state.fullScreen = route
     }
@@ -113,12 +135,16 @@ final class AppRouter {
     }
 
     /// Presents a sheet over whatever is showing (a tab, a push or a full-screen route).
-    func present(sheet: SheetRoute) { state.sheet = sheet }
+    func present(sheet: SheetRoute) {
+        guard admits(.sheet(sheet)) else { return }
+        state.sheet = sheet
+    }
 
     func dismissSheet() { state.sheet = nil }
 
     /// Pushes onto the stack of the route's tab, selecting that tab.
     func push(_ route: PushRoute) {
+        guard admits(.push(route)) else { return }
         state.selectedTab = route.tab
         switch route {
         case .sessions(let route): state.sessionsPath.append(route)
@@ -133,6 +159,7 @@ final class AppRouter {
     /// Sends the app to `destination` from anywhere: what deep links and the launch harness use.
     /// A push replaces its tab's stack, so the destination is one Back away from the tab root.
     func show(_ destination: AppDestination) {
+        guard admits(destination) else { return }
         switch destination {
         case .preShell(let route):
             state = RouterState()
@@ -162,6 +189,16 @@ final class AppRouter {
         destinations.forEach(show)
     }
 
+    /// Whether `destination` may open; a refusal is logged, never shown as a broken screen.
+    private func admits(_ destination: AppDestination) -> Bool {
+        guard availability.allows(destination) else {
+            Logger(subsystem: "com.islanddevcrew.jovra", category: "Router")
+                .notice("Refused unavailable route \(destination.info.launchName, privacy: .public)")
+            return false
+        }
+        return true
+    }
+
     private func leaveFocusedFlows() {
         state.preShell = nil
         state.fullScreen = nil
@@ -177,6 +214,11 @@ final class AppRouter {
         guard let link = DeepLink(url: url) else {
             Logger(subsystem: "com.islanddevcrew.jovra", category: "DeepLink")
                 .notice("Ignored link with scheme \(url.scheme ?? "none", privacy: .public)")
+            return false
+        }
+        guard link.isAvailable(in: availability) else {
+            Logger(subsystem: "com.islanddevcrew.jovra", category: "DeepLink")
+                .notice("Ignored a link to a screen this build does not offer")
             return false
         }
         show(await link.destinations(sessions: sessions))

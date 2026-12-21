@@ -90,6 +90,7 @@ struct ImportSourceTile: View {
 /// restore slot below is filled by the restore ticket (T54).
 struct DriveTileExplanation: View {
     var chooseFiles: () -> Void
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.x2) {
@@ -99,7 +100,8 @@ struct DriveTileExplanation: View {
             Button(String(localized: "Choose from Files", table: "Sessions.Import"), action: chooseFiles)
                 .buttonStyle(.jovraPrimary)
                 .accessibilityIdentifier("import.drive.files")
-            DriveTileArchiveSlot()
+            // Restore needs its own screen and a Drive client; a Release build leaves the card out until both exist (W1-03).
+            if router.allows(.sheet(.restore(nil))) { DriveTileArchiveSlot() }
         }
     }
 }

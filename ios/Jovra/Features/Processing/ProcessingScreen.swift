@@ -101,7 +101,8 @@ struct ProcessingScreen: View {
             SectionHeader(title: String(localized: "Analysis progress", table: "Processing"))
             VStack(alignment: .leading, spacing: Space.x3) {
                 StageTimeline(rows: ProcessingStagePresentation.rows(
-                    original: document.original, recordingMode: document.recording.mode, job: job, hold: scheduler.hold))
+                    original: document.original, recordingMode: document.recording.mode, job: job, hold: scheduler.hold,
+                    showsBackup: router.availability.showsDriveBackup))
                 if viewable {
                     InfoCard(symbol: "checkmark.shield.fill",
                              title: String(localized: "Recording is safe.", table: "Processing"),

@@ -1002,6 +1002,17 @@
         }
       }
     },
+    "This isn't available in this version of JOVRA." : {
+      "comment" : "Release fallback if a screen that is not built yet is reached",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't available in this version of JOVRA."
+          }
+        }
+      }
+    },
     "This screen is a placeholder. The route, its payload and its Close control already work; the screen itself arrives with its ticket." : {
       "localizations" : {
         "en" : {

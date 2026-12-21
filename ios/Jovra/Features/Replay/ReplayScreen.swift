@@ -428,7 +428,7 @@ struct ReplayScreen: View {
                 PointCard(point: current, nameA: names.a, nameB: names.b, isSample: playback.isSample,
                           isWorking: review.isWorking,
                           onWinner: { side in decide(current, winner: side) },
-                          onEdit: { present(.pointEditor(request.session, PointID(rawValue: current.id))) },
+                          onEdit: editPoint(current),
                           onSaveClip: { present(.clipExport(request.session, PointID(rawValue: current.id))) })
             }
             if canMarkPoint {
@@ -463,7 +463,8 @@ struct ReplayScreen: View {
 
     private var moreMenu: some View {
         Menu {
-            ForEach(Array(ReplayToolbarPresenters.available(in: context).enumerated()), id: \.offset) { _, presenter in
+            ForEach(Array(ReplayToolbarPresenters.available(in: context, availability: router.availability).enumerated()),
+                    id: \.offset) { _, presenter in
                 Button {
                     playback.pause()
                     presenter.present(context, router: router)
@@ -600,6 +601,13 @@ struct ReplayScreen: View {
         } else {
             Task { await review.correct(pointID: point.id, winner: winner) }
         }
+    }
+
+    /// Edit point, while this build offers the point editor (W1-03); nil leaves the button out.
+    private func editPoint(_ point: ReplayPoint) -> (() -> Void)? {
+        let editor = SheetRoute.pointEditor(request.session, PointID(rawValue: point.id))
+        guard router.allows(.sheet(editor)) else { return nil }
+        return { present(editor) }
     }
 
     private func present(_ sheet: SheetRoute) {

@@ -66,6 +66,7 @@ All scripts live in `scripts/ios/` and keep derived data in `.derivedData/` at t
 | `scripts/ios/generate.sh` | Generates `ios/Jovra.xcodeproj` from `ios/project.yml`. |
 | `scripts/ios/test.sh` | `swift test` for JovraCore, JovraMedia and JovraVision, then `xcodebuild test` for `JovraTests` on the simulator (renders the media fixtures with `render.py --check` first); prints per-class counts and the `.xcresult` path. |
 | `scripts/ios/ui-test.sh [-only-testing JovraUITests/<Class>[/<test>]]... [ticket]` | With `-only-testing` (repeatable), runs only those classes or tests, so a ticket shows exactly its own. Without it, runs all of `JovraUITests`, then a system-appearance pass with the simulator in light and in dark (restored afterwards). Prints per-class counts and the `.xcresult` path, and exports every named screenshot to `evidence/ios/<ticket>/` (default: branch name minus `ticket/` and the `t` before the number, so `ticket/t06-x` gives `06-x`). |
+| `scripts/ios/release-reachability-test.sh [--prove-failure]` | Builds the app in the **Release** configuration and runs `JovraUITests/ReleaseReachabilityUITests`, which walks every reachable control (tabs, Home steps, Profile rows, Record sheets, Match overview, Replay and its ••• menu, deep links) and fails on any `placeholder.ticket` or `placeholder.comingLater`. The build sets `ENABLE_TESTABILITY=YES` (the scheme also builds `JovraTests`), as CI's Release step does; `DEBUG` stays unset. `--prove-failure` builds with `JOVRA_RELEASE_GATE_PROOF` (the Racket Vault route forced visible) and exits 0 only if `scripts/ios/release-gate-proof-check.py` finds exactly one failure, at the walk's placeholder detector, with the other tests passing; a build failure, 0 tests or any other failure is not proof. In a Debug build the class skips itself. |
 | `scripts/ios/check-build-config.sh` | Builds the app unsigned (no team) without and with a test Drive xcconfig; checks the entitlements in the binary, every v1 Info.plist key, that every URL type registers one valid (non-empty) scheme, the unconfigured (placeholder) and the configured Drive client, and that the unsigned build installs and runs. |
 | `scripts/ios/side_by_side.py evidence/ios/<ticket>` | Pairs `sNN-*` screenshots with reference PNG NN and writes `side-by-side.html`; exits non-zero until every pair has a reviewer line in `reviews.txt`. |
 | `scripts/ios/xcresult-summary.py <bundle.xcresult>` | Per-class passed/failed/skipped/expected-failure (XCTExpectFailure) counts, so every test case is counted; the device and the bundle path. |
@@ -176,6 +177,13 @@ Services read `@Environment(\.launchConfiguration)`; the fake/live switch is the
 - **Placeholders.** `App/Destinations.swift` maps each route to a type in its owning feature folder; `RouteCatalog`
   names the ticket and file. A feature ticket replaces that one file, keeping the type name and initializer, and never
   edits the router. Placeholder copy lives in the `App` table.
+- **Release route gate (W1-03).** `RouteInfo.isPlaceholder` is the single availability source. `RouteAvailability`
+  (`App/Routes/RouteAvailability.swift`) shows placeholders in Debug and hides them in Release: every entry point
+  asks `router.allows(_:)` and hides itself, `AppRouter` refuses unavailable routes (and drops them from restored
+  state), and Release offers only the modes and formats capture records, and Drive entries only with a Drive client.
+  A ticket that replaces its placeholder flips the catalog entry in the same change (`AppRouterTests` fails until it
+  does); its rows, buttons, steps and menu items then come back with no edit to the files that host them. Ticket
+  and payload copy in `RoutePlaceholder` and `ComingLaterCard` compiles for Debug only.
 - **Deep links.** `jovra://record/singles` (Start singles recording), `jovra://sessions/last-match` (Show last match:
   the newest real match, else the library) and `jovra://share-pack/<session>` (`App/Routes/DeepLink.swift`).
 - **Services.** Each service declares a `ServiceKey` in its own file (`App/Services/ServiceKey.swift`): a `live()` and a

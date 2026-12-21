@@ -1,8 +1,12 @@
 import SwiftUI
 
 /// The stand-in every unbuilt destination renders until its ticket replaces the file in its feature
-/// folder. It says plainly that the screen is a placeholder, names the ticket that builds it, and
+/// folder. In Debug it says plainly that the screen is a placeholder, names the ticket that builds it, and
 /// lists the payload it was opened with, so a route can be checked end to end before its screen exists.
+///
+/// Release builds never open a placeholder (`RouteAvailability`, W1-03), so the ticket and payload copy is
+/// compiled for Debug only. Should one be reached anyway, it says only that the screen is not available,
+/// and keeps the `placeholder.comingLater` identifier the Release reachability test looks for.
 struct RoutePlaceholder: View {
     var destination: AppDestination
 
@@ -32,6 +36,7 @@ private struct PlaceholderBody: View {
                     .jovraDisplayTitle()
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("screen.title")
+                #if DEBUG
                 Label {
                     Text("Built in ticket \(info.ticket)", tableName: "App", comment: "Placeholder: the ticket that builds this screen, e.g. T28")
                 } icon: {
@@ -41,11 +46,20 @@ private struct PlaceholderBody: View {
                 .foregroundStyle(.jovra(.textSecondary))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("placeholder.ticket")
+                #endif
             }
+            #if DEBUG
             ComingLaterCard(
                 symbol: "square.dashed",
                 message: String(localized: "This screen is a placeholder. The route, its payload and its Close control already work; the screen itself arrives with its ticket.", table: "App")
             )
+            #else
+            ComingLaterCard(
+                symbol: "clock",
+                message: String(localized: "This isn't available in this version of JOVRA.", table: "App", comment: "Release fallback if a screen that is not built yet is reached")
+            )
+            #endif
+            #if DEBUG
             let lines = destination.payloadLines
             if !lines.isEmpty {
                 VStack(alignment: .leading, spacing: Space.x1) {
@@ -65,6 +79,7 @@ private struct PlaceholderBody: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("placeholder.payload")
             }
+            #endif
         }
         .padding(.horizontal, Space.screenMargin)
         .padding(.bottom, Space.x4)
