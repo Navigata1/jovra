@@ -124,6 +124,9 @@ struct LaunchConfiguration: Equatable, Sendable {
         /// A fresh library seeded with visibly labelled Sample sessions covering every original, analysis,
         /// review and archive state, one session in Trash and one unreadable document set aside in quarantine.
         case facets
+        /// A fresh library seeded with 200 visibly labelled Sample sessions, the library the T62 scroll smoke
+        /// measures (`LibraryFixtures.library200Sessions`).
+        case library200
     }
 
     /// The longest headless fixture recording a launch may ask for, in seconds.

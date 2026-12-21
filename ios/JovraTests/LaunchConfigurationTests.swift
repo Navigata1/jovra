@@ -77,6 +77,7 @@ struct LaunchConfigurationTests {
         ("relaunchable", .relaunchable),
         ("relaunch", .relaunch),
         ("facets", .facets),
+        ("library200", .library200),
     ])
     func isolatedLibraryModes(raw: String, expected: LaunchConfiguration.Library) {
         let configuration = LaunchConfiguration(arguments: ["Jovra", "-library", raw])
@@ -93,7 +94,7 @@ struct LaunchConfigurationTests {
         (["-reduceMotion", "sometimes"], "-reduceMotion: unknown value “sometimes” (expected YES or NO)"),
         (["-archiveState"], "-archiveState: missing value"),
         (["-processingAnalyzer", "real"], "-processingAnalyzer: unknown value “real” (expected steady, failsOnce, visionFixture)"),
-        (["-library", "shared"], "-library: unknown value “shared” (expected fresh, relaunchable, relaunch, facets)"),
+        (["-library", "shared"], "-library: unknown value “shared” (expected fresh, relaunchable, relaunch, facets, library200)"),
         (["-processingDevice", "hot"], "-processingDevice: unknown value “hot” (expected lowPowerOnBattery, tooWarm)"),
         (["-rallyTimeline", "maybe"], "-rallyTimeline: unknown value “maybe” (expected on)"),
         (["-profile", "shared"], "-profile: unknown value “shared” (expected fresh, onboarded, persistentNew, persistent)"),
