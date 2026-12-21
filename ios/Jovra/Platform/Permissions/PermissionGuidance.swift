@@ -38,7 +38,6 @@ struct PermissionGuidance: Equatable, Sendable {
         case .microphone: String(localized: "Microphone", table: "Platform.Permissions")
         case .photosAdd: String(localized: "Photos", table: "Platform.Permissions")
         case .notifications: String(localized: "Notifications", table: "Platform.Permissions")
-        case .health: String(localized: "Apple Health", table: "Platform.Permissions")
         }
     }
 
@@ -63,8 +62,6 @@ struct PermissionGuidance: Equatable, Sendable {
             String(localized: "JOVRA adds the clips you choose to save to your photo library. It can't see your other photos, and importing never needs this.", table: "Platform.Permissions")
         case .notifications:
             String(localized: "JOVRA can remind you when your strings are due and tell you when analysis finishes.", table: "Platform.Permissions")
-        case .health:
-            String(localized: "JOVRA can save each tennis session to Apple Health as a workout with its start and end time only. It never reads your Health data.", table: "Platform.Permissions")
         }
     }
 
@@ -103,14 +100,6 @@ struct PermissionGuidance: Equatable, Sendable {
             String(localized: "Notifications are restricted on this iPhone, so reminders and alerts won't appear. Everything else works.", table: "Platform.Permissions")
         case (.notifications, .authorized):
             String(localized: "JOVRA can remind you about restrings and tell you when analysis finishes.", table: "Platform.Permissions")
-        case (.health, .notDetermined):
-            String(localized: "JOVRA asks for Apple Health only if you turn on saving sessions as workouts.", table: "Platform.Permissions")
-        case (.health, .denied):
-            String(localized: "Sessions aren't saved to Apple Health. You can allow JOVRA in the Health app. Nothing else changes.", table: "Platform.Permissions")
-        case (.health, .restricted):
-            String(localized: "Apple Health isn't available on this device, so sessions can't be saved as workouts. Nothing else changes.", table: "Platform.Permissions")
-        case (.health, .authorized):
-            String(localized: "Each tennis session is saved to Apple Health as a workout with its start and end time only.", table: "Platform.Permissions")
         }
     }
 }

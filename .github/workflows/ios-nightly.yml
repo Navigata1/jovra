@@ -1,0 +1,66 @@
+name: iOS nightly performance
+
+# T62 (issue #64): the performance smoke with its fixed thresholds, including the 30-minute fixture-camera
+# recording that stays out of the pull-request gate. It runs on demand only: no schedule until the founder chooses
+# where nightly jobs run. To run it: Actions -> "iOS nightly performance" -> Run workflow.
+#
+# Every metric is gated by scripts/ios/perf-check.py against ios/JovraTests/Performance/performance-thresholds.json.
+# Simulator numbers are not device numbers: the hitch ratio is device-only in XCTest (reported DEVICE-PENDING here),
+# and cold launch on a simulator includes simulator overhead. See ios/JovraTests/Performance/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      recording_minutes:
+        description: "Fixture-camera recording length in minutes (30 is the gate)"
+        required: false
+        default: "30"
+      include_ui:
+        description: "Also run cold launch and the 200-session scroll (UI tests)"
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: ios-nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  performance:
+    name: performance
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen and ffmpeg
+        run: brew install xcodegen ffmpeg
+      - name: Render media fixtures (the app bundles the sample and fixture-camera media)
+        run: python3 scripts/media/render.py --check
+      - name: Performance smoke
+        shell: bash
+        env:
+          RECORDING_MINUTES: ${{ inputs.recording_minutes }}
+          INCLUDE_UI: ${{ inputs.include_ui }}
+          PERF_UNSIGNED: "1"
+        run: |
+          case "$RECORDING_MINUTES" in ''|*[!0-9]*) echo "recording_minutes must be whole minutes" >&2; exit 2 ;; esac
+          export SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')"
+          export DERIVED_DATA="$PWD/.derivedData"
+          args=(--recording-minutes "$RECORDING_MINUTES" --json-out perf-results/perf-smoke.json)
+          [ "$INCLUDE_UI" = "true" ] || args+=(--no-ui)
+          mkdir -p perf-results
+          # bash with pipefail: the job fails when perf-smoke.sh does. The kept log drops device identifiers.
+          scripts/ios/perf-smoke.sh "${args[@]}" 2>&1 \
+            | sed -E 's/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/<simulator>/g' \
+            | tee perf-results/perf-smoke.log
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-smoke-${{ github.run_number }}
+          path: perf-results/
+          if-no-files-found: warn
+          retention-days: 30

@@ -11,6 +11,9 @@
 #                    other kind (a harness step or a by-name check) exits 1: none of them proves the detector.
 # The scheme's test action also builds JovraTests (`@testable import Jovra`), so this Release build sets
 # ENABLE_TESTABILITY=YES, as CI's Release step does. DEBUG stays unset, so the app keeps its Release behaviour.
+# It also sets JOVRA_UI_TEST_HOOKS, the one difference from the shipped Release build: the app then parses the
+# UI-test launch keys (-demo, -permissions, -profile, ...) that a shipped Release build ignores (W1-02,
+# LaunchConfiguration.parsesTestHooks). The processing controls stay Debug-only.
 # Screenshots are exported to evidence/ios/<ticket>/ like scripts/ios/ui-test.sh.
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
@@ -25,11 +28,11 @@ esac
 TICKET="${TICKET:-$(git -C "$ROOT" rev-parse --abbrev-ref HEAD | sed -E 's#^ticket/##; s#^t([0-9]+-)#\1#')}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 RESULT="$DERIVED_DATA/release-reachability-$([ $PROVE = 1 ] && echo proof- || true)$STAMP.xcresult"
-CONDITIONS=()
+CONDITIONS=(SWIFT_ACTIVE_COMPILATION_CONDITIONS=JOVRA_UI_TEST_HOOKS)
 # The proof build gets its own products folder, so a later ordinary run never reuses a leaking binary.
 PRODUCTS="$DERIVED_DATA/release-gate"
 if [ $PROVE = 1 ]; then
-  CONDITIONS=(SWIFT_ACTIVE_COMPILATION_CONDITIONS=JOVRA_RELEASE_GATE_PROOF)
+  CONDITIONS=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=JOVRA_UI_TEST_HOOKS JOVRA_RELEASE_GATE_PROOF")
   PRODUCTS="$DERIVED_DATA/release-gate-proof"
 fi
 

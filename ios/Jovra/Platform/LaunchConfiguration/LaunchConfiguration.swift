@@ -14,7 +14,19 @@ import Foundation
 /// With no arguments every field means "live behaviour": the player's own appearance preference, no
 /// demo, the real camera, real permission and archive states, the system Reduce Motion setting and
 /// the library saved on the device.
+///
+/// The UI-test launch keys (`-demo`, `-fixtureCamera`, `-permissions`, `-archiveState`, `-startRoute`,
+/// `-library`, `-recordFixtureSession`, `-profile`, `-appleSignIn`) are parsed only where
+/// `parsesTestHooks` is true: Debug builds and the Release-gate test build, which compiles Release with
+/// `JOVRA_UI_TEST_HOOKS` (scripts/ios/release-reachability-test.sh). The shipped Release build skips them
+/// like any other unknown argument (W1-02). The processing controls stay Debug-only (T27).
 struct LaunchConfiguration: Equatable, Sendable {
+    #if DEBUG || JOVRA_UI_TEST_HOOKS
+    static let parsesTestHooks = true
+    #else
+    static let parsesTestHooks = false
+    #endif
+
     /// Argument names. `-appearance` doubles as the `appearance` UserDefaults key read by
     /// `@AppStorage`, so the preference itself follows the launch argument.
     enum Key {
@@ -50,10 +62,10 @@ struct LaunchConfiguration: Equatable, Sendable {
         case sample
     }
 
-    /// The permissions `PermissionsCenter` adapts (spec: camera, microphone, Photos add-only,
-    /// notifications and HealthKit).
+    /// The permissions `PermissionsCenter` adapts: camera, microphone, Photos add-only and
+    /// notifications. Apple Health is not in v1 (W1-02); it returns with T59.
     enum Permission: String, CaseIterable, Sendable {
-        case camera, microphone, photosAdd, notifications, health
+        case camera, microphone, photosAdd, notifications
     }
 
     enum PermissionState: String, CaseIterable, Sendable {
@@ -124,6 +136,9 @@ struct LaunchConfiguration: Equatable, Sendable {
         /// A fresh library seeded with visibly labelled Sample sessions covering every original, analysis,
         /// review and archive state, one session in Trash and one unreadable document set aside in quarantine.
         case facets
+        /// A fresh library seeded with 200 visibly labelled Sample sessions, the library the T62 scroll smoke
+        /// measures (`LibraryFixtures.library200Sessions`).
+        case library200
     }
 
     /// The longest headless fixture recording a launch may ask for, in seconds.
@@ -209,28 +224,29 @@ struct LaunchConfiguration: Equatable, Sendable {
     /// The launch arguments that reproduce this configuration, in a fixed order.
     var arguments: [String] {
         var result: [String] = []
+        let hooks = Self.parsesTestHooks
         if let appearance { result += [Key.appearance, appearance.rawValue] }
-        if demo != .off { result += [Key.demo, demo.rawValue] }
-        if let fixtureCamera { result += [Key.fixtureCamera, fixtureCamera] }
-        if !permissions.isEmpty {
+        if hooks, demo != .off { result += [Key.demo, demo.rawValue] }
+        if hooks, let fixtureCamera { result += [Key.fixtureCamera, fixtureCamera] }
+        if hooks, !permissions.isEmpty {
             let pairs = Permission.allCases.compactMap { permission in
                 permissions[permission].map { "\(permission.rawValue)=\($0.rawValue)" }
             }
             result += [Key.permissions, pairs.joined(separator: ",")]
         }
-        if let archiveState { result += [Key.archiveState, archiveState.rawValue] }
+        if hooks, let archiveState { result += [Key.archiveState, archiveState.rawValue] }
         if reduceMotion { result += [Key.reduceMotion, "YES"] }
         if let pseudoLocale { result += [Key.pseudoLocale, pseudoLocale.rawValue] + pseudoLocale.systemArguments }
-        if let startRoute { result += [Key.startRoute, startRoute] }
+        if hooks, let startRoute { result += [Key.startRoute, startRoute] }
         #if DEBUG
         if let processingAnalyzer { result += [Key.processingAnalyzer, processingAnalyzer.rawValue] }
         if let processingDevice { result += [Key.processingDevice, processingDevice.rawValue] }
         if let rallyTimeline { result += [Key.rallyTimeline, rallyTimeline.rawValue] }
         #endif
-        if let library { result += [Key.library, library.rawValue] }
-        if let recordFixtureSessionSeconds { result += [Key.recordFixtureSession, String(recordFixtureSessionSeconds)] }
-        if let profile { result += [Key.profile, profile.rawValue] }
-        if let appleSignIn { result += [Key.appleSignIn, appleSignIn.rawValue] }
+        if hooks, let library { result += [Key.library, library.rawValue] }
+        if hooks, let recordFixtureSessionSeconds { result += [Key.recordFixtureSession, String(recordFixtureSessionSeconds)] }
+        if hooks, let profile { result += [Key.profile, profile.rawValue] }
+        if hooks, let appleSignIn { result += [Key.appleSignIn, appleSignIn.rawValue] }
         #if DEBUG
         if !importSelection.isEmpty { result += [Key.importSelection, importSelection.joined(separator: "|")] }
         if importStall { result += [Key.importStall, "YES"] }
@@ -244,16 +260,21 @@ struct LaunchConfiguration: Equatable, Sendable {
 
     // MARK: Parsing
 
-    private static let standardKeys: Set<String> = [
-        Key.appearance, Key.demo, Key.fixtureCamera, Key.permissions,
-        Key.archiveState, Key.reduceMotion, Key.pseudoLocale, Key.startRoute, Key.library,
+    /// Parsed in every build: the appearance preference, Reduce Motion and the pseudo-locales.
+    private static let standardKeys: Set<String> = [Key.appearance, Key.reduceMotion, Key.pseudoLocale]
+
+    /// The UI-test launch keys, parsed only where `parsesTestHooks` is true.
+    private static let testHookKeys: Set<String> = [
+        Key.demo, Key.fixtureCamera, Key.permissions, Key.archiveState, Key.startRoute, Key.library,
         Key.recordFixtureSession, Key.profile, Key.appleSignIn,
     ]
 
     #if DEBUG
-    private static let knownKeys = standardKeys.union([
+    private static let knownKeys = standardKeys.union(testHookKeys).union([
         Key.importSelection, Key.importStall, Key.processingAnalyzer, Key.processingDevice, Key.rallyTimeline,
     ])
+    #elseif JOVRA_UI_TEST_HOOKS
+    private static let knownKeys = standardKeys.union(testHookKeys)
     #else
     private static let knownKeys = standardKeys
     #endif

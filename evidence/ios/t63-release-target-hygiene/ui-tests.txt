@@ -1,0 +1,21 @@
+## Affected Debug UI classes on this branch (scripts/ios/ui-test.sh -only-testing ...)
+Test class                             passed  failed  skipped  expected
+JovraUITests/DeepLinkUITests                2       0        0         0
+JovraUITests/NavigationRoutesUITests        8       1        0         0
+JovraUITests/PermissionsCenterUITests       5       0        0         0
+JovraUITests/WelcomeOnboardingUITests       5       0        0         0
+Total: 20 passed, 1 failed, 0 skipped, 0 expected failure(s) in 4 classes (xcresult summary: 20 passed, 1 failed, 0 skipped; result Failed)
+FAILED NavigationRoutesUITests/testStoredFixtureOpensBuiltReplayOverviewAndExport(): failed: caught error: "Error Domain=com.apple.xcode.xctest.accessibilityAudit Code=-56 "Audit failed to complete in time" UserInfo={NSLocalizedDescription=Audit failed to comp
+
+## NavigationRoutesUITests rerun after shutting down and rebooting the simulator
+Test class                            passed  failed  skipped  expected
+JovraUITests/NavigationRoutesUITests       8       1        0         0
+Total: 8 passed, 1 failed, 0 skipped, 0 expected failure(s) in 1 classes (xcresult summary: 8 passed, 1 failed, 0 skipped; result Failed)
+FAILED NavigationRoutesUITests/testStoredFixtureOpensBuiltReplayOverviewAndExport(): failed: caught error: "Error Domain=com.apple.xcode.xctest.accessibilityAudit Code=-56 "Audit failed to complete in time" UserInfo={NSLocalizedDescription=Audit failed to comp
+
+## Same single test on origin/main 54f138f2 (detached baseline worktree, same simulator): the same -56 audit timeout, so it is not caused by this branch
+(ui-test.sh's audio-output pre-run: 1 passed, 0 failed)
+Test class                            passed  failed  skipped  expected
+JovraUITests/NavigationRoutesUITests       0       1        0         0
+Total: 0 passed, 1 failed, 0 skipped, 0 expected failure(s) in 1 classes (xcresult summary: 0 passed, 1 failed, 0 skipped; result Failed)
+FAILED NavigationRoutesUITests/testStoredFixtureOpensBuiltReplayOverviewAndExport(): failed: caught error: "Error Domain=com.apple.xcode.xctest.accessibilityAudit Code=-56 "Audit failed to complete in time" UserInfo={NSLocalizedDescription=Audit failed to comp

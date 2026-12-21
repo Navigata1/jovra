@@ -1,0 +1,68 @@
+## Release-iphoneos Jovra.app (xcodebuild build -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO)
+### Info.plist keys
+BGTaskSchedulerPermittedIdentifiers = ["com.islanddevcrew.jovra.processing.overnight", "com.islanddevcrew.jovra.continued.*"]
+BuildMachineOSBuild = "26B131"
+CFBundleDevelopmentRegion = "en"
+CFBundleDisplayName = "JOVRA"
+CFBundleExecutable = "Jovra"
+CFBundleIcons = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60"], "CFBundleIconName": "AppIcon"}}
+CFBundleIcons~ipad = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["AppIcon60x60", "AppIcon76x76"], "CFBundleIconName": "AppIcon"}}
+CFBundleIdentifier = "com.islanddevcrew.jovra"
+CFBundleInfoDictionaryVersion = "6.0"
+CFBundleName = "Jovra"
+CFBundlePackageType = "APPL"
+CFBundleShortVersionString = "0.1.0"
+CFBundleSupportedPlatforms = ["iPhoneOS"]
+CFBundleURLTypes = [{"CFBundleTypeRole": "Viewer", "CFBundleURLName": "com.islanddevcrew.jovra.deeplink", "CFBundleURLSchemes": ["jovra"]}, {"CFBundleTypeRole": "Viewer", "CFBundleURLName": "com.islanddevcrew.jovra.drive-oauth", "CFBundleURLSchemes": ["com.islanddevcrew.jovra.drive-unconfigured"]}]
+CFBundleVersion = "1"
+DTCompiler = "com.apple.compilers.llvm.clang.1_0"
+DTPlatformBuild = "24B8118"
+DTPlatformName = "iphoneos"
+DTPlatformVersion = "27.2"
+DTSDKBuild = "24B8118"
+DTSDKName = "iphoneos27.2"
+DTXcode = "2720"
+DTXcodeBuild = "27B52"
+ITSAppUsesNonExemptEncryption = false
+JovraAppleSignInEnabled = "NO"
+JovraDriveClientID = ""
+JovraDriveRedirectScheme = "com.islanddevcrew.jovra.drive-unconfigured"
+JovraDriveXcconfigLoaded = "NO"
+LSRequiresIPhoneOS = true
+MinimumOSVersion = "18.0"
+NSAccentColorName = "AccentColor"
+NSCameraUsageDescription = "JOVRA uses the camera to record your tennis sessions. Videos are saved on this device."
+NSMicrophoneUsageDescription = "Optional. With the microphone on, JOVRA records sound with your video. Recording works without it, and the video is saved without sound."
+NSPhotoLibraryAddUsageDescription = "JOVRA saves clips and exports you choose to your photo library."
+UIApplicationSceneManifest = {"UIApplicationSupportsMultipleScenes": false}
+UIBackgroundModes = ["processing"]
+UIDeviceFamily = [1, 2]
+UILaunchScreen = {"UIColorName": "LaunchBackground"}
+UIRequiredDeviceCapabilities = ["arm64"]
+UISupportedInterfaceOrientations = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+UISupportedInterfaceOrientations~ipad = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+### en.lproj/InfoPlist.strings
+{"NSCameraUsageDescription":"JOVRA uses the camera to record your tennis sessions. Videos are saved on this device.","NSPhotoLibraryAddUsageDescription":"JOVRA saves clips and exports you choose to your photo library.","NSMicrophoneUsageDescription":"Optional. With the microphone on, JOVRA records sound with your video. Recording works without it, and the video is saved without sound."}
+### Entitlements (.xcent the build generated)
+### Bundled files matching fixture/Studio sample
+  (end)
+### Linked Studio code
+0
+### UI-test launch keys present as strings in the executable
+  -fixtureCamera         0
+  -library               0
+  -recordFixtureSession  1
+  -profile               0
+  -appleSignIn           0
+  -permissions           0
+  -archiveState          0
+  -startRoute            0
+  -demo                  0
+  -processingAnalyzer    0
+  -importSelection       0
+  -appearance            1
+  -reduceMotion          2
+  -pseudoLocale          1
+### Platform
+iphoneos
+arm64

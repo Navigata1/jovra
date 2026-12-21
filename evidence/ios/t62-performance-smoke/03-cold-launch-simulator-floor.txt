@@ -1,0 +1,17 @@
+Cold launch on the simulator: JOVRA against a blank SwiftUI app (context for the coldLaunch FAIL)
+
+Simulator: iPhone 17 Pro, iOS 27.2 (24B8117), Xcode 27.2 (27B52), Release, same simulator, same metric
+(XCTApplicationLaunchMetric, 5 measured launches after one warm-up, mean).
+
+Blank app (one SwiftUI WindowGroup with a Text, generated in a scratch folder, never committed):
+  measured [Duration (AppLaunch), s] average: 1.941, values: [1.836466, 1.762044, 1.986826, 1.962114, 2.156674]
+
+JOVRA (PerformanceSmokeUITests.testColdLaunch):
+  perf-smoke --long run, coverage off:  average 2.193, values [2.136, 2.131, 2.382, 2.126, 2.193]
+  Release, coverage off (separate run): average 2.302, values [2.237193, 2.417807, 2.186425, 2.392817, 2.275592]
+  Release, coverage on:                 average 2.235, values [2.250047, 2.233669, 2.232238, 2.281069, 2.177410]
+  Debug, coverage on:                   average 2.216, values [2.22, 2.17, 2.17, 2.17, 2.35]
+
+Reading: on this simulator even an empty app measures above the 1.5 s threshold, so the simulator number cannot
+show whether JOVRA meets the device budget. JOVRA adds roughly 0.25 to 0.35 s over the blank app here.
+device-pending: cold launch on an iPhone.
