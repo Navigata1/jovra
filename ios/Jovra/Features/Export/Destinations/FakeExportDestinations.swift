@@ -12,6 +12,10 @@ final class FakeExportDestinations: Sendable {
     static let isEnabled = ProcessInfo.processInfo.environment["JOVRA_FAKE_EXPORT_DESTINATIONS"] == "1"
     static let stallsPhotos = ProcessInfo.processInfo.environment["JOVRA_FAKE_PHOTOS_STALL"] == "1"
     static let shared = FakeExportDestinations()
+    /// With the fakes on, `JOVRA_FAKE_LARGE_CLIP_BYTES` lowers the large-clip threshold for the sheet.
+    static let largeClipBytes: Int? = isEnabled
+        ? ProcessInfo.processInfo.environment["JOVRA_FAKE_LARGE_CLIP_BYTES"].flatMap(Int.init).flatMap { $0 > 0 ? $0 : nil }
+        : nil
 
     struct SavedFile: Equatable, Sendable {
         let name: String

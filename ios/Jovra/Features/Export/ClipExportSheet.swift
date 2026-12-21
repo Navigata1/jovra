@@ -15,7 +15,7 @@ struct ClipExportSheet: View {
     @Environment(\.localCaptureLibrary) private var library
     @Environment(\.permissionsCenter) private var permissions
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model = NativeExportModel()
+    @State private var model = NativeExportModel(largeClipBytes: NativeExportModel.launchLargeClipBytes)
     private let destinations = ExportDestinations.current
 
     var body: some View {
@@ -77,15 +77,38 @@ struct ClipExportSheet: View {
         .onDisappear { model.cancelRunningSave(becauseJOVRAClosed: false) }
         .alert(String(localized: "Large clip", table: "Export"), isPresented: Binding(
             get: { model.awaitingLargeClipConfirmation }, set: { if !$0 { model.cancelLargeClip() } })) {
-            Button(String(localized: "Create anyway", table: "Export")) { Task { await model.confirmLargeClip() } }
+            Button(largeClipConfirmTitle) { Task { await model.confirmLargeClip() } }
+                .accessibilityIdentifier("export.large.confirm")
             Button(String(localized: "Cancel", table: "Export"), role: .cancel) { model.cancelLargeClip() }
         } message: {
-            Text("This clip is about \(sizeText(model.estimatedBytes ?? 0)) and stays in JOVRA until you delete it. A shorter range uses less space.", tableName: "Export")
+            Text(verbatim: largeClipMessage)
         }
         .task(id: session) { if case .ready(let library) = library { await model.open(library: library, session: session, point: point) } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { model.cancelRunningSave(becauseJOVRAClosed: true) }
             if phase == .active, !model.isBusy { Task { await model.refreshCurrentVersion() } }
+        }
+    }
+
+    /// The large-clip question names where the clip is going. Every clip is rendered into the session first, so JOVRA
+    /// keeps that copy until it is deleted; Photos or Files store another.
+    private var largeClipConfirmTitle: String {
+        switch model.pendingLargeClip {
+        case .save(.photos): String(localized: "Save to Photos anyway", table: "Export", comment: "Large clip alert: add to Photos anyway")
+        case .save: String(localized: "Save to Files anyway", table: "Export", comment: "Large clip alert: save to Files anyway")
+        case .keepInJOVRA, nil: String(localized: "Create anyway", table: "Export")
+        }
+    }
+
+    private var largeClipMessage: String {
+        let size = sizeText(model.estimatedBytes ?? 0)
+        return switch model.pendingLargeClip {
+        case .save(.photos):
+            String(localized: "This clip is about \(size). JOVRA keeps its copy until you delete it, and Photos stores another. A shorter range uses less space.", table: "Export", comment: "Large clip alert before Photos; %@ is a file size")
+        case .save:
+            String(localized: "This clip is about \(size). JOVRA keeps its copy until you delete it, and Files stores another where you choose. A shorter range uses less space.", table: "Export", comment: "Large clip alert before Files; %@ is a file size")
+        case .keepInJOVRA, nil:
+            String(localized: "This clip is about \(size) and stays in JOVRA until you delete it. A shorter range uses less space.", table: "Export")
         }
     }
 
@@ -163,12 +186,12 @@ struct ClipExportSheet: View {
                 Label(String(localized: "Save clip to Photos", table: "Export"), systemImage: "photo.on.rectangle")
                     .frame(maxWidth: .infinity, minHeight: 52)
             }
-            .buttonStyle(.jovraSecondary).disabled(!model.canExport || model.isLargeClip).accessibilityIdentifier("export.clip.photos")
+            .buttonStyle(.jovraSecondary).disabled(!model.canExport).accessibilityIdentifier("export.clip.photos")
             Button { model.saveClip(to: .files, destinations: destinations, permissions: permissions) } label: {
                 Label(String(localized: "Save clip to Files", table: "Export"), systemImage: "folder")
                     .frame(maxWidth: .infinity, minHeight: 52)
             }
-            .buttonStyle(.jovraSecondary).disabled(!model.canExport || model.isLargeClip).accessibilityIdentifier("export.clip.files")
+            .buttonStyle(.jovraSecondary).disabled(!model.canExport).accessibilityIdentifier("export.clip.files")
             Text("JOVRA only adds to Photos. It can't see or change your library.", tableName: "Export")
                 .font(.jovraCaption).foregroundStyle(.jovra(.textSecondary)).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("export.photos.note")
@@ -263,6 +286,8 @@ struct ClipExportSheet: View {
                 Label { Text("Large clip. JOVRA asks before saving it.", tableName: "Export") } icon: { Image(systemName: "exclamationmark.triangle") }
                     .font(.jovraCaption).foregroundStyle(.jovra(.attentionInk))
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("export.large.note")
             }
         }
 

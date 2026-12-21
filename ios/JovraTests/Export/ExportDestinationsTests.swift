@@ -89,6 +89,59 @@ final class ExportDestinationsTests: XCTestCase {
         XCTAssertTrue(files.offered.isEmpty)
     }
 
+    /// A whole video over the size threshold can still go to Photos or Files: JOVRA asks first, as the sheet says,
+    /// and nothing is rendered, requested or recorded before the answer.
+    @MainActor
+    func testALargeWholeVideoAsksBeforeSavingToPhotosOrFilesAndThenSaves() async throws {
+        let (library, id, root) = try await capturedSession()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let photos = RecordingPhotos()
+        let files = RecordingFiles(outcome: .saved)
+        let center = FakePermissionsCenter(states: [.photosAdd: .notDetermined], answer: .authorized)
+        let destinations = ExportDestinations(photos: photos, files: files)
+        let model = NativeExportModel(largeClipBytes: 1)
+        await model.open(library: library, session: id)
+        model.choose(span: .whole)
+        XCTAssertEqual(model.range, MediaRange(fromMs: 0, toMs: 2000))
+        XCTAssertTrue(model.isLargeClip)
+        XCTAssertTrue(model.canExport, "a large clip is never silently blocked")
+
+        model.saveClip(to: .photos, destinations: destinations, permissions: center)
+        XCTAssertEqual(model.pendingLargeClip, .save(.photos))
+        XCTAssertTrue(model.awaitingLargeClipConfirmation)
+        XCTAssertNil(model.activity, "nothing runs before the answer")
+        XCTAssertTrue(center.requests.isEmpty, "Photos is not asked before the player answers")
+        model.cancelLargeClip()
+        XCTAssertNil(model.pendingLargeClip)
+        await model.refreshCurrentVersion()
+        XCTAssertEqual(model.history, [], "Cancel records nothing")
+        XCTAssertTrue(photos.added.isEmpty)
+
+        model.saveClip(to: .photos, destinations: destinations, permissions: center)
+        await model.confirmLargeClip()
+        XCTAssertNil(model.pendingLargeClip)
+        try await settle(model)
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.notice, "Clip added to Photos.")
+        XCTAssertEqual(center.requests, [.photosAdd], "one add-only request, after the answer")
+        XCTAssertEqual(photos.added.first?.map(\.lastPathComponent), ["clip.mp4"])
+        XCTAssertEqual(model.history.first?.record.destination, .photos)
+        XCTAssertEqual(model.history.first?.record.range, MediaRange(fromMs: 0, toMs: 2000))
+
+        model.saveClip(to: .files, destinations: destinations, permissions: center)
+        XCTAssertEqual(model.pendingLargeClip, .save(.files))
+        XCTAssertTrue(files.offered.isEmpty)
+        await model.confirmLargeClip()
+        try await settle(model)
+        XCTAssertEqual(model.notice, "Clip saved to Files.")
+        XCTAssertEqual(files.offered.first?.map(\.lastPathComponent), ["clip.mp4"])
+        XCTAssertEqual(model.history.first?.record.destination, .files)
+
+        await model.export()
+        XCTAssertEqual(model.pendingLargeClip, .keepInJOVRA, "Create export still asks for itself")
+        model.cancelLargeClip()
+    }
+
     @MainActor
     func testDeniedPhotosRecordsNothingAndPointsToSettingsOrFiles() async throws {
         let (library, id, root) = try await capturedSession()

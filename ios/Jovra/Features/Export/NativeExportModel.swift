@@ -19,9 +19,23 @@ final class NativeExportModel {
         case original(SessionExportRecordDestination)
         case data
     }
+    /// What a large clip is waiting to do once the player answers: stay in JOVRA (Create export) or go out.
+    enum LargeClipAction: Equatable, Sendable {
+        case keepInJOVRA
+        case save(SessionExportRecordDestination)
+    }
 
-    /// A clip estimated above this asks before it is written: it stays on the device and uses that much space.
+    /// A clip estimated above this asks before it is written, wherever it goes: it stays on the device and uses that
+    /// much space, and a copy in Photos or Files uses as much again.
     nonisolated static let defaultLargeClipBytes = 500_000_000
+    /// The sheet's threshold. Debug UI tests with the fake destinations may lower it (`JOVRA_FAKE_LARGE_CLIP_BYTES`)
+    /// so a short fixture counts as large.
+    nonisolated static var launchLargeClipBytes: Int {
+        #if DEBUG
+        if let bytes = FakeExportDestinations.largeClipBytes { return bytes }
+        #endif
+        return defaultLargeClipBytes
+    }
     /// One tap, or one VoiceOver swipe, moves a time by half a second (the Playback settings' roll step).
     nonisolated static let nudgeMs = RallyRolls.sessionRollStepMs
     /// The shortest range the controls leave: the tenth of a second the times are shown with.
@@ -39,7 +53,9 @@ final class NativeExportModel {
     private(set) var currentVersion: Int?
     private(set) var isWorking = false
     private(set) var error: String?
-    private(set) var awaitingLargeClipConfirmation = false
+    /// The save a large clip is waiting on; nil when nothing is waiting for an answer.
+    private(set) var pendingLargeClip: LargeClipAction?
+    var awaitingLargeClipConfirmation: Bool { pendingLargeClip != nil }
     var includeAudio = false
     /// The save running now (Photos, Files or the data files); nil while idle.
     private(set) var activity: Activity?
@@ -54,6 +70,8 @@ final class NativeExportModel {
     @ObservationIgnored private var library: LocalCaptureLibrary?
     @ObservationIgnored private var session: SessionID?
     @ObservationIgnored private var generation = UUID()
+    /// Where a large clip waiting to go to Photos or Files will be handed over once the player answers.
+    @ObservationIgnored private var pendingDelivery: (destinations: ExportDestinations, permissions: any PermissionsCenter)?
 
     init(largeClipBytes: Int = NativeExportModel.defaultLargeClipBytes) {
         self.largeClipBytes = largeClipBytes
@@ -102,7 +120,7 @@ final class NativeExportModel {
         generation = UUID(); let token = generation
         self.library = library; self.session = session
         document = nil; selectedSegmentID = nil; range = nil; pointClip = nil; pointProblem = nil
-        package = nil; currentVersion = nil; error = nil; awaitingLargeClipConfirmation = false; includeAudio = false
+        package = nil; currentVersion = nil; error = nil; cancelLargeClip(); includeAudio = false
         running?.cancel(); running = nil; activity = nil; notice = nil; history = []; prefersRange = false
         isWorking = true
         defer { if generation == token { isWorking = false } }
@@ -157,17 +175,25 @@ final class NativeExportModel {
     /// Exports the range, or first asks when the clip is estimated over `largeClipBytes`.
     func export() async {
         guard canExport, activity == nil else { return }
-        if isLargeClip { awaitingLargeClipConfirmation = true; return }
+        if isLargeClip { pendingLargeClip = .keepInJOVRA; pendingDelivery = nil; return }
         await write()
     }
 
+    /// The player said yes to a large clip: it goes where it was headed.
     func confirmLargeClip() async {
-        guard awaitingLargeClipConfirmation else { return }
-        awaitingLargeClipConfirmation = false
-        await write()
+        guard let action = pendingLargeClip else { return }
+        let delivery = pendingDelivery
+        cancelLargeClip()
+        switch action {
+        case .keepInJOVRA:
+            await write()
+        case .save(let destination):
+            guard let delivery else { return }
+            startClipSave(to: destination, destinations: delivery.destinations, permissions: delivery.permissions)
+        }
     }
 
-    func cancelLargeClip() { awaitingLargeClipConfirmation = false }
+    func cancelLargeClip() { pendingLargeClip = nil; pendingDelivery = nil }
 
     func refreshCurrentVersion() async {
         guard let library, let session else { return }
@@ -231,10 +257,22 @@ final class NativeExportModel {
 
     // MARK: Saving outside JOVRA (T36)
 
-    /// Renders the chosen clip and adds it to Photos (add-only) or offers it to Files.
+    /// Renders the chosen clip and adds it to Photos (add-only) or offers it to Files. A large clip first asks, as
+    /// Create export does; nothing is rendered, requested or recorded before the answer.
     func saveClip(to destination: SessionExportRecordDestination, destinations: ExportDestinations,
                   permissions: any PermissionsCenter) {
-        guard canExport, !isLargeClip, destination != .app, let library, let session, let range else { return }
+        guard canExport, activity == nil, destination != .app else { return }
+        if isLargeClip {
+            pendingLargeClip = .save(destination)
+            pendingDelivery = (destinations, permissions)
+            return
+        }
+        startClipSave(to: destination, destinations: destinations, permissions: permissions)
+    }
+
+    private func startClipSave(to destination: SessionExportRecordDestination, destinations: ExportDestinations,
+                               permissions: any PermissionsCenter) {
+        guard canExport, destination != .app, let library, let session, let range else { return }
         let audio = includeAudio
         start(.clip(destination)) {
             let package = try await library.exportClip(session, range: range, includeAudio: audio, destination: destination)

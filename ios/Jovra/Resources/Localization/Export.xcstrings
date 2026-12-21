@@ -739,6 +739,28 @@
         }
       }
     },
+    "Save to Files anyway": {
+      "comment": "Large clip alert: save to Files anyway",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Files anyway"
+          }
+        }
+      }
+    },
+    "Save to Photos anyway": {
+      "comment": "Large clip alert: add to Photos anyway",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Photos anyway"
+          }
+        }
+      }
+    },
     "Saved on this iPhone": {
       "comment": "Bounded native local export",
       "localizations": {
@@ -934,6 +956,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "This clip is about %@ and stays in JOVRA until you delete it. A shorter range uses less space."
+          }
+        }
+      }
+    },
+    "This clip is about %@. JOVRA keeps its copy until you delete it, and Files stores another where you choose. A shorter range uses less space.": {
+      "comment": "Large clip alert before Files; %@ is a file size",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip is about %@. JOVRA keeps its copy until you delete it, and Files stores another where you choose. A shorter range uses less space."
+          }
+        }
+      }
+    },
+    "This clip is about %@. JOVRA keeps its copy until you delete it, and Photos stores another. A shorter range uses less space.": {
+      "comment": "Large clip alert before Photos; %@ is a file size",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip is about %@. JOVRA keeps its copy until you delete it, and Photos stores another. A shorter range uses less space."
           }
         }
       }

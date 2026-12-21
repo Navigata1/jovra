@@ -4,7 +4,8 @@ import XCTest
 /// T36 on the simulator, with recording fakes for Photos and Files (`JOVRA_FAKE_EXPORT_DESTINATIONS=1`, debug only):
 /// a clip saved from a point to Photos makes exactly one add-only request and no other, Save original hands over the
 /// original, Export data writes the golden points and stats CSVs, and the sheet and its progress state pass the
-/// accessibility audit in light, dark and AX5. Real Photos and Files saves are device-pending.
+/// accessibility audit in light, dark and AX5. A large whole video asks before it goes to Photos or Files.
+/// Real Photos and Files saves are device-pending.
 final class ExportDestinationsUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
@@ -44,6 +45,50 @@ final class ExportDestinationsUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(rows.count, 3, "the clip kept for Photos, two Photos copies and the original are listed")
         revealReplayControl(element("export.history", in: app), in: app)
         attachScreenshot(app, name: "t36-light-export-list")
+    }
+
+    /// Whole video over the size threshold (lowered with `JOVRA_FAKE_LARGE_CLIP_BYTES`) still goes to Photos and
+    /// Files: both buttons stay enabled, JOVRA asks first as the caption promises, and nothing is asked of Photos or
+    /// saved before the answer.
+    @MainActor
+    func testALargeWholeVideoAsksThenSavesToPhotosAndFiles() throws {
+        let app = openSaveClipFromPoint(appearance: .light, largeClipBytes: 1)
+        tapRevealed(app.buttons["export.span.whole"], in: app)
+        XCTAssertTrue(app.buttons["export.span.whole"].isSelected)
+        XCTAssertTrue(element("export.large.note", in: app).exists)
+        XCTAssertEqual(element("export.large.note", in: app).label, "Large clip. JOVRA asks before saving it.")
+        let photos = app.buttons["export.clip.photos"]
+        let files = app.buttons["export.clip.files"]
+        XCTAssertTrue(photos.isEnabled, "a large whole video is never silently blocked")
+        XCTAssertTrue(files.isEnabled)
+
+        tapRevealed(photos, in: app)
+        let alert = app.alerts["Large clip"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "JOVRA asks before saving a large clip to Photos")
+        XCTAssertTrue(alert.buttons["Save to Photos anyway"].exists)
+        attachScreenshot(app, name: "t36-light-large-clip-photos-alert")
+        XCTAssertEqual(probe(app).value("photosAddRequests"), "0", "Photos is not asked before the answer")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(probe(app).photos.isEmpty, "Cancel saves nothing")
+
+        tapRevealed(photos, in: app)
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Save to Photos anyway"].tap()
+        XCTAssertTrue(waitForProbe(app) { $0.photos.count == 1 }, probeText(app))
+        XCTAssertEqual(probe(app).value("photosAddRequests"), "1")
+        XCTAssertEqual(probe(app).value("otherRequests"), "0")
+        XCTAssertEqual(probe(app).photos.first?.name, "clip.mp4")
+        XCTAssertTrue(element("export.notice", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(element("export.notice", in: app).label, "Clip added to Photos.")
+
+        tapRevealed(files, in: app)
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "and before saving it to Files")
+        XCTAssertTrue(probe(app).files.isEmpty)
+        alert.buttons["Save to Files anyway"].tap()
+        XCTAssertTrue(waitForProbe(app) { $0.files.count == 1 }, probeText(app))
+        XCTAssertEqual(probe(app).files.first?.name, "clip.mp4")
+        XCTAssertGreaterThan(probe(app).files.first?.bytes ?? 0, 0)
     }
 
     @MainActor
@@ -122,7 +167,7 @@ final class ExportDestinationsUITests: XCTestCase {
     /// Records an 8 s fixture session, adds Point 1 at 3.0–4.0 s and taps its card's Save clip (as W2-08 does).
     @MainActor
     private func openSaveClipFromPoint(appearance: LaunchConfiguration.Appearance, contentSize: ContentSize? = nil,
-                                       stallPhotos: Bool = false) -> XCUIApplication {
+                                       stallPhotos: Bool = false, largeClipBytes: Int? = nil) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication.jovra(contentSize: contentSize) {
             $0.appearance = appearance; $0.library = .fresh; $0.recordFixtureSessionSeconds = 8; $0.startRoute = "sessions"
@@ -130,6 +175,7 @@ final class ExportDestinationsUITests: XCTestCase {
         }
         app.launchEnvironment["JOVRA_FAKE_EXPORT_DESTINATIONS"] = "1"
         if stallPhotos { app.launchEnvironment["JOVRA_FAKE_PHOTOS_STALL"] = "1" }
+        if let largeClipBytes { app.launchEnvironment["JOVRA_FAKE_LARGE_CLIP_BYTES"] = String(largeClipBytes) }
         app.launch()
         let recorded = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.session.' AND label CONTAINS %@",
                                                         "Fixture recording")).firstMatch
