@@ -10,9 +10,10 @@ JOVRA_DRIVE_CLIENT_ID =
 JOVRA_DRIVE_REVERSED_CLIENT_ID = com.islanddevcrew.jovra.drive-unconfigured
 JOVRA_DRIVE_XCCONFIG_LOADED = NO
 
-// "Continue with Apple" on Welcome (screen spec open question 1). The Sign in with Apple entitlement
-// is always present; this switch only decides whether the button is offered.
-JOVRA_APPLE_SIGN_IN_ENABLED = YES
+// "Continue with Apple" on Welcome. Off for v1, Debug and Release (ADR-0032): Welcome shows no Apple button and
+// launch never checks an Apple credential. The app carries no Sign in with Apple entitlement either. To bring it
+// back, follow ADR-0032 "Re-enabling it later" (this setting, then the entitlement, then sign-out and deletion).
+JOVRA_APPLE_SIGN_IN_ENABLED = NO
 
 #include? "Drive.xcconfig"
 

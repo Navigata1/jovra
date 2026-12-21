@@ -68,12 +68,11 @@ targets:
       Debug: Config/Jovra.xcconfig
       Release: Config/Jovra.xcconfig
     # Every v1 key and capability lands here (T06) so feature tickets never edit the project.
-    # Both entitlements build and run on the simulator unsigned (no team); see docs/DEVELOPING.md.
+    # The entitlements build and run on the simulator unsigned (no team); see docs/DEVELOPING.md.
+    # No Sign in with Apple entitlement in v1 (ADR-0032).
     entitlements:
       path: Jovra/Resources/Jovra.entitlements
       properties:
-        com.apple.developer.applesignin:
-          - Default
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
     info:

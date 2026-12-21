@@ -129,8 +129,10 @@ final class PlayerProfileModel {
     }
 
     /// At launch: if Apple no longer recognises the stored identifier, forget it (the local profile stays, with no
-    /// account).
-    func checkAppleCredential(using client: any AppleSignInClient) async {
+    /// account). With Sign in with Apple off (ADR-0032, v1) nothing happens: Apple is not asked, the Keychain is not
+    /// read, and a profile an earlier build saved with an Apple account is left exactly as it is.
+    func checkAppleCredential(using client: any AppleSignInClient, isOffered: Bool = AppleSignInAvailability.isOffered()) async {
+        guard isOffered else { return }
         guard case .ready(let store) = availability, let userID = try? store.appleUserID() else { return }
         let credential = await client.credentialState(forUserID: userID)
         guard credential == .revoked || credential == .notFound else { return }

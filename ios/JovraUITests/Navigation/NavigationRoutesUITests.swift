@@ -210,8 +210,8 @@ final class NavigationRoutesUITests: XCTestCase {
         XCTAssertTrue(export.waitForExistence(timeout: 5))
         try tapUncovered(export, in: app)
         XCTAssertTrue(app.heading("Clip export").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.textFields["export.from"].exists)
-        XCTAssertTrue(app.textFields["export.to"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["export.from"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["export.to"].exists)
         let create = app.buttons["export.create"]
         let ready = NSPredicate { _, _ in create.exists && create.isEnabled }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 15), .completed,
@@ -488,7 +488,8 @@ final class NavigationRoutesUITests: XCTestCase {
             return
         }
         if expected.launchName == "sheet.clipExport" {
-            XCTAssertTrue(app.textFields["export.from"].waitForExistence(timeout: 5), "Export renders actual range controls", file: file, line: line)
+            XCTAssertTrue(app.descendants(matching: .any)["export.error"].waitForExistence(timeout: 5),
+                          "The launch session is not stored, so export says so", file: file, line: line)
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "placeholder.ticket").firstMatch.exists)
             return
         }

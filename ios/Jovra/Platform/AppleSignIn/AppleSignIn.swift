@@ -131,8 +131,8 @@ extension EnvironmentValues {
     }
 }
 
-/// Whether Welcome offers "Continue with Apple": the `JovraAppleSignInEnabled` build setting (screens.md §6, open
-/// question 1). Anything but YES hides it.
+/// Whether Sign in with Apple is on: the `JovraAppleSignInEnabled` build setting. Anything but YES hides Welcome's
+/// button and skips the launch credential check. NO for v1 (ADR-0032); the code below stays compiled and unit-tested.
 enum AppleSignInAvailability {
     static func isOffered(infoDictionary: [String: Any]? = Bundle.main.infoDictionary) -> Bool {
         (infoDictionary?["JovraAppleSignInEnabled"] as? String)?.uppercased() == "YES"
