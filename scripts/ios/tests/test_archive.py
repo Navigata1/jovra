@@ -44,7 +44,10 @@ if "archive" in args:
     (app / "Info.plist").write_bytes(plistlib.dumps({
         "CFBundleIdentifier": "com.islanddevcrew.jovra", "CFBundleShortVersionString": marketing,
         "CFBundleVersion": build, "DTPlatformName": os.environ.get("FAKE_PLATFORM", "iphoneos"),
-        "MinimumOSVersion": "18.0"}))
+        "MinimumOSVersion": "18.0", **json.loads(os.environ.get("FAKE_EXTRA_INFO", "{}"))}))
+    for extra in json.loads(os.environ.get("FAKE_EXTRA_FILES", "[]")):
+        (app / extra).parent.mkdir(parents=True, exist_ok=True)
+        (app / extra).write_bytes(b"fake")
     (app / "SampleMedia" / "bundle-status.json").write_text(
         json.dumps({"status": os.environ.get("FAKE_SAMPLE_STATUS", "bundled"), "files": 11}))
     if overrides.get("CODE_SIGNING_ALLOWED") != "NO":
@@ -288,6 +291,38 @@ class ArchiveScriptTests(unittest.TestCase):
         result = self.run_script("--output", str(self.out), "--build-number", "42", FAKE_PLATFORM="iphonesimulator")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("iphoneos", result.stderr)
+
+    # W1-02: the shipped app declares and carries only what v1 ships.
+
+    def test_a_clean_v1_archive_passes_the_hygiene_check(self):
+        result = self.run_script("--output", str(self.out), "--build-number", "42")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_fails_when_the_archive_declares_a_key_v1_does_not_ship(self):
+        for key, value in (("NSHealthUpdateUsageDescription", "workouts"), ("NSLocalNetworkUsageDescription", "Room"),
+                           ("NSBonjourServices", ["_jovra-room._tcp"]), ("JovraStudioEnvironment", "demo")):
+            with self.subTest(key=key):
+                shutil.rmtree(self.out, ignore_errors=True)
+                result = self.run_script("--output", str(self.out), "--build-number", "42",
+                                         FAKE_EXTRA_INFO=json.dumps({key: value}))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(key, result.stderr)
+
+    def test_fails_when_the_archive_permits_the_studio_render_task(self):
+        tasks = ["com.islanddevcrew.jovra.processing.overnight", "com.islanddevcrew.jovra.continued.studio-render"]
+        result = self.run_script("--output", str(self.out), "--build-number", "42",
+                                 FAKE_EXTRA_INFO=json.dumps({"BGTaskSchedulerPermittedIdentifiers": tasks}))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("studio-render", result.stderr)
+
+    def test_fails_when_the_archive_carries_test_fixtures_or_the_studio_sample(self):
+        for extra in ("fixture-camera-720p30.mp4", "fixture-camera.truth.json", "StudioSample/sync-map.json"):
+            with self.subTest(extra=extra):
+                shutil.rmtree(self.out, ignore_errors=True)
+                result = self.run_script("--output", str(self.out), "--build-number", "42",
+                                         FAKE_EXTRA_FILES=json.dumps([extra]))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(pathlib.PurePosixPath(extra).parts[0], result.stderr)
 
     def test_archive_failure_stops_the_run_and_names_the_log(self):
         result = self.run_script("--output", str(self.out), "--build-number", "42", FAKE_ARCHIVE_EXIT="65")

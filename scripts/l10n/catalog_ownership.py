@@ -12,7 +12,9 @@ Rules (docs/DEVELOPING.md, "Localization"):
   - A table belongs to the ticket whose owned area (docs/spec/tickets.json) is the most specific
     prefix of the table's folder. A ticket may add, edit or delete only its own tables.
   - The owner of ios/Jovra/Resources/Localization (the localization foundation, T06) may edit any table;
-    tables with no owning area (InfoPlist, ...) are edited only by that owner.
+    tables with no owning area (InfoPlist, ...) are edited only by that owner, or by a ticket that names the
+    table's catalog file itself among its owned areas (T63 owns InfoPlist.xcstrings, the usage-string
+    declarations, so its release-hygiene work can change them; W1-02).
   - The ticket comes from the branch name ticket/tNN-slug or codex/tNN-slug. Other branches own no table.
 Exit status 1 when any changed catalog is not the ticket's.
 """
@@ -85,7 +87,7 @@ def check(branch: str, changed: list[str], tickets: dict[str, list[str]]) -> lis
         if ticket is None or ticket not in tickets:
             problems.append(f"{path}: branch {branch} is not a ticket branch (ticket/tNN-slug or codex/tNN-slug), so it owns no table")
             continue
-        if LOCALIZATION in tickets[ticket]:
+        if LOCALIZATION in tickets[ticket] or path in tickets[ticket]:
             continue
         table = pathlib.PurePosixPath(path).name.removesuffix(".xcstrings")
         owner = table_owner(table, tickets)

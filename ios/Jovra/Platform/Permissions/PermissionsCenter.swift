@@ -1,9 +1,9 @@
 import Foundation
 import Synchronization
 
-/// The permissions JOVRA can ask for: camera, microphone, Photos add-only, notifications and
-/// HealthKit (spec, PermissionsCenter). The launch-argument vocabulary is the same type, so UI tests
-/// inject exactly these.
+/// The permissions JOVRA can ask for: camera, microphone, Photos add-only and notifications (spec,
+/// PermissionsCenter; Apple Health returns with T59). The launch-argument vocabulary is the same type,
+/// so UI tests inject exactly these.
 typealias Permission = LaunchConfiguration.Permission
 typealias PermissionState = LaunchConfiguration.PermissionState
 

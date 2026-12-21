@@ -42,7 +42,10 @@ if [ "$UI" = 1 ]; then
 fi
 if [ -n "$MINUTES" ]; then REQUIRE+=",recordingPeakMemory,recordingMemoryGrowth"; fi
 
-BUILD_FLAGS=(-configuration Release ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES -enableCodeCoverage NO)
+# JOVRA_UI_TEST_HOOKS: the UI tests launch with -library library200 and -startRoute, which a shipped Release build
+# ignores (W1-02); like scripts/ios/release-reachability-test.sh, this build parses them and DEBUG stays unset.
+BUILD_FLAGS=(-configuration Release ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES -enableCodeCoverage NO
+  SWIFT_ACTIVE_COMPILATION_CONDITIONS=JOVRA_UI_TEST_HOOKS)
 # A hosted CI runner has no signing identity (as in ios-app.yml).
 if [ "${PERF_UNSIGNED:-0}" = 1 ]; then BUILD_FLAGS+=(CODE_SIGNING_ALLOWED=NO); fi
 "$(dirname "$0")/generate.sh"

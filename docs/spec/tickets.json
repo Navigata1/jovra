@@ -2990,7 +2990,8 @@
       "owned_areas": [
         "ios/JovraUITests/QA",
         "evidence/ios (final QA folder)",
-        "docs/qa"
+        "docs/qa",
+        "ios/Jovra/Resources/Localization/InfoPlist.xcstrings (the usage-string declarations; W1-02)"
       ],
       "size": "L",
       "user_stories": [

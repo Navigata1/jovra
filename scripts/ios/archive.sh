@@ -16,7 +16,8 @@
 #   3. runs xcodebuild archive (Release, generic iOS) with CURRENT_PROJECT_VERSION set to the build number:
 #      --build-number, or by default the UTC time as YYYYMMDDHHMMSS, which only grows. MARKETING_VERSION is the
 #      project's (ios/project.yml);
-#   4. checks the archive: both versions, an iphoneos arm64 app, and the bundled sample media;
+#   4. checks the archive: both versions, an iphoneos arm64 app, the bundled sample media, and (W1-02) no
+#      HealthKit, JOVRA Room or Studio declaration, no fixture camera clip and no Studio sample records;
 #   5. with a team, exports it with scripts/ios/ExportOptions-AppStore.plist (app-store-connect, destination
 #      export) and, only when App Store Connect API credentials are in the environment, runs
 #      xcrun altool --validate-app on the .ipa;
@@ -207,6 +208,19 @@ if status.get("status") != "bundled":
     problems.append(f"SampleMedia/bundle-status.json says {status.get('status')!r}, not 'bundled' (the demo would have no video)")
 if signed and not (app / "embedded.mobileprovision").is_file():
     problems.append("a signed archive has no embedded.mobileprovision")
+# W1-02: v1 declares and carries only what it ships. No HealthKit (T59), no JOVRA Room or Studio key, no
+# simulator fixture camera clip and no Studio sample records.
+for key in ("NSHealthUpdateUsageDescription", "NSHealthShareUsageDescription", "NSLocalNetworkUsageDescription",
+            "NSBonjourServices", "JovraStudioEnvironment"):
+    if key in info:
+        problems.append(f"Info.plist declares {key}, which v1 does not ship")
+for task in info.get("BGTaskSchedulerPermittedIdentifiers", []):
+    if "studio" in task:
+        problems.append(f"BGTaskSchedulerPermittedIdentifiers permits {task}, which v1 does not ship")
+for path in sorted(app.rglob("*")):
+    relative = path.relative_to(app)
+    if path.name.startswith("fixture-camera") or relative.parts[0] == "StudioSample":
+        problems.append(f"{relative} is bundled; test fixtures and the Studio sample stay out of the shipped app")
 if problems:
     for problem in problems:
         print(f"archive check: {problem}", file=sys.stderr)

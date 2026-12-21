@@ -1,0 +1,7 @@
+Debug processing controls verified
+debug: UI-test launch keys parsed
+release: processing controls ignored
+release: UI-test launch keys ignored
+hooks: processing controls ignored
+hooks: UI-test launch keys parsed
+exit=0

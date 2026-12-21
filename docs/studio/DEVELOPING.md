@@ -49,7 +49,13 @@ kind on its module page, the ticket flips only that page's `swift:` line, and th
 
 ## App, project and configuration
 
-S04 is the only Studio ticket that edits `ios/project.yml`. It added, once, everything later Studio tickets need:
+S04 is the only Studio ticket that edits `ios/project.yml`. It added, once, everything later Studio tickets need.
+
+**Removed again for the iPhone v1 release (W1-02, ADR-0031).** The app, `JovraTests` and `JovraUITests` no longer link
+either Studio package, the Info.plist keys below are gone, and `ios/Jovra/Resources/StudioSample` is excluded from the
+app target (it stays in the repository for `SampleContentResourcesTests` and `scripts/studio/sync-sample-resources.sh`).
+Both packages keep their own CI (`.github/workflows/studio.yml`). The Studio track restores this table in one project
+edit when it starts again. What S04 added:
 
 | What | Value | For |
 |---|---|---|

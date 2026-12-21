@@ -1,0 +1,43 @@
+==> xcodebuild build (no Drive.xcconfig), DEVELOPMENT_TEAM empty
+ok:   no HealthKit entitlement (W1-02)
+ok:   no Sign in with Apple entitlement (ADR-0032)
+ok:   JovraAppleSignInEnabled: NO (ADR-0032)
+ok:   NSCameraUsageDescription: JOVRA uses the camera to record your tennis sessions. Videos are saved on this device.
+ok:   NSMicrophoneUsageDescription: Optional. With the microphone on, JOVRA records sound with your video. Recording works without it, and the video is saved without sound.
+ok:   NSPhotoLibraryAddUsageDescription: JOVRA saves clips and exports you choose to your photo library.
+ok:   no NSHealthUpdateUsageDescription (W1-02)
+ok:   no NSLocalNetworkUsageDescription (W1-02)
+ok:   no NSBonjourServices (W1-02)
+ok:   no JovraStudioEnvironment (W1-02)
+ok:   no Studio background task (W1-02)
+ok:   BGTaskSchedulerPermittedIdentifiers: ["com.islanddevcrew.jovra.processing.overnight","com.islanddevcrew.jovra.continued.*"]
+ok:   UIBackgroundModes: processing
+ok:   JovraDriveClientID is empty
+ok:   JovraDriveRedirectScheme is the inert placeholder
+ok:   URL schemes valid: 2 URL type(s), all valid
+ok:   no Google Drive URL scheme registered
+ok:   the Drive URL type carries the placeholder scheme
+==> install and launch the unsigned build on <simulator>
+ok:   launched on the simulator
+ok:   still running after 3 s (pid N)
+==> xcodebuild build (with scripts/ios/fixtures/Drive.test.xcconfig as Drive.xcconfig), DEVELOPMENT_TEAM empty
+ok:   no HealthKit entitlement (W1-02)
+ok:   no Sign in with Apple entitlement (ADR-0032)
+ok:   JovraAppleSignInEnabled: NO (ADR-0032)
+ok:   NSCameraUsageDescription: JOVRA uses the camera to record your tennis sessions. Videos are saved on this device.
+ok:   NSMicrophoneUsageDescription: Optional. With the microphone on, JOVRA records sound with your video. Recording works without it, and the video is saved without sound.
+ok:   NSPhotoLibraryAddUsageDescription: JOVRA saves clips and exports you choose to your photo library.
+ok:   no NSHealthUpdateUsageDescription (W1-02)
+ok:   no NSLocalNetworkUsageDescription (W1-02)
+ok:   no NSBonjourServices (W1-02)
+ok:   no JovraStudioEnvironment (W1-02)
+ok:   no Studio background task (W1-02)
+ok:   BGTaskSchedulerPermittedIdentifiers: ["com.islanddevcrew.jovra.processing.overnight","com.islanddevcrew.jovra.continued.*"]
+ok:   UIBackgroundModes: processing
+ok:   URL schemes valid: 2 URL type(s), all valid
+ok:   reversed client id is a URL scheme
+ok:   JovraDriveClientID is the test client id
+==> rebuild without Drive.xcconfig so later runs use the default chain
+==> xcodebuild build (no Drive.xcconfig), DEVELOPMENT_TEAM empty
+ok:   back to an empty client id
+==> 0 failure(s)
