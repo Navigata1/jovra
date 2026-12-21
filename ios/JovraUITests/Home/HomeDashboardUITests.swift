@@ -56,6 +56,20 @@ final class HomeDashboardUITests: XCTestCase {
         try auditScreen(app, pageTop: pageTop)
     }
 
+    /// #581: Home with sessions of the player's own (no Sample badges), in the actual simulator appearance, scrolled
+    /// down before the audit like the smoke test's inherited library. The full audit runs with no opt-in exception, so
+    /// an element-less contrast finding here fails.
+    @MainActor
+    func testStoredSessionsInSystemAppearancePassTheAudit() throws {
+        let app = launch(appearance: .system, scenario: "realPlusSample")
+        XCTAssertTrue(element(app, "home.tile.sessions").waitForExistence(timeout: 10))
+        let pageTop = try capturedHomeAuditTop(app)
+        attachScreenshot(app, name: "home-system-stored")
+        app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        attachScreenshot(app, name: "home-system-stored-lower")
+        try auditScreen(app, pageTop: pageTop)
+    }
+
     @MainActor
     func testDemoInDarkPassesTheAudit() throws {
         let app = launch(appearance: .dark, demo: true)
@@ -126,7 +140,12 @@ final class HomeDashboardUITests: XCTestCase {
         XCTAssertEqual(value.value as? String, "67 percent, 40 of 60, manual, sample data")
         XCTAssertTrue(viewport.contains(value.frame), "the complete title, value and fraction must fit the presentation")
         XCTAssertTrue(viewport.contains(definition.frame), "the complete plain definition must fit the presentation")
-        popover.swipeDown(velocity: .slow)
+        // Dismiss with one deliberate drag: from the sheet's top edge (beside its drag indicator) to the bottom of the
+        // screen, released there. A slow swipe from the middle could travel less than the sheet's dismissal distance
+        // and settle back to the medium detent (#646); this drag always carries the sheet past it.
+        let sheetTop = popover.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 4))
+        let screenBottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -4))
+        sheetTop.press(forDuration: 0.1, thenDragTo: screenBottom, withVelocity: .default, thenHoldForDuration: 0)
         XCTAssertTrue(value.waitForNonExistence(timeout: 5), "the native sheet dismisses back to Home")
         XCTAssertTrue(app.buttons["tab.home"].isSelected)
         attachScreenshot(app, name: "home-light-fraction-dismissed")
