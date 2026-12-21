@@ -24,12 +24,14 @@ struct StageRow: Equatable, Identifiable {
 }
 
 enum ProcessingStagePresentation {
+    /// `showsBackup` false leaves out "Backing up": a Release build without a Google Drive client has nothing
+    /// to back up to (`RouteAvailability.showsDriveBackup`, W1-03).
     static func rows(original: SessionOriginalState?, recordingMode: SessionRecordingMode?, job: ProcessingJob?,
-                     hold: ProcessingHold?, locale: Locale = .autoupdatingCurrent) -> [StageRow] {
+                     hold: ProcessingHold?, showsBackup: Bool = true, locale: Locale = .autoupdatingCurrent) -> [StageRow] {
         [saved(original, mode: recordingMode, locale: locale),
          prepareReplay(job?.prepareReplay, hold: hold, locale: locale),
-         analyze(job?.analyze, hold: hold, locale: locale),
-         backup(job?.backup)]
+         analyze(job?.analyze, hold: hold, locale: locale)]
+            + (showsBackup ? [backup(job?.backup)] : [])
     }
 
     /// The one analysis control screen 7 offers.

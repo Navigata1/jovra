@@ -32,6 +32,21 @@ enum HomeNextStep: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// The steps whose screens this build offers: in Release, Finish reviewing waits for point review and Back up
+    /// for the Storage screen, and each comes back on its own when its ticket replaces the placeholder (W1-03).
+    static func visible(_ steps: [HomeNextStep], in availability: RouteAvailability) -> [HomeNextStep] {
+        steps.filter { availability.allows($0.destination) }
+    }
+
+    /// Where the Latest session card opens: a match's overview, a practice's overview once it is real, and
+    /// until then the practice itself in Replay.
+    static func latestSessionDestination(_ session: SessionID, isMatch: Bool,
+                                         availability: RouteAvailability) -> AppDestination {
+        let overview = AppDestination.push(.sessions(isMatch ? .matchOverview(session) : .practiceOverview(session)))
+        return availability.allows(overview) ? overview
+            : .fullScreen(.replay(ReplayRequest(session: session, point: nil, filter: nil)))
+    }
+
     /// The steps for the sessions in scope, newest first within each kind; at most one of each kind.
     static func steps(for sessions: [SessionDocument]) -> [HomeNextStep] {
         let newestFirst = Array(sessions.reversed())

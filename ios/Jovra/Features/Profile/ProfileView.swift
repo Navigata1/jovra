@@ -33,37 +33,31 @@ struct ProfileView: View {
                            subtitle: String(localized: "Name, playing hand, backhand, level and goals", table: "Profile"),
                            identifier: "profile.row.player") { isEditing = true }
                         .disabled(model.profile == nil)
-                    divider
-                    hubRow(symbol: "tennis.racket", title: String(localized: "Racket Vault", table: "Profile"),
-                           subtitle: String(localized: "Your rackets and setups", table: "Profile"),
-                           identifier: "profile.row.racketVault") { router.push(.profile(.racketVault)) }
-                    divider
-                    hubRow(symbol: "book.closed", title: String(localized: "String journal", table: "Profile"),
-                           subtitle: String(localized: "String jobs and court time since restring", table: "Profile"),
-                           identifier: "profile.row.stringJournal") { router.push(.profile(.stringJournal)) }
+                    hubRows([
+                        HubLink(route: .racketVault, symbol: "tennis.racket", title: String(localized: "Racket Vault", table: "Profile"),
+                                subtitle: String(localized: "Your rackets and setups", table: "Profile")),
+                        HubLink(route: .stringJournal, symbol: "book.closed", title: String(localized: "String journal", table: "Profile"),
+                                subtitle: String(localized: "String jobs and court time since restring", table: "Profile")),
+                    ], leadingDivider: true)
                 }
                 .jovraCard(padding: Space.x1)
             }
-            VStack(alignment: .leading, spacing: Space.x1) {
-                SectionHeader(title: String(localized: "Your videos and this iPhone", table: "Profile"))
-                VStack(spacing: 0) {
-                    hubRow(symbol: "externaldrive", title: String(localized: "Storage and backup", table: "Profile"),
-                           subtitle: String(localized: "Where your originals live", table: "Profile"),
-                           identifier: "profile.row.storage") { router.push(.profile(.storage)) }
-                    divider
-                    hubRow(symbol: "hand.raised", title: String(localized: "Recording rules", table: "Profile"),
-                           subtitle: String(localized: "Consent and who is on camera", table: "Profile"),
-                           identifier: "profile.row.recordingRules") { router.push(.profile(.recordingRules)) }
-                    divider
-                    hubRow(symbol: "gearshape", title: String(localized: "Settings", table: "Profile"),
-                           subtitle: String(localized: "Units, recording, backup and privacy", table: "Profile"),
-                           identifier: "profile.row.settings") { router.push(.profile(.settings)) }
-                    divider
-                    hubRow(symbol: "doc.text.magnifyingglass", title: String(localized: "Diagnostics", table: "Profile"),
-                           subtitle: String(localized: "A report you choose to share", table: "Profile"),
-                           identifier: "profile.row.diagnostics") { router.push(.profile(.diagnostics)) }
+            let deviceLinks = available([
+                HubLink(route: .storage, symbol: "externaldrive", title: String(localized: "Storage and backup", table: "Profile"),
+                        subtitle: String(localized: "Where your originals live", table: "Profile")),
+                HubLink(route: .recordingRules, symbol: "hand.raised", title: String(localized: "Recording rules", table: "Profile"),
+                        subtitle: String(localized: "Consent and who is on camera", table: "Profile")),
+                HubLink(route: .settings, symbol: "gearshape", title: String(localized: "Settings", table: "Profile"),
+                        subtitle: String(localized: "Units, recording, backup and privacy", table: "Profile")),
+                HubLink(route: .diagnostics, symbol: "doc.text.magnifyingglass", title: String(localized: "Diagnostics", table: "Profile"),
+                        subtitle: String(localized: "A report you choose to share", table: "Profile")),
+            ])
+            if !deviceLinks.isEmpty {
+                VStack(alignment: .leading, spacing: Space.x1) {
+                    SectionHeader(title: String(localized: "Your videos and this iPhone", table: "Profile"))
+                    VStack(spacing: 0) { hubRows(deviceLinks, leadingDivider: false) }
+                        .jovraCard(padding: Space.x1)
                 }
-                .jovraCard(padding: Space.x1)
             }
             VStack(alignment: .leading, spacing: Space.x1) {
                 SectionHeader(title: String(localized: "Preferences", table: "Profile"))
@@ -119,6 +113,31 @@ struct ProfileView: View {
 
     private var divider: some View {
         Rectangle().fill(Color.jovra(.separator)).frame(height: 0.5).padding(.leading, Space.x5 + Space.x1)
+    }
+
+    /// A hub row that opens a Profile screen. Rows whose screen this build does not offer are left out
+    /// (Release hides placeholders, W1-03) and come back when their ticket replaces the placeholder.
+    private struct HubLink: Identifiable {
+        var route: ProfileRoute
+        var symbol: String
+        var title: String
+        var subtitle: String
+        var id: String { AppDestination.push(.profile(route)).info.launchName }
+        /// "profile.row.racketVault" for `profile.racketVault`.
+        var identifier: String { id.replacingOccurrences(of: "profile.", with: "profile.row.") }
+    }
+
+    private func available(_ links: [HubLink]) -> [HubLink] {
+        links.filter { router.allows(.push(.profile($0.route))) }
+    }
+
+    @ViewBuilder private func hubRows(_ links: [HubLink], leadingDivider: Bool) -> some View {
+        ForEach(Array(available(links).enumerated()), id: \.element.id) { index, link in
+            if leadingDivider || index > 0 { divider }
+            hubRow(symbol: link.symbol, title: link.title, subtitle: link.subtitle, identifier: link.identifier) {
+                router.push(.profile(link.route))
+            }
+        }
     }
 
     private func hubRow(symbol: String, title: String, subtitle: String, identifier: String, action: @escaping () -> Void) -> some View {

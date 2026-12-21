@@ -13,7 +13,8 @@ struct AppShell: View {
         // A native TabView keeps each tab's navigation state and mounts only the selected tab, so
         // hidden tabs never reach VoiceOver; its system bar is hidden in favour of `JovraTabBar`.
         TabView(selection: selection) {
-            ForEach(AppTab.allCases) { tab in
+            // Release leaves out a tab that is still a placeholder (Insights until T48, W1-03).
+            ForEach(router.availability.tabs) { tab in
                 TabStack(tab: tab, selection: selection)
                     .toolbar(.hidden, for: .tabBar)
                     .tag(tab)

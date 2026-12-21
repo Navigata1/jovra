@@ -93,7 +93,8 @@ struct WelcomeScreen: View {
                     .accessibilityIdentifier("welcome.notice")
                     .transition(.opacity)
             }
-            RestoreOfferSlot()
+            // Offered only when this build can restore (a real restore screen and a Drive client, W1-03).
+            if router.allows(.sheet(.restore(nil))) { RestoreOfferSlot() }
             VStack(spacing: Space.x1 + Space.half) {
                 Button(String(localized: "Get started", table: "Welcome"), action: getStarted)
                     .buttonStyle(JovraButtonStyle(kind: .accent, fullWidth: true))
