@@ -31,12 +31,6 @@ struct PermissionsCenterTests {
             .restricted: "Notifications are restricted on this iPhone, so reminders and alerts won't appear. Everything else works.",
             .authorized: "JOVRA can remind you about restrings and tell you when analysis finishes.",
         ],
-        .health: [
-            .notDetermined: "JOVRA asks for Apple Health only if you turn on saving sessions as workouts.",
-            .denied: "Sessions aren't saved to Apple Health. You can allow JOVRA in the Health app. Nothing else changes.",
-            .restricted: "Apple Health isn't available on this device, so sessions can't be saved as workouts. Nothing else changes.",
-            .authorized: "Each tennis session is saved to Apple Health as a workout with its start and end time only.",
-        ],
     ]
 
     static let expectedStatus: [PermissionState: String] = [
@@ -84,7 +78,7 @@ struct PermissionsCenterTests {
 
     @Test("an unlisted permission starts not determined")
     func defaultState() async {
-        #expect(await FakePermissionsCenter().status(of: .health) == .notDetermined)
+        #expect(await FakePermissionsCenter().status(of: .notifications) == .notDetermined)
     }
 
     @Test("launch-injected states apply to the listed permissions; the rest use the live center")

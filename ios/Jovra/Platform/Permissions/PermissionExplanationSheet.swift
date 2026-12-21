@@ -131,7 +131,6 @@ struct PermissionExplanationSheet: View {
         case .microphone: "mic"
         case .photosAdd: "photo.badge.plus"
         case .notifications: "bell"
-        case .health: "heart.text.square"
         }
     }
 

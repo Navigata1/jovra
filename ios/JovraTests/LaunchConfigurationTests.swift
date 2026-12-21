@@ -27,7 +27,8 @@ struct LaunchConfigurationTests {
         #expect(configuration.problems.isEmpty)
     }
 
-    @Test("parses every supported argument, ignoring system arguments around them")
+    @Test("parses every supported argument, ignoring system arguments around them",
+          .enabled(if: LaunchConfiguration.parsesTestHooks))
     func parsesEverything() {
         let configuration = LaunchConfiguration(arguments: [
             "/path/to/Jovra",
@@ -36,7 +37,7 @@ struct LaunchConfigurationTests {
             "-demo", "sample",
             "-fixtureCamera", "baseline-rally",
             "-permissions", "camera=denied,microphone=notDetermined",
-            "-permissions", "health=restricted",
+            "-permissions", "notifications=restricted",
             "-archiveState", "needsReconnect",
             "-reduceMotion", "YES",
             "-pseudoLocale", "accented",
@@ -52,7 +53,7 @@ struct LaunchConfigurationTests {
         #expect(configuration.appearance == .dark)
         #expect(configuration.demo == .sample)
         #expect(configuration.fixtureCamera == "baseline-rally")
-        #expect(configuration.permissions == [.camera: .denied, .microphone: .notDetermined, .health: .restricted])
+        #expect(configuration.permissions == [.camera: .denied, .microphone: .notDetermined, .notifications: .restricted])
         #expect(configuration.archiveState == .needsReconnect)
         #expect(configuration.reduceMotion)
         #expect(configuration.pseudoLocale == .accented)
@@ -72,7 +73,7 @@ struct LaunchConfigurationTests {
         #expect(configuration.problems.isEmpty)
     }
 
-    @Test("each isolated library mode survives parsing and serialization", arguments: [
+    @Test("each isolated library mode survives parsing and serialization", .enabled(if: LaunchConfiguration.parsesTestHooks), arguments: [
         ("fresh", LaunchConfiguration.Library.fresh),
         ("relaunchable", .relaunchable),
         ("relaunch", .relaunch),
@@ -88,7 +89,8 @@ struct LaunchConfigurationTests {
     @Test("bad values are reported, never silently ignored", arguments: [
         (["-appearance", "sepia"], "-appearance: unknown value “sepia” (expected system, light, dark)"),
         (["-permissions", "camera=maybe"], "-permissions: unknown state “maybe” for camera (expected notDetermined, denied, restricted, authorized)"),
-        (["-permissions", "location=denied"], "-permissions: unknown permission “location” (expected camera, microphone, photosAdd, notifications, health)"),
+        (["-permissions", "location=denied"], "-permissions: unknown permission “location” (expected camera, microphone, photosAdd, notifications)"),
+        (["-permissions", "health=denied"], "-permissions: unknown permission “health” (expected camera, microphone, photosAdd, notifications)"),
         (["-permissions", "camera"], "-permissions: “camera” is not permission=state"),
         (["-reduceMotion", "sometimes"], "-reduceMotion: unknown value “sometimes” (expected YES or NO)"),
         (["-archiveState"], "-archiveState: missing value"),
@@ -110,6 +112,12 @@ struct LaunchConfigurationTests {
             return
         }
         #endif
+        if !LaunchConfiguration.parsesTestHooks, Self.testHookKeys.contains(arguments[0]) {
+            // The shipped Release build skips a test hook like any argument it does not know.
+            #expect(configuration.problems.isEmpty)
+            #expect(configuration == LaunchConfiguration())
+            return
+        }
         #expect(configuration.problems == [problem])
     }
 
@@ -162,7 +170,8 @@ struct LaunchConfigurationTests {
         ])
     }
 
-    @Test("the start route selects any destination by its launch name; anything else is reported")
+    @Test("the start route selects any destination by its launch name; anything else is reported",
+          .enabled(if: LaunchConfiguration.parsesTestHooks))
     func startRoute() {
         #expect(LaunchConfiguration(arguments: ["Jovra", "-startRoute", "profile"]).startDestination == .tab(.profile))
         #expect(LaunchConfiguration(arguments: ["Jovra", "-startRoute", "capture"]).startDestination == .fullScreen(.capture(nil)))
@@ -172,7 +181,8 @@ struct LaunchConfigurationTests {
         #expect(unknown.unresolvedStartRoute == "nowhere")
     }
 
-    @Test("every problem the app logs at launch, an unknown start route included")
+    @Test("every problem the app logs at launch, an unknown start route included",
+          .enabled(if: LaunchConfiguration.parsesTestHooks))
     func reportedProblems() {
         let unknown = LaunchConfiguration(arguments: ["Jovra", "-startRoute", "nowhere", "-reduceMotion", "sometimes"])
         #expect(unknown.reportedProblems == [
@@ -182,5 +192,53 @@ struct LaunchConfigurationTests {
         #expect(LaunchConfiguration(arguments: ["Jovra", "-startRoute", "insights"]).reportedProblems.isEmpty)
         #expect(LaunchConfiguration(arguments: ["Jovra", "-startRoute", "capture"]).reportedProblems.isEmpty)
         #expect(LaunchConfiguration(arguments: ["Jovra"]).reportedProblems.isEmpty)
+    }
+
+    static let testHookKeys: Set<String> = [
+        "-demo", "-fixtureCamera", "-permissions", "-archiveState", "-startRoute", "-library",
+        "-recordFixtureSession", "-profile", "-appleSignIn",
+    ]
+
+    /// W1-02: one launch carrying every UI-test key with a valid value.
+    static let everyTestHook = [
+        "-demo", "sample", "-fixtureCamera", "baseline-rally", "-permissions", "camera=denied",
+        "-archiveState", "connected", "-startRoute", "insights", "-library", "fresh",
+        "-recordFixtureSession", "10", "-profile", "onboarded", "-appleSignIn", "succeeded",
+    ]
+
+    @Test("Debug and the Release-gate test build parse every UI-test launch key",
+          .enabled(if: LaunchConfiguration.parsesTestHooks))
+    func testHooksParsed() {
+        let configuration = LaunchConfiguration(arguments: ["Jovra"] + Self.everyTestHook + ["-appearance", "dark"])
+        #expect(configuration.demo == .sample)
+        #expect(configuration.fixtureCamera == "baseline-rally")
+        #expect(configuration.permissions == [.camera: .denied])
+        #expect(configuration.archiveState == .connected)
+        #expect(configuration.startRoute == "insights")
+        #expect(configuration.library == .fresh)
+        #expect(configuration.recordFixtureSessionSeconds == 10)
+        #expect(configuration.profile == .onboarded)
+        #expect(configuration.appleSignIn == .succeeded)
+        #expect(configuration.appearance == .dark)
+        #expect(configuration.problems.isEmpty)
+    }
+
+    @Test("the shipped Release build ignores every UI-test launch key and keeps the arguments around them",
+          .enabled(if: !LaunchConfiguration.parsesTestHooks))
+    func testHooksIgnoredInRelease() {
+        let configuration = LaunchConfiguration(arguments: ["Jovra"] + Self.everyTestHook + ["-appearance", "dark"])
+        var expected = LaunchConfiguration()
+        expected.appearance = .dark
+        #expect(configuration == expected)
+        #expect(configuration.demo == .off)
+        #expect(configuration.fixtureCamera == nil)
+        #expect(configuration.permissions.isEmpty)
+        #expect(configuration.archiveState == nil)
+        #expect(configuration.startRoute == nil)
+        #expect(configuration.library == nil)
+        #expect(configuration.recordFixtureSessionSeconds == nil)
+        #expect(configuration.profile == nil)
+        #expect(configuration.appleSignIn == nil)
+        #expect(configuration.problems.isEmpty)
     }
 }

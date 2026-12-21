@@ -25,17 +25,18 @@ packages:
   # V00: the on-device analysis pipeline (ADR-0031).
   JovraVision:
     path: Packages/JovraVision
-  # Studio (S04, docs/studio/DEVELOPING.md): the only Studio ticket that edits this file.
-  JovraStudioCore:
-    path: Packages/JovraStudioCore
-  JovraStudioMedia:
-    path: Packages/JovraStudioMedia
+  # W1-02: JovraStudioCore and JovraStudioMedia are not linked into the iPhone v1 app or its test bundles. Studio
+  # waits behind the iPhone gates (ADR-0031); both packages keep their own CI (.github/workflows/studio.yml).
 targets:
   Jovra:
     type: application
     platform: iOS
     sources:
       - path: Jovra
+        # W1-02: the Studio sample records stay in the repository for JovraStudioCore's tests and
+        # scripts/studio/sync-sample-resources.sh, but v1 does not ship them.
+        excludes:
+          - Resources/StudioSample
       # T20: the shipped demo library (sessions, equipment, plan, analysis overlays and media manifest) as the
       # folder `sample`; `-demo sample` installs it through SampleContent. No video here: that is SampleMedia/.
       - path: ../spec/fixtures/sample
@@ -45,8 +46,6 @@ targets:
       - package: JovraCore
       - package: JovraMedia
       - package: JovraVision
-      - package: JovraStudioCore
-      - package: JovraStudioMedia
     # T11: copy the rendered synthetic sample media into the bundle (SampleMedia/); fails with the command to
     # run when it is not rendered. Debug builds may set JOVRA_SKIP_SAMPLE_MEDIA=YES (see the script).
     postCompileScripts:
@@ -69,12 +68,11 @@ targets:
       Release: Config/Jovra.xcconfig
     # Every v1 key and capability lands here (T06) so feature tickets never edit the project.
     # The entitlements build and run on the simulator unsigned (no team); see docs/DEVELOPING.md.
-    # No Sign in with Apple entitlement in v1 (ADR-0032).
+    # v1 has no capability entitlement: no Sign in with Apple (ADR-0032) and no HealthKit (W1-02; Apple Health
+    # workouts return with T59, which adds com.apple.developer.healthkit and its usage string back here).
     entitlements:
       path: Jovra/Resources/Jovra.entitlements
-      properties:
-        com.apple.developer.healthkit: true
-        com.apple.developer.healthkit.access: []
+      properties: {}
     info:
       path: Jovra/Resources/Info.plist
       properties:
@@ -97,16 +95,13 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: "JOVRA uses the camera to record your tennis sessions. Videos are saved on this device."
-        NSMicrophoneUsageDescription: "Optional. JOVRA can use the microphone to capture audio for hit detection and voice notes. Recording works without it."
+        NSMicrophoneUsageDescription: "Optional. With the microphone on, JOVRA records sound with your video. Recording works without it, and the video is saved without sound."
         NSPhotoLibraryAddUsageDescription: "JOVRA saves clips and exports you choose to your photo library."
-        NSHealthUpdateUsageDescription: "If you turn on Apple Health in Settings, JOVRA saves each tennis session as a workout with only its start time, end time and session reference, nothing else."
         # Analysis and long exports: an overnight processing task on power (iOS 18+) and
         # user-started continued-processing tasks (iOS 26+, identifiers ...continued.<job>).
         BGTaskSchedulerPermittedIdentifiers:
           - com.islanddevcrew.jovra.processing.overnight
           - com.islanddevcrew.jovra.continued.*
-          # Studio film rendering (S04): a user-started continued-processing task on iOS 26; foreground on iOS 18.
-          - com.islanddevcrew.jovra.continued.studio-render
         UIBackgroundModes:
           - processing
         CFBundleURLTypes:
@@ -124,12 +119,8 @@ targets:
         JovraDriveRedirectScheme: $(JOVRA_DRIVE_REVERSED_CLIENT_ID)
         JovraDriveXcconfigLoaded: $(JOVRA_DRIVE_XCCONFIG_LOADED)
         JovraAppleSignInEnabled: $(JOVRA_APPLE_SIGN_IN_ENABLED)
-        # Studio (S04): JOVRA Room finds the other phones at the court over the local network (ADR-0027; the
-        # service carries only an opaque room hint). The Studio environment comes from Config/Studio.xcconfig.
-        NSLocalNetworkUsageDescription: "JOVRA Room uses your local network to find and connect the phones filming your match together."
-        NSBonjourServices:
-          - _jovra-room._tcp
-        JovraStudioEnvironment: $(STUDIO_ENVIRONMENT)
+        # W1-02: no JOVRA Room or Studio key in v1 (no NSLocalNetworkUsageDescription, NSBonjourServices
+        # _jovra-room._tcp, studio-render task or JovraStudioEnvironment). They return with the Studio track.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.islanddevcrew.jovra
@@ -139,6 +130,10 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
+        # W1-02: the fixture camera's clip and truth (Resources/Fixtures) feed the simulator's FixtureCamera and the
+        # tests. A device build never reads them, so the shipped (device) Release bundle leaves them out; Release on
+        # the simulator keeps them for the Release-gate test build.
+        "EXCLUDED_SOURCE_FILE_NAMES[config=Release][sdk=iphoneos*]": "fixture-camera-720p30.mp4 fixture-camera-720p30.mp4.render.json fixture-camera.truth.json"
   JovraTests:
     type: bundle.unit-test
     platform: iOS
@@ -150,7 +145,6 @@ targets:
       - target: Jovra
       - package: JovraCore
       - package: JovraVision
-      - package: JovraStudioCore
     postBuildScripts: &captionTestMedia
       - name: Bundle synthetic caption test videos
         script: '"$SRCROOT/../scripts/ios/bundle-caption-test-media.sh"'
@@ -175,8 +169,6 @@ targets:
       - path: Jovra/Platform/LaunchConfiguration/LaunchConfiguration.swift
     dependencies:
       - target: Jovra
-      - package: JovraStudioCore
-      - package: JovraStudioMedia
       # V00: the kill-and-resume test re-runs the fixture stages uninterrupted to compare bytes.
       - package: JovraVision
     settings:

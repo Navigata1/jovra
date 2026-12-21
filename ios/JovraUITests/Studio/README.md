@@ -9,8 +9,8 @@ Studio test target or scheme: the spec's `JovraStudioUITests` scheme is replaced
 - Reuse the shared helpers in `../Support` (`launchJovra`, the accessibility audit) and the launch-argument contract in
   `ios/Jovra/Platform/LaunchConfiguration`. Every screen test runs `performAccessibilityAudit()`, light and dark, and
   one accessibility text size.
-- The target links `JovraStudioCore` and `JovraStudioMedia`, so tests can read Studio Sample content and fixtures
-  without a project edit.
+- The target does not link `JovraStudioCore` or `JovraStudioMedia` while Studio waits behind the iPhone gates
+  (W1-02, ADR-0031). The Studio track links them again, in one project edit, before its first UI test here.
 - Named screenshots are exported to `evidence/ios/studio/<ticket>/`.
 
 See `docs/studio/DEVELOPING.md` for packages, commands and the evidence layout.

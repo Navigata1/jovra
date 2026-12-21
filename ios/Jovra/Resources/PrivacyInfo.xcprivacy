@@ -2,13 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   JOVRA privacy manifest (W1-01, T63). It covers the app executable, which statically links every local package
-  (JovraCore, JovraMedia, JovraVision, JovraStudioCore, JovraStudioMedia). scripts/ci/check_privacy_manifest.py
+  it uses (JovraCore, JovraMedia, JovraVision; no Studio package in v1, W1-02). scripts/ci/check_privacy_manifest.py
   checks it against the built .app and the linked sources on every iOS app CI run.
 
   No tracking and no collected data (ADR-0013; local first, no developer server receives user data).
 
   FileTimestamp  C617.1  size, type and identity of files in the app container (sessions, originals, segments,
-                         recovery, exports, Studio projects): attributesOfItem, fstat, lstat, fstatat.
+                         recovery, exports): attributesOfItem, fstat, lstat, fstatat.
                  3B52.1  the same metadata for videos the person picks in Files (FilesImportService).
   DiskSpace      E174.1  Record checks free space before recording and warns when it is low.
                  85F4.1  Session setup shows free space and how many minutes fit ("231 GB free").

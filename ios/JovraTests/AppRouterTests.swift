@@ -27,7 +27,6 @@ struct AppRouterTests {
         "sheet.account": "T56", "sheet.deleteAllData": "T57",
         "sheet.permission.camera": "T07", "sheet.permission.microphone": "T07",
         "sheet.permission.photosAdd": "T07", "sheet.permission.notifications": "T07",
-        "sheet.permission.health": "T07",
     ]
 
     static let expectedCloseLabels: [String: String] = [
